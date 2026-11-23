@@ -9,7 +9,7 @@ import { can, useSession } from "@/lib/api/session"
 import { markAllRead, markRead } from "@/lib/api/notifications"
 import { useRms } from "@/lib/rms/store"
 import { cn } from "@/lib/utils"
-
+import { t, tv } from "@/lib/i18n"
 
 export default function NotificationsPage() {
   const { notices } = useRms()
@@ -29,12 +29,11 @@ export default function NotificationsPage() {
   return (
     <Page>
       <PageHeader
-        title="Notifications"
-        description="Operational alerts for your role and branch."
+        title={t("Notifications")}
+        description={t("Operational alerts for your role and branch.")}
         actions={
           <Button variant="outline" onClick={() => void markAllRead()}>
-            Mark all read
-          </Button>
+            {t("Mark all read")}</Button>
         }
       />
       <PageTabs
@@ -43,11 +42,11 @@ export default function NotificationsPage() {
         tabs={[
           {
             value: "inbox",
-            label: "Inbox",
+            label: t("Inbox"),
             count: notices.filter((n) => !n.read).length,
           },
-          { value: "log", label: "Delivery log" },
-          { value: "prefs", label: "Preferences" },
+          { value: "log", label: t("Delivery log") },
+          { value: "prefs", label: t("Preferences") },
         ]}
       />
       {tab === "inbox" && (
@@ -61,12 +60,12 @@ export default function NotificationsPage() {
                 variant={k === kind ? "default" : "outline"}
                 onClick={() => setKind(k)}
               >
-                {k}
+                {tv(k)}
               </Button>
             ))}
           </div>
           <ul className="divide-y rounded-xl border bg-card">
-            {shown.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No notifications.</li>}
+            {shown.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{t("No notifications.")}</li>}
           {shown.map((n) => (
               <li key={n.id}>
                 <Link
@@ -81,8 +80,7 @@ export default function NotificationsPage() {
                     <span className="font-medium">{n.title}</span>
                     {!n.read && (
                       <span className="ml-2 text-xs font-medium text-primary">
-                        Unread
-                      </span>
+                        {t("Unread")}</span>
                     )}
                     <span className="block text-muted-foreground">
                       {n.body}
@@ -100,7 +98,7 @@ export default function NotificationsPage() {
           </ul>
         </>
       )}
-      {tab === "log" && (can(me, "messages.view") ? <MessageLogTab /> : <Notice tone="info">The delivery log is for managers and administrators.</Notice>)}
+      {tab === "log" && (can(me, "messages.view") ? <MessageLogTab /> : <Notice tone="info">{t("The delivery log is for managers and administrators.")}</Notice>)}
       {tab === "prefs" && <PreferencesTab />}
     </Page>
   )

@@ -11,6 +11,7 @@ import * as cus from "@/lib/api/customers"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 async function load(id: string) {
   const [c, orders, loyalty] = await Promise.all([cus.get(id), cus.orders(id), cus.loyalty(id).catch(() => null)])
@@ -24,11 +25,11 @@ export default function CustomerProfilePage() {
   const [tab, setTab] = useTab("profile")
   const { data, loading, reload } = useApi(() => load(id).catch(() => null), [id], null)
   const [adjust, setAdjust] = React.useState(false)
-  if (loading) return <Page><PageHeader title="Customer" description="Loading…" /></Page>
+  if (loading) return <Page><PageHeader title={t("Customer")} description={t("Loading…")} /></Page>
   if (!data)
     return (
       <Page>
-        <EmptyState title="Customer not found" action={<LinkButton href="/customers">Back to customers</LinkButton>} />
+        <EmptyState title={t("Customer not found")} action={<LinkButton href="/customers">{t("Back to customers")}</LinkButton>} />
       </Page>
     )
   const { c, orders, loyalty } = data
@@ -45,39 +46,38 @@ export default function CustomerProfilePage() {
                 variant="outline"
                 onClick={() =>
                   confirmAction({
-                    title: `Anonymise ${c.name}?`,
-                    effect: "Name, phone, email and addresses are removed for good. Orders and payments stay under the anonymised code.",
+                    title: t("Anonymise {0}?", { 0: c.name }),
+                    effect: t("Name, phone, email and addresses are removed for good. Orders and payments stay under the anonymised code."),
                     requireReason: true,
                     destructive: true,
-                    confirmLabel: "Anonymise",
-                    onConfirm: (reason) => void act(() => cus.anonymise(c.id, reason), "Customer anonymised", () => router.push("/customers")),
+                    confirmLabel: t("Anonymise"),
+                    onConfirm: (reason) => void act(() => cus.anonymise(c.id, reason), t("Customer anonymised"), () => router.push("/customers")),
                   })
                 }
               >
-                Anonymise
-              </Button>
+                {t("Anonymise")}</Button>
             )}
           </>
         }
       />
-      {c.allergy_notes && <Notice tone="danger">Allergy: {c.allergy_notes}</Notice>}
+      {c.allergy_notes && <Notice tone="danger">{t("Allergy:")}{" "}{c.allergy_notes}</Notice>}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Completed visits" value={c.visits ?? 0} />
-        <Stat label="Total spend" value={usd(num(c.total_spend))} />
-        <Stat label="Last visit" value={c.last_visit ? when(c.last_visit).slice(0, 10) : "—"} />
-        <Stat label="Loyalty points" value={(loyalty?.balance ?? c.loyalty_points).toLocaleString()} hint={loyalty ? `Worth ${usd(num(loyalty.redeemable_value))}` : undefined} />
+        <Stat label={t("Completed visits")} value={c.visits ?? 0} />
+        <Stat label={t("Total spend")} value={usd(num(c.total_spend))} />
+        <Stat label={t("Last visit")} value={c.last_visit ? when(c.last_visit).slice(0, 10) : "—"} />
+        <Stat label={t("Loyalty points")} value={(loyalty?.balance ?? c.loyalty_points).toLocaleString()} hint={loyalty ? t("Worth {0}", { 0: usd(num(loyalty.redeemable_value)) }) : undefined} />
       </section>
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "profile", label: "Profile" },
-          { value: "orders", label: "Order history", count: orders.length },
-          { value: "loyalty", label: "Loyalty" },
+          { value: "profile", label: t("Profile") },
+          { value: "orders", label: t("Order history"), count: orders.length },
+          { value: "loyalty", label: t("Loyalty") },
         ]}
       />
       {tab === "profile" && (
-        <Panel title="Details" className="max-w-xl">
+        <Panel title={t("Details")} className="max-w-xl">
           <KV
             items={[
               ["Preferred language", c.preferred_language === "en" ? "English" : "Khmer"],
@@ -93,14 +93,14 @@ export default function CustomerProfilePage() {
         <DataTable
           rows={orders.map((o) => ({ ...o, total: num(o.grand_total) }))}
           exportName="customer-orders"
-          emptyTitle="No orders yet"
+          emptyTitle={t("No orders yet")}
           onRowClick={(o) => router.push(`/orders/${o.id}`)}
           columns={[
-            { key: "order_no", header: "Order" },
-            { key: "business_date", header: "Date" },
-            { key: "order_type", header: "Type" },
-            { key: "order_status", header: "Status", render: (o) => <StatusBadge status={o.order_status} /> },
-            { key: "total", header: "Total", align: "right", render: (o) => usd(o.total) },
+            { key: "order_no", header: t("Order") },
+            { key: "business_date", header: t("Date") },
+            { key: "order_type", header: t("Type") },
+            { key: "order_status", header: t("Status"), render: (o) => <StatusBadge status={o.order_status} /> },
+            { key: "total", header: t("Total"), align: "right", render: (o) => usd(o.total) },
           ]}
         />
       )}
@@ -108,27 +108,26 @@ export default function CustomerProfilePage() {
         <>
           {loyalty && loyalty.expiring_within_30_days > 0 && (
             <Notice tone="warning">
-              {loyalty.expiring_within_30_days} points expire within 30 days{loyalty.next_expiry ? ` (next on ${when(loyalty.next_expiry).slice(0, 10)})` : ""}.
+              {loyalty.expiring_within_30_days} {t("points expire within 30 days")}{loyalty.next_expiry ? t(" (next on {0})", { 0: when(loyalty.next_expiry).slice(0, 10) }) : ""}.
             </Notice>
           )}
           <DataTable
             rows={(loyalty?.history ?? []).map((h, i) => ({ ...h, id: String(i), date: when(h.created_at), expires: when(h.expires_at).slice(0, 10) || "—" }))}
             exportName="loyalty"
-            emptyTitle="No points yet"
+            emptyTitle={t("No points yet")}
             toolbar={
               can(me, "promotions.manage") && (
                 <Button variant="outline" onClick={() => setAdjust(true)}>
-                  Adjust points
-                </Button>
+                  {t("Adjust points")}</Button>
               )
             }
             columns={[
-              { key: "date", header: "Date" },
-              { key: "kind", header: "Type" },
-              { key: "points", header: "Points", align: "right" },
-              { key: "remaining", header: "Remaining", align: "right", render: (h) => h.remaining ?? "—" },
-              { key: "expires", header: "Expires" },
-              { key: "reason", header: "Reason", render: (h) => h.reason ?? "—" },
+              { key: "date", header: t("Date") },
+              { key: "kind", header: t("Type") },
+              { key: "points", header: t("Points"), align: "right" },
+              { key: "remaining", header: t("Remaining"), align: "right", render: (h) => h.remaining ?? "—" },
+              { key: "expires", header: t("Expires") },
+              { key: "reason", header: t("Reason"), render: (h) => h.reason ?? "—" },
             ]}
           />
         </>
@@ -136,11 +135,11 @@ export default function CustomerProfilePage() {
       <RecordDialog
         open={adjust}
         onOpenChange={setAdjust}
-        title="Adjust loyalty points"
-        description="A correction with a reason. It is audited."
+        title={t("Adjust loyalty points")}
+        description={t("A correction with a reason. It is audited.")}
         fields={[
-          { name: "points", label: "Points (negative to remove)", type: "number", required: true, validate: (v) => (Number(v) === 0 ? "Can't be zero" : undefined) },
-          { name: "reason", label: "Reason", required: true },
+          { name: "points", label: t("Points (negative to remove)"), type: "number", required: true, validate: (v) => (Number(v) === 0 ? "Can't be zero" : undefined) },
+          { name: "reason", label: t("Reason"), required: true },
         ]}
         onSubmit={(v) => save(() => cus.adjustPoints(c.id, Math.trunc(Number(v.points)), String(v.reason))).then(reload)}
       />

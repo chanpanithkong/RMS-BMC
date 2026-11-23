@@ -40,6 +40,7 @@ import { can, useSession } from "@/lib/api/session"
 import { khr, usd } from "@/lib/rms/billing"
 import { useRms } from "@/lib/rms/store"
 import type { CashierSession } from "@/lib/rms/types"
+import { t } from "@/lib/i18n"
 
 const usdDen = [100, 50, 20, 10, 5, 1]
 const khrDen = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 100]
@@ -124,21 +125,20 @@ function Report({ s, onClose }: { s: CashierSession | null; onClose: () => void 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{data?.kind ?? (s.status === "Open" ? "X" : "Z")} report</DialogTitle>
+          <DialogTitle>{data?.kind ?? (s.status === "Open" ? "X" : "Z")} {t("report")}</DialogTitle>
           <DialogDescription>
-            {s.cashier} · opened {s.opened}
+            {s.cashier} {t("· opened")}{" "}{s.opened}
             {s.closed && ` · closed ${s.closed}`}
           </DialogDescription>
         </DialogHeader>
-        {data ? <KV className="tabular" items={rows} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
+        {data ? <KV className="tabular" items={rows} /> : <p className="text-sm text-muted-foreground">{t("Loading…")}</p>}
         <Button
           onClick={() => {
-            toast.success("Report sent to printer")
+            toast.success(t("Report sent to printer"))
             onClose()
           }}
         >
-          Print
-        </Button>
+          {t("Print")}</Button>
       </DialogContent>
     </Dialog>
   )
@@ -203,18 +203,18 @@ export default function ShiftsPage() {
   return (
     <Page>
       <PageHeader
-        title="Shifts & cashiers"
-        description="Cashier sessions control cash from opening float to closing count."
+        title={t("Shifts & cashiers")}
+        description={t("Cashier sessions control cash from opening float to closing count.")}
       />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "session", label: "Current session" },
-          { value: "movements", label: "Cash movements" },
+          { value: "session", label: t("Current session") },
+          { value: "movements", label: t("Cash movements") },
           {
             value: "history",
-            label: "Session history",
+            label: t("Session history"),
             count: sessions.length,
           },
         ]}
@@ -222,17 +222,17 @@ export default function ShiftsPage() {
       {tab === "session" &&
         (result ? (
           <Panel
-            title={`${result.cashier} · session counted`}
-            description="Expected cash is revealed only after the count is submitted."
+            title={t("{0} · session counted", { 0: result.cashier })}
+            description={t("Expected cash is revealed only after the count is submitted.")}
             className="max-w-2xl"
           >
             <table className="tabular w-full text-sm">
               <thead className="text-muted-foreground">
                 <tr>
-                  <th className="p-1.5 text-left font-medium">Currency</th>
-                  <th className="p-1.5 text-right font-medium">Expected</th>
-                  <th className="p-1.5 text-right font-medium">Counted</th>
-                  <th className="p-1.5 text-right font-medium">Variance</th>
+                  <th className="p-1.5 text-left font-medium">{t("Currency")}</th>
+                  <th className="p-1.5 text-right font-medium">{t("Expected")}</th>
+                  <th className="p-1.5 text-right font-medium">{t("Counted")}</th>
+                  <th className="p-1.5 text-right font-medium">{t("Variance")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -265,14 +265,10 @@ export default function ShiftsPage() {
             <div className="mt-3">
               {result.status === "Pending Approval" ? (
                 <Notice tone="danger">
-                  Variance is beyond tolerance. A manager must approve it with a
-                  reason (Session history, signed in as themselves) before the
-                  session closes.
-                </Notice>
+                  {t("Variance is beyond tolerance. A manager must approve it with a reason (Session history, signed in as themselves) before the session closes.")}</Notice>
               ) : (
                 <Notice tone="success">
-                  Variance is within tolerance. Session closed.
-                </Notice>
+                  {t("Variance is within tolerance. Session closed.")}</Notice>
               )}
             </div>
             <div className="mt-3 flex gap-2">
@@ -280,17 +276,15 @@ export default function ShiftsPage() {
                 variant="outline"
                 onClick={() => setReport(result)}
               >
-                <FileText />Z report
-              </Button>
+                <FileText />{t("Z report")}</Button>
               <Button variant="ghost" onClick={() => setResult(null)}>
-                Done
-              </Button>
+                {t("Done")}</Button>
             </div>
           </Panel>
         ) : closing && session ? (
           <Panel
-            title="Close your session"
-            description="Count each denomination. The expected amount stays hidden until you submit."
+            title={t("Close your session")}
+            description={t("Count each denomination. The expected amount stays hidden until you submit.")}
             className="max-w-3xl"
           >
             <div className="flex flex-col gap-6 sm:flex-row">
@@ -311,74 +305,69 @@ export default function ShiftsPage() {
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setClosing(false)}>
-                Back
-              </Button>
+                {t("Back")}</Button>
               <Button
                 className="h-11"
                 disabled={busy}
                 onClick={() =>
                   confirmAction({
-                    title: "Submit closing count?",
-                    effect: `USD ${usd(countedU)} and KHR ${khr(countedK)}. The count can't be changed after you submit.`,
-                    confirmLabel: "Submit count",
+                    title: t("Submit closing count?"),
+                    effect: t("USD {0} and KHR {1}. The count can't be changed after you submit.", { 0: usd(countedU), 1: khr(countedK) }),
+                    confirmLabel: t("Submit count"),
                     onConfirm: submitCount,
                   })
                 }
               >
-                Submit count
-              </Button>
+                {t("Submit count")}</Button>
             </div>
           </Panel>
         ) : session ? (
           <>
             <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Stat
-                label="Session"
+                label={t("Session")}
                 value={session.cashier}
                 icon={Wallet}
-                hint="Your session"
+                hint={t("Your session")}
               />
               <Stat
-                label="Opened"
+                label={t("Opened")}
                 value={session.opened.split(" ")[1]}
                 hint={session.opened.split(" ")[0]}
               />
               <Stat
-                label="Opening float"
+                label={t("Opening float")}
                 value={usd(session.floatUSD)}
                 hint={khr(session.floatKHR)}
               />
-              <Stat label="Cash movements" value={session.movements.length} />
+              <Stat label={t("Cash movements")} value={session.movements.length} />
             </section>
             <div className="flex flex-wrap gap-2">
               <Button className="h-11" onClick={() => setClosing(true)}>
                 <LogOut />
-                Close session
-              </Button>
+                {t("Close session")}</Button>
               <Button
                 className="h-11"
                 variant="outline"
                 onClick={() => setMove(true)}
               >
-                Paid-in / paid-out / drop
-              </Button>
+                {t("Paid-in / paid-out / drop")}</Button>
               <Button
                 className="h-11"
                 variant="outline"
                 onClick={() => setReport(session)}
               >
-                <FileText />X report
-              </Button>
+                <FileText />{t("X report")}</Button>
             </div>
           </>
         ) : (
           <Panel
-            title="Open a cashier session"
-            description="Cash payments, refunds and paid-outs need an open session."
+            title={t("Open a cashier session")}
+            description={t("Cash payments, refunds and paid-outs need an open session.")}
             className="max-w-md"
           >
             <div className="grid gap-3">
-              <FormRow label="Opening float USD" required htmlFor="fu">
+              <FormRow label={t("Opening float USD")} required htmlFor="fu">
                 <Input
                   id="fu"
                   inputMode="decimal"
@@ -387,7 +376,7 @@ export default function ShiftsPage() {
                   onChange={(e) => setFloatU(e.target.value)}
                 />
               </FormRow>
-              <FormRow label="Opening float KHR" required htmlFor="fk">
+              <FormRow label={t("Opening float KHR")} required htmlFor="fk">
                 <Input
                   id="fk"
                   inputMode="numeric"
@@ -407,8 +396,7 @@ export default function ShiftsPage() {
                 }
               >
                 <LogIn />
-                Open session
-              </Button>
+                {t("Open session")}</Button>
             </div>
           </Panel>
         ))}
@@ -421,25 +409,25 @@ export default function ShiftsPage() {
             }))
           )}
           exportName="cash-movements"
-          emptyTitle="No cash movements"
+          emptyTitle={t("No cash movements")}
           toolbar={
             session && (
-              <Button onClick={() => setMove(true)}>New movement</Button>
+              <Button onClick={() => setMove(true)}>{t("New movement")}</Button>
             )
           }
           columns={[
-            { key: "time", header: "Time" },
-            { key: "cashier", header: "Cashier" },
-            { key: "kind", header: "Type" },
+            { key: "time", header: t("Time") },
+            { key: "cashier", header: t("Cashier") },
+            { key: "kind", header: t("Type") },
             {
               key: "amount",
-              header: "Amount",
+              header: t("Amount"),
               align: "right",
               render: (m) =>
                 m.currency === "USD" ? usd(m.amount) : khr(m.amount),
             },
-            { key: "reason", header: "Reason" },
-            { key: "approvedBy", header: "Approved by", render: (m) => m.approvedBy ?? "—" },
+            { key: "reason", header: t("Reason") },
+            { key: "approvedBy", header: t("Approved by"), render: (m) => m.approvedBy ?? "—" },
           ]}
         />
       )}
@@ -450,17 +438,17 @@ export default function ShiftsPage() {
           filters={[
             {
               key: "status",
-              label: "Status",
+              label: t("Status"),
               options: ["Open", "Pending Approval", "Closed", "Force Closed"],
             },
           ]}
           columns={[
-            { key: "cashier", header: "Cashier" },
-            { key: "opened", header: "Opened" },
-            { key: "closed", header: "Closed", render: (s) => s.closed ?? "—" },
+            { key: "cashier", header: t("Cashier") },
+            { key: "opened", header: t("Opened") },
+            { key: "closed", header: t("Closed"), render: (s) => s.closed ?? "—" },
             {
               key: "varianceUSD",
-              header: "Variance USD",
+              header: t("Variance USD"),
               align: "right",
               value: (s) => s.varianceUSD ?? 0,
               render: (s) =>
@@ -468,7 +456,7 @@ export default function ShiftsPage() {
             },
             {
               key: "varianceKHR",
-              header: "Variance KHR",
+              header: t("Variance KHR"),
               align: "right",
               value: (s) => s.varianceKHR ?? 0,
               render: (s) =>
@@ -476,42 +464,42 @@ export default function ShiftsPage() {
             },
             {
               key: "status",
-              header: "Status",
+              header: t("Status"),
               render: (s) => <StatusBadge status={s.status} />,
             },
           ]}
           rowActions={(s) => [
             {
-              label: s.status === "Open" ? "X report" : "Z report",
+              label: s.status === "Open" ? t("X report") : t("Z report"),
               icon: FileText,
               onClick: () => setReport(s),
             },
             {
-              label: "Approve variance",
+              label: t("Approve variance"),
               icon: ShieldCheck,
               hidden: () => s.status !== "Pending Approval" || !canApprove || !!s.mine,
               onClick: () =>
                 confirmAction({
-                  title: `Approve ${s.cashier}'s variance?`,
-                  effect: `USD ${usd(s.varianceUSD ?? 0)} · KHR ${khr(s.varianceKHR ?? 0)}. The reason is stored with the session.`,
+                  title: t("Approve {0}'s variance?", { 0: s.cashier }),
+                  effect: t("USD {0} · KHR {1}. The reason is stored with the session.", { 0: usd(s.varianceUSD ?? 0), 1: khr(s.varianceKHR ?? 0) }),
                   requireReason: true,
-                  confirmLabel: "Approve variance",
+                  confirmLabel: t("Approve variance"),
                   onConfirm: (reason) => void run(() => cash.approveVariance(s.id, reason), "Variance approved"),
                 }),
             },
             {
-              label: "Force close",
+              label: t("Force close"),
               icon: ShieldAlert,
               destructive: true,
               hidden: () => s.status !== "Open" || !canApprove,
               onClick: () =>
                 confirmAction({
-                  title: `Force-close ${s.cashier}'s session?`,
+                  title: t("Force-close {0}'s session?", { 0: s.cashier }),
                   effect:
-                    "The session closes without a count and is flagged for a later count.",
+                    t("The session closes without a count and is flagged for a later count."),
                   requireReason: true,
                   destructive: true,
-                  confirmLabel: "Force close",
+                  confirmLabel: t("Force close"),
                   onConfirm: (reason) => void run(() => cash.forceClose(s.id, reason), "Session force-closed"),
                 }),
             },
@@ -521,19 +509,19 @@ export default function ShiftsPage() {
       <RecordDialog
         open={move}
         onOpenChange={setMove}
-        title="Cash movement"
-        description="Recorded in your open cashier session."
+        title={t("Cash movement")}
+        description={t("Recorded in your open cashier session.")}
         fields={[
           {
             name: "kind",
-            label: "Type",
+            label: t("Type"),
             type: "select",
             options: ["Paid-out", "Paid-in", "Cash drop"],
             required: true,
           },
           {
             name: "amount",
-            label: "Amount",
+            label: t("Amount"),
             type: "number",
             min: 0.01,
             required: true,
@@ -541,13 +529,13 @@ export default function ShiftsPage() {
           },
           {
             name: "currency",
-            label: "Currency",
+            label: t("Currency"),
             type: "select",
             options: ["USD", "KHR"],
             required: true,
             half: true,
           },
-          { name: "reason", label: "Reason", required: true },
+          { name: "reason", label: t("Reason"), required: true },
         ]}
         initial={{ currency: "USD" }}
         onSubmit={(v) =>

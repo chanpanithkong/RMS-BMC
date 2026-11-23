@@ -12,6 +12,7 @@ import { usd } from "@/lib/rms/billing"
 import { categories } from "@/lib/rms/store"
 import type { ComboPick, LineModifier, MenuItem } from "@/lib/rms/types"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 interface Line {
   key: string
@@ -87,27 +88,27 @@ export default function QrOrderingPage() {
   if (error && !menu)
     return (
       <main className="flex min-h-svh items-center justify-center p-6 text-center">
-        <p className="max-w-sm">{error} Please ask a member of staff.</p>
+        <p className="max-w-sm">{error} {t("Please ask a member of staff.")}</p>
       </main>
     )
-  if (!menu) return <main className="p-6 text-center text-sm text-muted-foreground">Loading the menu…</main>
+  if (!menu) return <main className="p-6 text-center text-sm text-muted-foreground">{t("Loading the menu…")}</main>
 
   return (
     <div className="min-h-svh bg-muted/30 pb-28">
       <header className="sticky top-0 z-10 border-b bg-background px-4 py-3">
         <h1 className="font-semibold">{menu.branch.name_en}</h1>
-        <p className="text-xs text-muted-foreground">Table {menu.table} · order from your phone</p>
+        <p className="text-xs text-muted-foreground">{t("Table")}{" "}{menu.table} {t("· order from your phone")}</p>
       </header>
       {sent && (
         <Notice tone="success" className="m-4">
           <span className="flex items-center gap-1.5">
             <Check className="size-4" />
-            Sent{sent.order_no ? ` to order ${sent.order_no}` : ""}.{" "}
-            {menu.staff_confirmation ? "A member of staff will confirm it shortly." : "The kitchen has it."}
+            {t("Sent")}{sent.order_no ? t(" to order {0}", { 0: sent.order_no }) : ""}.{" "}
+            {menu.staff_confirmation ? t("A member of staff will confirm it shortly.") : t("The kitchen has it.")}
           </span>
         </Notice>
       )}
-      <nav className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1" aria-label="Menu categories">
+      <nav className="flex gap-1.5 overflow-x-auto px-4 pt-3 pb-1" aria-label={t("Menu categories")}>
         {categories.map((c) => (
           <button
             key={c.id}
@@ -127,7 +128,7 @@ export default function QrOrderingPage() {
               <p className="text-xs text-muted-foreground">{m.km}</p>
               <p className="tabular mt-1 text-sm font-semibold">{usd(m.price)}</p>
             </div>
-            <Button size="icon-lg" aria-label={`Add ${m.name}`} onClick={() => add(m)}>
+            <Button size="icon-lg" aria-label={t("Add {0}", { 0: m.name })} onClick={() => add(m)}>
               <Plus />
             </Button>
           </li>
@@ -143,11 +144,11 @@ export default function QrOrderingPage() {
                   {l.variant && ` (${l.variant})`}
                 </span>
                 <span className="flex items-center gap-1">
-                  <Button variant="outline" size="icon-sm" aria-label="Decrease" onClick={() => setCart((c) => c.flatMap((x) => (x.key === l.key ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x])))}>
+                  <Button variant="outline" size="icon-sm" aria-label={t("Decrease")} onClick={() => setCart((c) => c.flatMap((x) => (x.key === l.key ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x])))}>
                     <Minus />
                   </Button>
                   <span className="tabular w-5 text-center">{l.qty}</span>
-                  <Button variant="outline" size="icon-sm" aria-label="Increase" onClick={() => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, qty: x.qty + 1 } : x)))}>
+                  <Button variant="outline" size="icon-sm" aria-label={t("Increase")} onClick={() => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, qty: x.qty + 1 } : x)))}>
                     <Plus />
                   </Button>
                 </span>
@@ -161,9 +162,9 @@ export default function QrOrderingPage() {
           )}
           <Button className="mx-auto flex h-12 w-full max-w-xl" disabled={busy} onClick={() => void send()}>
             <ShoppingBag />
-            {busy ? "Sending…" : `Send to the kitchen · about ${usd(estimate)} before tax`}
+            {busy ? t("Sending…") : t("Send to the kitchen · about {0} before tax", { 0: usd(estimate) })}
           </Button>
-          <p className="mx-auto mt-1 max-w-xl text-center text-xs text-muted-foreground">Pay at the table when you are done. The bill shows the exact total.</p>
+          <p className="mx-auto mt-1 max-w-xl text-center text-xs text-muted-foreground">{t("Pay at the table when you are done. The bill shows the exact total.")}</p>
         </div>
       )}
       <ModifierDialog

@@ -10,6 +10,7 @@ import { api } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 interface Employee {
   id: string
@@ -44,7 +45,81 @@ const monday = (d = new Date()) => {
   return x.toLocaleDateString("en-CA")
 }
 
+/** Managers see all staff; everyone else sees their own shifts and attendance and clocks in here (SRS §4.3: V (o)). */
 export default function EmployeesPage() {
+  const { me } = useSession()
+  return can(me, "employees.view") ? <StaffPage /> : <MyWork />
+}
+
+interface MyWorkData {
+  employee: { id: string; code: string; name_en: string; name_km: string | null } | null
+  clocked_in_at: string | null
+  shifts: { id: string; shift_date: string; start_time: string; end_time: string; note: string | null }[]
+  attendance: { id: string; clock_in: string; clock_out: string | null; hours: number | null }[]
+}
+
+function MyWork() {
+  const { me } = useSession()
+  const work = useApi(() => api<MyWorkData>("GET", "/me/work"), [], null)
+  const d = work.data
+  const today = me?.business_date ?? ""
+  const hhmm = (tk: string) => tk.slice(0, 5)
+  return (
+    <Page>
+      <PageHeader title={t("My work")} description={t("Your shifts and attendance. Clock in when you start and out when you finish.")} />
+      {d && !d.employee ? (
+        <Panel title={t("Not linked yet")}>
+          <p className="text-sm text-muted-foreground">{t("Your account isn't linked to an employee record, so there are no shifts to show. Ask a manager to link it under User Management.")}</p>
+        </Panel>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+          <Panel
+            title={d?.employee ? `${d.employee.name_en} · ${d.employee.code}` : t("Loading…")}
+            description={d?.clocked_in_at ? t("Clocked in since {0}", { 0: when(d.clocked_in_at) }) : t("Not clocked in")}
+            actions={
+              d?.employee &&
+              (d.clocked_in_at ? (
+                <Button variant="outline" onClick={() => void act(() => api("POST", "/me/clock-out"), t("Clocked out"), work.reload)}>
+                  <LogOut />
+                  {t("Clock out")}</Button>
+              ) : (
+                <Button onClick={() => void act(() => api("POST", "/me/clock-in"), t("Clocked in"), work.reload)}>
+                  <LogIn />
+                  {t("Clock in")}</Button>
+              ))
+            }
+          >
+            <DataTable
+              rows={(d?.shifts ?? []).map((x) => ({ ...x, when: `${hhmm(x.start_time)}–${hhmm(x.end_time)}`, day: x.shift_date === today ? "Today" : x.shift_date < today ? "Past" : "Upcoming" }))}
+              exportName="my-shifts"
+              emptyTitle={t("No shifts scheduled in these three weeks")}
+              columns={[
+                { key: "shift_date", header: t("Date") },
+                { key: "when", header: t("Time") },
+                { key: "day", header: "", render: (x) => <StatusBadge status={x.day} tone={x.day === "Today" ? "success" : x.day === "Past" ? "neutral" : "info"} /> },
+                { key: "note", header: t("Note"), value: (x) => x.note ?? "" },
+              ]}
+            />
+          </Panel>
+          <Panel title={t("My attendance")} description={t("The last 14 days")}>
+            <DataTable
+              rows={d?.attendance ?? []}
+              exportName="my-attendance"
+              emptyTitle={t("No clock-ins yet")}
+              columns={[
+                { key: "clock_in", header: t("Clock in"), value: (a) => when(a.clock_in) },
+                { key: "clock_out", header: t("Clock out"), value: (a) => (a.clock_out ? when(a.clock_out) : "Still working") },
+                { key: "hours", header: t("Hours"), align: "right", value: (a) => (a.hours === null ? "" : a.hours.toFixed(2)) },
+              ]}
+            />
+          </Panel>
+        </div>
+      )}
+    </Page>
+  )
+}
+
+function StaffPage() {
   const { me } = useSession()
   const manage = can(me, "employees.manage")
   const [tab, setTab] = useTab("employees")
@@ -88,22 +163,22 @@ export default function EmployeesPage() {
 
   return (
     <Page>
-      <PageHeader title="Employees" description="Staff records, shift schedules and attendance. An employee can be linked to one user account." />
+      <PageHeader title={t("Employees")} description={t("Staff records, shift schedules and attendance. An employee can be linked to one user account.")} />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "employees", label: "Employees", count: rows.length },
-          { value: "schedule", label: "Schedule" },
-          { value: "attendance", label: "Attendance" },
-          { value: "departments", label: "Departments" },
-          { value: "positions", label: "Positions" },
-          { value: "activity", label: "Activity" },
+          { value: "employees", label: t("Employees"), count: rows.length },
+          { value: "schedule", label: t("Schedule") },
+          { value: "attendance", label: t("Attendance") },
+          { value: "departments", label: t("Departments") },
+          { value: "positions", label: t("Positions") },
+          { value: "activity", label: t("Activity") },
         ]}
       />
       {tab === "employees" && (
         <CrudTable
-          noun="Employee"
+          noun={t("Employee")}
           rows={rows}
           canAdd={manage}
           canEdit={manage}
@@ -122,28 +197,28 @@ export default function EmployeesPage() {
             ).then(emps.reload)
           }}
           filters={[
-            { key: "department", label: "Department", options: depts.data.map((d) => d.name) },
-            { key: "status", label: "Status", options: ["Active", "Inactive"] },
+            { key: "department", label: t("Department"), options: depts.data.map((d) => d.name) },
+            { key: "status", label: t("Status"), options: ["Active", "Inactive"] },
           ]}
           columns={[
-            { key: "employee_code", header: "Code" },
-            { key: "name_en", header: "Name", render: (e) => <span className="font-medium">{e.name_en}</span> },
-            { key: "department", header: "Department" },
-            { key: "position", header: "Position" },
-            { key: "phone", header: "Phone", render: (e) => e.phone ?? "—" },
-            { key: "start_date", header: "Started" },
-            { key: "account", header: "User account" },
-            { key: "status", header: "Status", render: (e) => <StatusBadge status={e.status} /> },
+            { key: "employee_code", header: t("Code") },
+            { key: "name_en", header: t("Name"), render: (e) => <span className="font-medium">{e.name_en}</span> },
+            { key: "department", header: t("Department") },
+            { key: "position", header: t("Position") },
+            { key: "phone", header: t("Phone"), render: (e) => e.phone ?? "—" },
+            { key: "start_date", header: t("Started") },
+            { key: "account", header: t("User account") },
+            { key: "status", header: t("Status"), render: (e) => <StatusBadge status={e.status} /> },
           ]}
           fields={[
-            { name: "name", label: "English name", required: true, half: true },
-            { name: "km", label: "Khmer name", half: true },
-            { name: "code", label: "Employee code (can't change later)", required: true, half: true },
-            { name: "start", label: "Start date (new employees)", type: "date", half: true },
-            { name: "department", label: "Department", type: "select", options: depts.data.filter((d) => d.is_active).map((d) => d.name), half: true },
-            { name: "position", label: "Position", type: "select", options: positions.data.filter((p) => p.is_active).map((p) => p.name), half: true },
-            { name: "phone", label: "Phone", type: "tel", half: true },
-            { name: "user", label: "User account", type: "select", options: users.data.map(userLabel), half: true },
+            { name: "name", label: t("English name"), required: true, half: true },
+            { name: "km", label: t("Khmer name"), half: true },
+            { name: "code", label: t("Employee code (can't change later)"), required: true, half: true },
+            { name: "start", label: t("Start date (new employees)"), type: "date", half: true },
+            { name: "department", label: t("Department"), type: "select", options: depts.data.filter((d) => d.is_active).map((d) => d.name), half: true },
+            { name: "position", label: t("Position"), type: "select", options: positions.data.filter((p) => p.is_active).map((p) => p.name), half: true },
+            { name: "phone", label: t("Phone"), type: "tel", half: true },
+            { name: "user", label: t("User account"), type: "select", options: users.data.map(userLabel), half: true },
           ]}
           toForm={(e) => ({
             name: e.name_en,
@@ -159,10 +234,10 @@ export default function EmployeesPage() {
             })(),
           })}
           extraActions={(e) => [
-            { label: "Clock in", icon: LogIn, hidden: () => e.status !== "Active", onClick: () => void act(() => api("POST", `/employees/${e.id}/clock-in`), `${e.name_en} clocked in`) },
-            { label: "Clock out", icon: LogOut, hidden: () => e.status !== "Active", onClick: () => void act(() => api("POST", `/employees/${e.id}/clock-out`), `${e.name_en} clocked out`) },
+            { label: t("Clock in"), icon: LogIn, hidden: () => e.status !== "Active", onClick: () => void act(() => api("POST", `/employees/${e.id}/clock-in`), t("{0} clocked in", { 0: e.name_en })) },
+            { label: t("Clock out"), icon: LogOut, hidden: () => e.status !== "Active", onClick: () => void act(() => api("POST", `/employees/${e.id}/clock-out`), t("{0} clocked out", { 0: e.name_en })) },
             {
-              label: "Activity",
+              label: t("Activity"),
               icon: Activity,
               onClick: () => {
                 setActFor(e.id)
@@ -173,12 +248,12 @@ export default function EmployeesPage() {
               ? [
                   e.status === "Active"
                     ? {
-                        label: "Deactivate",
+                        label: t("Deactivate"),
                         icon: Ban,
                         destructive: true,
-                        onClick: () => void act(() => api("PATCH", `/employees/${e.id}`, { body: { status: "Inactive" } }), `${e.name_en} deactivated (and the linked user)`, emps.reload),
+                        onClick: () => void act(() => api("PATCH", `/employees/${e.id}`, { body: { status: "Inactive" } }), t("{0} deactivated (and the linked user)", { 0: e.name_en }), emps.reload),
                       }
-                    : { label: "Activate", icon: Check, onClick: () => void act(() => api("PATCH", `/employees/${e.id}`, { body: { status: "Active" } }), `${e.name_en} activated`, emps.reload) },
+                    : { label: t("Activate"), icon: Check, onClick: () => void act(() => api("PATCH", `/employees/${e.id}`, { body: { status: "Active" } }), t("{0} activated", { 0: e.name_en }), emps.reload) },
                 ]
               : []),
           ]}
@@ -186,23 +261,19 @@ export default function EmployeesPage() {
       )}
       {tab === "schedule" && (
         <Panel
-          title={`Week of ${week}`}
+          title={t("Week of {0}", { 0: week })}
           actions={
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => setWeek(monday(new Date(new Date(`${week}T00:00`).getTime() - 7 * 86_400_000)))}>
-                Previous
-              </Button>
+                {t("Previous")}</Button>
               <Button variant="outline" size="sm" onClick={() => setWeek(monday())}>
-                This week
-              </Button>
+                {t("This week")}</Button>
               <Button variant="outline" size="sm" onClick={() => setWeek(monday(new Date(new Date(`${week}T00:00`).getTime() + 7 * 86_400_000)))}>
-                Next
-              </Button>
+                {t("Next")}</Button>
               {manage && (
                 <Button size="sm" onClick={() => setAddShift(true)}>
                   <CalendarPlus />
-                  Add shift
-                </Button>
+                  {t("Add shift")}</Button>
               )}
             </div>
           }
@@ -225,9 +296,9 @@ export default function EmployeesPage() {
                         </span>
                         {manage && (
                           <button
-                            aria-label={`Remove ${s.employee}'s shift`}
+                            aria-label={t("Remove {0}'s shift", { 0: s.employee })}
                             className="text-muted-foreground hover:text-danger"
-                            onClick={() => void act(() => api("DELETE", `/shift-schedules/${s.id}`), "Shift removed", shifts.reload)}
+                            onClick={() => void act(() => api("DELETE", `/shift-schedules/${s.id}`), t("Shift removed"), shifts.reload)}
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -244,54 +315,54 @@ export default function EmployeesPage() {
         <DataTable
           rows={attendance.data.map((a) => ({ ...a, in: when(a.clock_in), out: a.clock_out ? when(a.clock_out) : "Still clocked in" }))}
           exportName="attendance"
-          emptyTitle="No attendance in the last two weeks"
-          filters={[{ key: "employee", label: "Employee" }]}
+          emptyTitle={t("No attendance in the last two weeks")}
+          filters={[{ key: "employee", label: t("Employee") }]}
           columns={[
-            { key: "employee", header: "Employee" },
-            { key: "in", header: "Clock in" },
-            { key: "out", header: "Clock out" },
-            { key: "hours", header: "Hours", align: "right", render: (a) => (a.hours === null ? "—" : a.hours.toFixed(2)) },
+            { key: "employee", header: t("Employee") },
+            { key: "in", header: t("Clock in") },
+            { key: "out", header: t("Clock out") },
+            { key: "hours", header: t("Hours"), align: "right", render: (a) => (a.hours === null ? "—" : a.hours.toFixed(2)) },
           ]}
         />
       )}
       {tab === "departments" && (
         <CrudTable
-          noun="Department"
+          noun={t("Department")}
           rows={depts.data.map((d) => ({ ...d, status: d.is_active ? "Active" : "Inactive" }))}
           canAdd={manage}
           canEdit={false}
           onSave={(v) => save(() => api("POST", "/departments", { body: { name: v.name } })).then(depts.reload)}
           columns={[
-            { key: "name", header: "Department" },
-            { key: "people", header: "Employees", align: "right", value: (d) => emps.data.filter((e) => e.department_id === d.id).length },
-            { key: "status", header: "Status", render: (d) => <StatusBadge status={d.status} /> },
+            { key: "name", header: t("Department") },
+            { key: "people", header: t("Employees"), align: "right", value: (d) => emps.data.filter((e) => e.department_id === d.id).length },
+            { key: "status", header: t("Status"), render: (d) => <StatusBadge status={d.status} /> },
           ]}
-          fields={[{ name: "name", label: "Name", required: true }]}
+          fields={[{ name: "name", label: t("Name"), required: true }]}
         />
       )}
       {tab === "positions" && (
         <CrudTable
-          noun="Position"
+          noun={t("Position")}
           rows={positions.data.map((p) => ({ ...p, status: p.is_active ? "Active" : "Inactive" }))}
           canAdd={manage}
           canEdit={false}
           onSave={(v) => save(() => api("POST", "/positions", { body: { name: v.name } })).then(positions.reload)}
           columns={[
-            { key: "name", header: "Position" },
-            { key: "people", header: "Employees", align: "right", value: (p) => emps.data.filter((e) => e.position_id === p.id).length },
-            { key: "status", header: "Status", render: (p) => <StatusBadge status={p.status} /> },
+            { key: "name", header: t("Position") },
+            { key: "people", header: t("Employees"), align: "right", value: (p) => emps.data.filter((e) => e.position_id === p.id).length },
+            { key: "status", header: t("Status"), render: (p) => <StatusBadge status={p.status} /> },
           ]}
-          fields={[{ name: "name", label: "Name", required: true }]}
+          fields={[{ name: "name", label: t("Name"), required: true }]}
         />
       )}
       {tab === "activity" && (
-        <Panel title="Activity in the last 30 days" description="Taken from the user account linked to the employee." className="max-w-xl">
+        <Panel title={t("Activity in the last 30 days")} description={t("Taken from the user account linked to the employee.")} className="max-w-xl">
           <SimpleSelect
-            aria-label="Employee"
+            aria-label={t("Employee")}
             value={actFor}
             onChange={setActFor}
             options={emps.data.map((e) => ({ value: e.id, label: `${e.name_en} (${e.employee_code})` }))}
-            placeholder="Choose an employee…"
+            placeholder={t("Choose an employee…")}
           />
           {actFor && activity.data && (
             <div className="mt-3">
@@ -308,7 +379,7 @@ export default function EmployeesPage() {
                   ]}
                 />
               ) : (
-                <p className="text-sm text-muted-foreground">This employee has no linked user account, so there is no system activity.</p>
+                <p className="text-sm text-muted-foreground">{t("This employee has no linked user account, so there is no system activity.")}</p>
               )}
             </div>
           )}
@@ -317,14 +388,14 @@ export default function EmployeesPage() {
       <RecordDialog
         open={addShift}
         onOpenChange={setAddShift}
-        title="Add shift"
-        description="Overlapping shifts for the same person are refused."
+        title={t("Add shift")}
+        description={t("Overlapping shifts for the same person are refused.")}
         fields={[
-          { name: "employee", label: "Employee", type: "select", options: emps.data.filter((e) => e.status === "Active").map((e) => e.name_en), required: true },
-          { name: "date", label: "Date", type: "date", required: true, half: true },
-          { name: "note", label: "Note", half: true },
-          { name: "start", label: "Start", type: "time", required: true, half: true },
-          { name: "end", label: "End", type: "time", required: true, half: true },
+          { name: "employee", label: t("Employee"), type: "select", options: emps.data.filter((e) => e.status === "Active").map((e) => e.name_en), required: true },
+          { name: "date", label: t("Date"), type: "date", required: true, half: true },
+          { name: "note", label: t("Note"), half: true },
+          { name: "start", label: t("Start"), type: "time", required: true, half: true },
+          { name: "end", label: t("End"), type: "time", required: true, half: true },
         ]}
         initial={{ date: week }}
         onSubmit={(v) =>

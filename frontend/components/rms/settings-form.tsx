@@ -8,6 +8,7 @@ import { Panel } from "@/components/rms/kit"
 import { api } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { apiMessage, useApi } from "@/lib/api/use-api"
+import { t } from "@/lib/i18n"
 
 export interface SettingField extends Field {
   /** Path inside the settings group, e.g. "variance_tolerance.USD" (default: the field name). */
@@ -103,7 +104,7 @@ export function SettingsForm({
     setSaving(true)
     try {
       await api("PUT", `/settings/${group}`, { body: { value: next, branch_scoped: !wide } })
-      toast.success(`${title} saved`)
+      toast.success(t("{0} saved", { 0: title }))
       setValues(null)
       reload()
     } catch (e) {
@@ -121,13 +122,13 @@ export function SettingsForm({
       actions={
         editable && (
           <Button disabled={!values || saving} onClick={() => void submit()}>
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("Saving…") : t("Save")}
           </Button>
         )
       }
     >
       {loading || !shown ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
       ) : (
         <div className="grid gap-3">
           <fieldset disabled={!editable} className="contents">
@@ -141,10 +142,9 @@ export function SettingsForm({
           {editable && allowRestaurantWide && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} />
-              Save as the default for all branches (otherwise only this branch changes)
-            </label>
+              {t("Save as the default for all branches (otherwise only this branch changes)")}</label>
           )}
-          {!editable && <p className="text-xs text-muted-foreground">You can view these settings but not change them.</p>}
+          {!editable && <p className="text-xs text-muted-foreground">{t("You can view these settings but not change them.")}</p>}
         </div>
       )}
     </Panel>

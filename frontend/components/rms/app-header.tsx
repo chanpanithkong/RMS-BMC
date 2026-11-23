@@ -48,9 +48,10 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { AppearanceMenu } from "@/components/rms/appearance-menu"
 import { SimpleSelect } from "@/components/rms/kit"
+import { setLanguage, t, tv } from "@/lib/i18n"
 import { navForPath, roleLabels } from "@/lib/rms/nav"
 import { signOut, switchBranch, useSession } from "@/lib/api/session"
-import { initials, rms, useRms } from "@/lib/rms/store"
+import { initials, useRms } from "@/lib/rms/store"
 import { cn } from "@/lib/utils"
 
 export function NotificationBell() {
@@ -64,7 +65,7 @@ export function NotificationBell() {
             variant="ghost"
             size="icon"
             className="relative"
-            aria-label={`Notifications, ${unread.length} unread`}
+            aria-label={t("Notifications, {0} unread", { 0: unread.length })}
           />
         }
       >
@@ -77,16 +78,14 @@ export function NotificationBell() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
         <div className="flex items-center justify-between border-b p-3">
-          <p className="font-medium">Notifications</p>
+          <p className="font-medium">{t("Notifications")}</p>
           <Button variant="ghost" size="xs" onClick={() => void markAllRead()}>
-            Mark all read
-          </Button>
+            {t("Mark all read")}</Button>
         </div>
         <ul className="max-h-80 overflow-y-auto">
           {notices.length === 0 && (
             <li className="p-3 text-sm text-muted-foreground">
-              No notifications.
-            </li>
+              {t("No notifications.")}</li>
           )}
           {notices.slice(0, 6).map((n) => (
             <li key={n.id} className="border-b last:border-0">
@@ -113,8 +112,7 @@ export function NotificationBell() {
           href="/notifications"
           className="block p-2 text-center text-sm text-primary hover:underline"
         >
-          Open notification centre
-        </Link>
+          {t("Open notification centre")}</Link>
       </PopoverContent>
     </Popover>
   )
@@ -133,7 +131,7 @@ export function UserMenu() {
           <Button
             variant="ghost"
             className="h-10 gap-2 rounded-full border px-1.5 lg:pr-2.5"
-            aria-label={`User menu, ${online ? "online" : "offline"}`}
+            aria-label={t("User menu, {0}", { 0: online ? "online" : "offline" })}
           />
         }
       >
@@ -145,7 +143,7 @@ export function UserMenu() {
           </Avatar>
           <span
             aria-hidden
-            title={online ? "Online" : "Offline"}
+            title={online ? t("Online") : t("Offline")}
             className={cn(
               "absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background",
               online ? "bg-success" : "bg-muted-foreground"
@@ -155,7 +153,7 @@ export function UserMenu() {
         <span className="hidden text-left leading-tight lg:block">
           <span className="block text-sm font-medium">{userName}</span>
           <span className="block text-[11px] text-muted-foreground">
-            {roleLabels[role]}
+            {tv(roleLabels[role])}
           </span>
         </span>
       </DropdownMenuTrigger>
@@ -164,17 +162,15 @@ export function UserMenu() {
           <DropdownMenuLabel>{userName}</DropdownMenuLabel>
           <DropdownMenuItem render={<Link href="/profile" />}>
             <CircleUser />
-            Profile
-          </DropdownMenuItem>
+            {t("Profile")}</DropdownMenuItem>
           <DropdownMenuItem render={<Link href="/lock" />}>
             <KeyRound />
-            Change PIN / lock
-          </DropdownMenuItem>
+            {t("Change PIN / lock")}</DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => rms.setLang(lang === "en" ? "km" : "en")}
+            onClick={() => void setLanguage(lang === "en" ? "km" : "en", !!me)}
           >
             <Languages />
-            {lang === "en" ? "ខ្មែរ" : "English"}
+            {lang === "en" ? "ខ្មែរ" : t("English")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
         {branches.length > 1 && (
@@ -183,8 +179,7 @@ export function UserMenu() {
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <UserCog />
-                Switch branch
-              </DropdownMenuSubTrigger>
+                {t("Switch branch")}</DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="max-h-80 w-52 overflow-y-auto">
                 <DropdownMenuGroup>
                   <DropdownMenuRadioGroup
@@ -211,8 +206,7 @@ export function UserMenu() {
           }}
         >
           <LogOut />
-          Sign out
-        </DropdownMenuItem>
+          {t("Sign out")}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -243,7 +237,7 @@ export function AppHeader() {
         className="mr-1 data-vertical:h-4 data-vertical:self-auto"
       />
       <nav
-        aria-label="Breadcrumb"
+        aria-label={t("Breadcrumb")}
         className="hidden min-w-0 items-center gap-1 truncate text-sm md:flex"
       >
         {nav && crumbs.length > 0 ? (
@@ -276,17 +270,17 @@ export function AppHeader() {
           aria-hidden
         />
         <Input
-          aria-label="Search orders, tables and customers"
+          aria-label={t("Search orders, tables and customers")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Order no, table, phone…"
+          placeholder={t("Order no, table, phone…")}
           className="pl-8"
         />
       </form>
       <div className="ml-auto flex items-center gap-1 lg:ml-1">
         {me && me.branches.length > 1 ? (
           <SimpleSelect
-            aria-label="Branch"
+            aria-label={t("Branch")}
             className="hidden w-32 sm:flex"
             value={me.current_branch.id}
             onChange={(v) => void switchBranch(v)}
@@ -302,7 +296,7 @@ export function AppHeader() {
         )}
         <span
           className="tabular hidden items-center gap-1 px-2 text-xs text-muted-foreground xl:flex"
-          title="Business date"
+          title={t("Business date")}
         >
           <CalendarDays className="size-3.5" />
           {me?.business_date}
@@ -311,17 +305,13 @@ export function AppHeader() {
           href="/shifts"
           className="hidden items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-muted md:flex"
           title={
-            session
-              ? `Cashier session open (${session.cashier})`
-              : "No open cashier session"
+            session ? t("Cashier session open ({0})", { 0: session.cashier }) : t("No open cashier session")
           }
         >
           <Wallet
             className={cn("size-3.5", session ? "text-success" : "text-danger")}
           />
-          {session
-            ? `Session open · ${session.cashier === userName ? "you" : session.cashier.split(" ")[0]}`
-            : "No session"}
+          {session ? t("Session open · {0}", { 0: session.cashier === userName ? "you" : session.cashier.split(" ")[0] }) : t("No session")}
         </Link>
         <div className="flex items-center gap-0.5 rounded-full border bg-background px-1 py-0.5">
           <FullscreenButton />
@@ -329,13 +319,11 @@ export function AppHeader() {
             variant="ghost"
             size="sm"
             className="gap-1.5 px-2"
-            onClick={() => rms.setLang(lang === "en" ? "km" : "en")}
+            onClick={() => void setLanguage(lang === "en" ? "km" : "en", !!me)}
             aria-label={
-              lang === "en"
-                ? "Language: English. Switch to Khmer"
-                : "ភាសា៖ ខ្មែរ។ Switch to English"
+              lang === "en" ? t("Language: English. Switch to Khmer") : t("ភាសា៖ ខ្មែរ។ Switch to English")
             }
-            title={lang === "en" ? "Switch to ខ្មែរ" : "Switch to English"}
+            title={lang === "en" ? t("Switch to ខ្មែរ") : t("Switch to English")}
           >
             <Languages />
             <span className="text-xs font-semibold">
@@ -392,8 +380,8 @@ function FullscreenButton() {
     <Button
       variant="ghost"
       size="icon"
-      aria-label={full ? "Exit full screen" : "Full screen"}
-      title={full ? "Exit full screen" : "Full screen"}
+      aria-label={full ? t("Exit full screen") : t("Full screen")}
+      title={full ? t("Exit full screen") : t("Full screen")}
       onClick={() =>
         void (
           full

@@ -20,6 +20,7 @@ import {
 import { navForPath, navGroups, roleLabels } from "@/lib/rms/nav"
 import { useSession } from "@/lib/api/session"
 import { useRms } from "@/lib/rms/store"
+import { t, tv } from "@/lib/i18n"
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const pathname = usePathname()
@@ -38,7 +39,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             <SidebarMenuButton
               size="lg"
               render={<Link href="/" />}
-              tooltip="Restaurant Management System"
+              tooltip={t("Restaurant Management System")}
             >
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                 <UtensilsCrossed className="size-4" />
@@ -46,8 +47,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               <div className="flex flex-col gap-0.5 leading-none">
                 <span className="font-semibold">{(lang === "km" && names.name_km) || names.name_en || "Restaurant Management System"}</span>
                 <span className="text-xs text-muted-foreground">
-                  {branch} branch
-                </span>
+                  {branch} {t("branch")}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -90,7 +90,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       <SidebarFooter>
         <p className="truncate px-2 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-          Signed in as {roleLabels[role]}
+          {t("Signed in as")}{" "}{tv(roleLabels[role])}
         </p>
       </SidebarFooter>
       <SidebarRail />

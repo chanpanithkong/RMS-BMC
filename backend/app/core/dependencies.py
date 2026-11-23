@@ -122,3 +122,14 @@ def require(*permissions: str):
         return ctx
 
     return dep
+
+
+def require_any(*permissions: str):
+    """Route dependency: the caller must hold at least one of the listed permissions."""
+
+    def dep(ctx: CurrentCtx) -> Ctx:
+        if not any(ctx.can(p) for p in permissions):
+            ctx.require(permissions[0])  # raises PERMISSION_DENIED naming the main permission
+        return ctx
+
+    return dep

@@ -2,10 +2,11 @@
 import * as React from "react"
 import { toast } from "sonner"
 import { ApiError } from "./client"
+import { t } from "@/lib/i18n"
 import { useSession } from "./session"
 
 export const apiMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : "Can't reach the server. Check the connection and try again."
+  e instanceof ApiError ? e.message : t("Can't reach the server. Check the connection and try again.")
 
 export function showError(e: unknown) {
   toast.error(apiMessage(e))

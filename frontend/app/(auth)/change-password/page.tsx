@@ -16,6 +16,7 @@ import { FormRow } from "@/components/rms/kit"
 import { api } from "@/lib/api/client"
 import { reloadMe } from "@/lib/api/session"
 import { apiMessage } from "@/lib/api/use-api"
+import { t } from "@/lib/i18n"
 
 export default function ChangePasswordPage() {
   const router = useRouter()
@@ -39,7 +40,7 @@ export default function ChangePasswordPage() {
     try {
       await api("POST", "/auth/password/change", { body: { current_password: current, new_password: next } })
       await reloadMe() // reloads /auth/me so the "must change password" flag clears
-      toast.success("Password changed")
+      toast.success(t("Password changed"))
       router.replace("/")
     } catch (err) {
       setFormError(apiMessage(err))
@@ -49,14 +50,13 @@ export default function ChangePasswordPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Change password</CardTitle>
+        <CardTitle>{t("Change password")}</CardTitle>
         <CardDescription>
-          Required after a temporary password is issued.
-        </CardDescription>
+          {t("Required after a temporary password is issued.")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form className="grid gap-3" onSubmit={(e) => void submit(e)}>
-          <FormRow label="Current password" required htmlFor="c">
+          <FormRow label={t("Current password")} required htmlFor="c">
             <Input
               id="c"
               type="password"
@@ -67,11 +67,11 @@ export default function ChangePasswordPage() {
             />
           </FormRow>
           <FormRow
-            label="New password"
+            label={t("New password")}
             required
             htmlFor="n"
             error={errors.next}
-            hint="At least 10 characters, and not your username."
+            hint={t("At least 10 characters, and not your username.")}
           >
             <Input
               id="n"
@@ -83,7 +83,7 @@ export default function ChangePasswordPage() {
             />
           </FormRow>
           <FormRow
-            label="Confirm new password"
+            label={t("Confirm new password")}
             required
             htmlFor="a"
             error={errors.again}
@@ -103,7 +103,7 @@ export default function ChangePasswordPage() {
             </p>
           )}
           <Button type="submit" className="h-10" disabled={busy}>
-            {busy ? "Updating…" : "Update password"}
+            {busy ? t("Updating…") : t("Update password")}
           </Button>
         </form>
       </CardContent>

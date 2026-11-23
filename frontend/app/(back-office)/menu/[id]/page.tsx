@@ -14,11 +14,12 @@ import { ComboSlotsEditor } from "@/components/rms/combo-slots"
 import * as menu from "@/lib/api/menu"
 import { apiMessage, num, useApi } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const CHANNELS = [
   { code: "POS", label: "POS" },
-  { code: "Online", label: "Online ordering" },
-  { code: "Platform", label: "Delivery platforms" },
+  { code: "Online", label: t("Online ordering") },
+  { code: "Platform", label: t("Delivery platforms") },
 ]
 
 interface VariantDraft {
@@ -46,8 +47,8 @@ export default function MenuItemPage() {
   const { id } = useParams<{ id: string }>()
   const isNew = id === "new"
   const { data, loading } = useApi(() => loadEditor(id), [id], null)
-  if (loading || !data) return <Page><PageHeader title={isNew ? "New menu item" : "Menu item"} description="Loading…" /></Page>
-  if (!isNew && !data.item) return <Page><PageHeader title="Menu item not found" /></Page>
+  if (loading || !data) return <Page><PageHeader title={isNew ? t("New menu item") : t("Menu item")} description={t("Loading…")} /></Page>
+  if (!isNew && !data.item) return <Page><PageHeader title={t("Menu item not found")} /></Page>
   return <Editor key={data.item?.version ?? "new"} data={data} />
 }
 
@@ -59,22 +60,22 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
   const stationName = (code: string | null) => (code ? (stations.find((s) => s.code === code)?.name ?? code) : "None")
 
   const fields: Field[] = [
-    { name: "name", label: "Name (English)", required: true, half: true },
-    { name: "km", label: "Name (Khmer)", half: true },
-    { name: "code", label: "Code", required: true, half: true },
-    { name: "sku", label: "SKU / barcode", half: true },
-    { name: "category", label: "Category", type: "select", options: cats.map((c) => c.name_en), required: true, half: true },
-    { name: "type", label: "Item type", type: "select", options: ["Food", "Beverage", "Other", "Combo"], required: true, half: true },
+    { name: "name", label: t("Name (English)"), required: true, half: true },
+    { name: "km", label: t("Name (Khmer)"), half: true },
+    { name: "code", label: t("Code"), required: true, half: true },
+    { name: "sku", label: t("SKU / barcode"), half: true },
+    { name: "category", label: t("Category"), type: "select", options: cats.map((c) => c.name_en), required: true, half: true },
+    { name: "type", label: t("Item type"), type: "select", options: ["Food", "Beverage", "Other", "Combo"], required: true, half: true },
     {
       name: "station",
-      label: "Kitchen station",
+      label: t("Kitchen station"),
       type: "select",
       options: [...stations.filter((s) => s.is_active).map((s) => s.name), "None"],
       required: true,
       half: true,
     },
-    { name: "tax", label: "Tax profile", type: "select", options: taxes.filter((t) => t.is_active).map((t) => t.name), required: true, half: true },
-    { name: "desc", label: "Description", type: "textarea" },
+    { name: "tax", label: t("Tax profile"), type: "select", options: taxes.filter((tk) => tk.is_active).map((tk) => tk.name), required: true, half: true },
+    { name: "desc", label: t("Description"), type: "textarea" },
   ]
   const [values, setValues] = React.useState<Record<string, FieldValue>>({
     name: item?.name_en ?? "",
@@ -84,7 +85,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
     category: item?.category_name_en ?? cats[0]?.name_en ?? "",
     type: item?.item_type ?? "Food",
     station: item ? stationName(item.station_code) : (stations[0]?.name ?? "None"),
-    tax: taxes.find((t) => t.id === item?.tax_profile_id)?.name ?? taxes[0]?.name ?? "",
+    tax: taxes.find((tk) => tk.id === item?.tax_profile_id)?.name ?? taxes[0]?.name ?? "",
     desc: item?.description ?? "",
   })
   const [errors, setErrors] = React.useState<Record<string, string>>({})
@@ -111,11 +112,11 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
     setErrors(errs)
     if (Object.keys(errs).length) {
       setTab("general")
-      return toast.error("Fix the highlighted fields")
+      return toast.error(t("Fix the highlighted fields"))
     }
     if (variants.some((v) => !v.name.trim() || v.price === "" || !(Number(v.price) >= 0)))
-      return (setTab("variants"), toast.error("Every variant needs a name and a price"))
-    if (!channels.length) return (setTab("channels"), toast.error("Choose at least one channel"))
+      return (setTab("variants"), toast.error(t("Every variant needs a name and a price")))
+    if (!channels.length) return (setTab("channels"), toast.error(t("Choose at least one channel")))
     const common = {
       name_en: String(values.name),
       name_km: String(values.km ?? "") || null,
@@ -123,7 +124,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
       category_id: cats.find((c) => c.name_en === values.category)!.id,
       item_type: values.type,
       station_code: stations.find((s) => s.name === values.station)?.code ?? null,
-      tax_profile_id: taxes.find((t) => t.name === values.tax)!.id,
+      tax_profile_id: taxes.find((tk) => tk.name === values.tax)!.id,
       barcode: String(values.sku ?? "") || null,
       channels,
     }
@@ -145,7 +146,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
       const before = item?.modifier_groups.map((g) => g.id).sort().join() ?? ""
       if (groups.slice().sort().join() !== before) await menu.attachGroups(itemId!, groups)
       setDirty(false)
-      toast.success("Menu item saved")
+      toast.success(t("Menu item saved"))
       router.push("/menu")
     } catch (e) {
       toast.error(apiMessage(e))
@@ -156,18 +157,17 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
   return (
     <Page>
       <PageHeader
-        title={isNew ? "New menu item" : item.name_en}
+        title={isNew ? t("New menu item") : item.name_en}
         description={
-          isNew ? "Name, station and tax profile are needed before it can appear on POS." : `${item.code} · ${item.name_km ?? ""}`
+          isNew ? t("Name, station and tax profile are needed before it can appear on POS.") : `${item.code} · ${item.name_km ?? ""}`
         }
         actions={
           <>
             {item && <StatusBadge status={item.is_active ? "Active" : "Inactive"} />}
             <LinkButton href="/menu" variant="outline">
-              Cancel
-            </LinkButton>
+              {t("Cancel")}</LinkButton>
             <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? "Saving…" : "Save item"}
+              {saving ? t("Saving…") : t("Save item")}
             </Button>
           </>
         }
@@ -176,16 +176,16 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "general", label: "General" },
-          { value: "variants", label: "Variants & prices", count: variants.length },
-          { value: "modifiers", label: "Modifiers", count: groups.length },
-          ...(item?.item_type === "Combo" ? [{ value: "combo", label: "Combo slots", count: item.combo_slots?.length ?? 0 }] : []),
-          { value: "channels", label: "Channels" },
-          ...(item ? [{ value: "history", label: "Price history", count: history.length }] : []),
+          { value: "general", label: t("General") },
+          { value: "variants", label: t("Variants & prices"), count: variants.length },
+          { value: "modifiers", label: t("Modifiers"), count: groups.length },
+          ...(item?.item_type === "Combo" ? [{ value: "combo", label: t("Combo slots"), count: item.combo_slots?.length ?? 0 }] : []),
+          { value: "channels", label: t("Channels") },
+          ...(item ? [{ value: "history", label: t("Price history"), count: history.length }] : []),
         ]}
       />
       {tab === "general" && (
-        <Panel title="Item details" className="max-w-3xl">
+        <Panel title={t("Item details")} className="max-w-3xl">
           <RecordForm
             fields={item ? fields.map((f) => (f.name === "code" ? { ...f, disabled: true } : f)) : fields}
             values={values}
@@ -199,19 +199,16 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
       )}
       {tab === "variants" && (
         <Panel
-          title="Variants & prices"
+          title={t("Variants & prices")}
           description={
-            item
-              ? "A changed price takes effect now; the old price stays in the history. New sizes can be added when the item is created."
-              : "Sizes or portions, each with its own price. Use one “Regular” variant for a single size."
+            item ? t("A changed price takes effect now; the old price stays in the history. New sizes can be added when the item is created.") : t("Sizes or portions, each with its own price. Use one “Regular” variant for a single size.")
           }
           className="max-w-2xl"
           actions={
             !item && (
               <Button variant="outline" onClick={() => setVariants([...variants, { name: "", price: "" }])}>
                 <Plus />
-                Add variant
-              </Button>
+                {t("Add variant")}</Button>
             )
           }
         >
@@ -219,8 +216,8 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
             {variants.map((v, i) => (
               <li key={v.id ?? i} className="grid grid-cols-[1fr_120px_auto] gap-2">
                 <Input
-                  aria-label="Variant name"
-                  placeholder="Name"
+                  aria-label={t("Variant name")}
+                  placeholder={t("Name")}
                   value={v.name}
                   disabled={!!v.id}
                   onChange={(e) => {
@@ -229,7 +226,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
                   }}
                 />
                 <Input
-                  aria-label={`${v.name || "Variant"} price (USD)`}
+                  aria-label={t("{0} price (USD)", { 0: v.name || "Variant" })}
                   inputMode="decimal"
                   value={v.price}
                   onChange={(e) => {
@@ -240,7 +237,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Remove variant"
+                  aria-label={t("Remove variant")}
                   disabled={!!v.id || variants.length === 1}
                   onClick={() => setVariants(variants.filter((_, j) => j !== i))}
                 >
@@ -252,8 +249,8 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
         </Panel>
       )}
       {tab === "modifiers" && (
-        <Panel title="Modifier groups" className="max-w-2xl">
-          {allGroups.length === 0 && <p className="text-sm text-muted-foreground">No modifier groups yet. Create them on the Menu page.</p>}
+        <Panel title={t("Modifier groups")} className="max-w-2xl">
+          {allGroups.length === 0 && <p className="text-sm text-muted-foreground">{t("No modifier groups yet. Create them on the Menu page.")}</p>}
           <ul className="divide-y">
             {allGroups.map((g) => (
               <li key={g.id}>
@@ -269,7 +266,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
                   <span>
                     <span className="font-medium">{g.name_en}</span>{" "}
                     <span className="text-xs text-muted-foreground">
-                      {g.min_select > 0 ? `required ${g.min_select}–${g.max_select}` : `optional, up to ${g.max_select}`}
+                      {g.min_select > 0 ? t("required {0}–{1}", { 0: g.min_select, 1: g.max_select }) : t("optional, up to {0}", { 0: g.max_select })}
                     </span>
                     <span className="block text-xs text-muted-foreground">
                       {g.modifiers
@@ -285,7 +282,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
       )}
       {tab === "combo" && item && <ComboTab item={item} />}
       {tab === "channels" && (
-        <Panel title="Sold through" className="max-w-md">
+        <Panel title={t("Sold through")} className="max-w-md">
           <ul className="grid gap-2">
             {CHANNELS.map((c) => (
               <li key={c.code}>
@@ -303,21 +300,20 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
             ))}
           </ul>
           <Notice tone="info" className="mt-3">
-            Items are sold at every branch unless a branch stops selling them.
-          </Notice>
+            {t("Items are sold at every branch unless a branch stops selling them.")}</Notice>
         </Panel>
       )}
       {tab === "history" && (
         <DataTable
           rows={history}
           exportName="price-history"
-          emptyTitle="No price history"
+          emptyTitle={t("No price history")}
           columns={[
-            { key: "variant", header: "Variant" },
-            { key: "price", header: "Price", align: "right", render: (r) => usd(r.price) },
-            { key: "from", header: "Effective from" },
-            { key: "to", header: "Effective to" },
-            { key: "created", header: "Recorded" },
+            { key: "variant", header: t("Variant") },
+            { key: "price", header: t("Price"), align: "right", render: (r) => usd(r.price) },
+            { key: "from", header: t("Effective from") },
+            { key: "to", header: t("Effective to") },
+            { key: "created", header: t("Recorded") },
           ]}
         />
       )}
@@ -328,6 +324,6 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
 function ComboTab({ item }: { item: menu.ApiItem }) {
   const router = useRouter()
   const items = useApi(menu.listItems, [], [])
-  if (items.loading) return <p className="text-sm text-muted-foreground">Loading items…</p>
+  if (items.loading) return <p className="text-sm text-muted-foreground">{t("Loading items…")}</p>
   return <ComboSlotsEditor item={item} items={items.data} onSaved={() => router.refresh()} />
 }

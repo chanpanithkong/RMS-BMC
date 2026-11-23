@@ -9,6 +9,7 @@ import * as pub from "@/lib/api/public"
 import { apiMessage } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 type Tracking = Awaited<ReturnType<typeof pub.track>>
 
@@ -30,22 +31,22 @@ export default function TrackOrderPage() {
         (e) => live && setError(apiMessage(e))
       )
     void load()
-    const t = setInterval(() => void load(), 15_000)
+    const tk = setInterval(() => void load(), 15_000)
     return () => {
       live = false
-      clearInterval(t)
+      clearInterval(tk)
     }
   }, [token])
 
   if (error && !data)
     return (
       <main className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
-        <h1 className="text-lg font-semibold">This tracking link has expired or isn&apos;t valid</h1>
+        <h1 className="text-lg font-semibold">{t("This tracking link has expired or isn't valid")}</h1>
         <p className="text-sm text-muted-foreground">{error}</p>
-        <LinkButton href="/online">Back to menu</LinkButton>
+        <LinkButton href="/online">{t("Back to menu")}</LinkButton>
       </main>
     )
-  if (!data) return <main className="p-6 text-center text-sm text-muted-foreground">Loading…</main>
+  if (!data) return <main className="p-6 text-center text-sm text-muted-foreground">{t("Loading…")}</main>
 
   const delivery = data.fulfilment === "Delivery"
   const steps = ["Received", "Accepted", "Preparing", "Ready", ...(delivery ? ["Out for Delivery"] : []), "Completed"]
@@ -53,17 +54,16 @@ export default function TrackOrderPage() {
   const stopped = data.status === "Rejected" || data.status === "Cancelled"
   return (
     <main className="mx-auto min-h-svh max-w-md p-6">
-      <h1 className="text-xl font-semibold">Order {data.order_no}</h1>
+      <h1 className="text-xl font-semibold">{t("Order")}{" "}{data.order_no}</h1>
       <p className="text-sm text-muted-foreground">
-        {data.branch.name_en} · total {usd(Number(data.totals.total))}
+        {data.branch.name_en} {t("· total")}{" "}{usd(Number(data.totals.total))}
         {data.branch.phone && ` · ${data.branch.phone}`}
       </p>
       {!stopped && data.payment_status === "Pending" && <KhqrPanel token={token} onPaid={paid} />}
       {stopped ? (
         <p className="mt-6 rounded-lg bg-danger-soft p-3 text-sm text-danger">
-          {data.status === "Rejected" ? "Sorry, the restaurant couldn't accept this order." : "This order was cancelled."}
-          {data.reject_reason && ` ${data.reject_reason}.`} Any payment will be refunded.
-        </p>
+          {data.status === "Rejected" ? t("Sorry, the restaurant couldn't accept this order.") : t("This order was cancelled.")}
+          {data.reject_reason && ` ${data.reject_reason}.`} {t("Any payment will be refunded.")}</p>
       ) : (
         <ol className="mt-6 grid gap-0">
           {steps.map((s, i) => (
@@ -77,8 +77,8 @@ export default function TrackOrderPage() {
                 {i < current ? <Check className="size-4" /> : i + 1}
               </span>
               <span className={cn("pt-0.5", i === current ? "font-semibold" : i > current && "text-muted-foreground")}>
-                {s === "Ready" && !delivery ? "Ready for pickup" : s}
-                {i === current && <span className="block text-xs font-normal text-muted-foreground">Current status · updates by itself</span>}
+                {s === "Ready" && !delivery ? t("Ready for pickup") : s}
+                {i === current && <span className="block text-xs font-normal text-muted-foreground">{t("Current status · updates by itself")}</span>}
               </span>
             </li>
           ))}
@@ -91,13 +91,12 @@ export default function TrackOrderPage() {
               {Number(i.quantity)} × {i.name}
               {i.variant !== "Regular" && ` (${i.variant})`}
             </span>
-            <span className="text-xs text-muted-foreground">{i.status === "Cancelled" ? "Cancelled" : ""}</span>
+            <span className="text-xs text-muted-foreground">{i.status === "Cancelled" ? t("Cancelled") : ""}</span>
           </li>
         ))}
       </ul>
       <LinkButton href="/online" variant="outline" className="mt-8 w-full">
-        Order something else
-      </LinkButton>
+        {t("Order something else")}</LinkButton>
     </main>
   )
 }

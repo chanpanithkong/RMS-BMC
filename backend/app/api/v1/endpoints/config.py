@@ -9,7 +9,7 @@ from pydantic import Field
 from sqlalchemy import DateTime, cast, func, select
 from sqlalchemy.dialects.postgresql import Range
 
-from app.core.dependencies import Ctx, require
+from app.core.dependencies import Ctx, require, require_any
 from app.core.exceptions import BusinessRuleError, Conflict, Forbidden, NotFound
 from app.core.security import new_opaque_token, token_digest
 from app.models import (Branch, CashierSession, Device, ExchangeRate, KitchenStation, Order, Payment, PaymentMethod, ReasonCode, Restaurant, Setting, TaxProfile,
@@ -180,8 +180,8 @@ class StationIn(Strict):
     backup_printer: str | None = None
 
 
-@router.post("/kitchen-stations", status_code=201, summary="Configure a station (FR-CFG-009)")
-def add_station(body: StationIn, ctx: Manage):
+@router.post("/kitchen-stations", status_code=201, summary="Configure a station (FR-CFG-009); settings or kitchen managers")
+def add_station(body: StationIn, ctx: Annotated[Ctx, Depends(require_any("settings.manage", "kitchen.manage"))]):
     if body.critical_minutes <= body.warn_minutes:
         raise BusinessRuleError("VALIDATION_ERROR", "Critical must be later than warning.")
     if ctx.db.scalar(select(KitchenStation.id).where(KitchenStation.branch_id == ctx.branch_id, KitchenStation.code == body.code)):

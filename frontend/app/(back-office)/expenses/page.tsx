@@ -12,6 +12,7 @@ import { RecurringExpensesTab } from "@/components/rms/operations"
 import { can, useSession } from "@/lib/api/session"
 import { act, apiMessage, num, save, useApi } from "@/lib/api/use-api"
 import { khr, usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 interface Expense {
   id: string
@@ -86,7 +87,7 @@ export default function ExpensesPage() {
     form.append("file", file)
     try {
       await api("POST", `/expenses/${e.id}/attachments`, { body: form })
-      toast.success(`${file.name} attached to ${e.expense_no}`)
+      toast.success(t("{0} attached to {1}", { 0: file.name, 1: e.expense_no }))
       reload()
     } catch (err) {
       toast.error(apiMessage(err))
@@ -95,12 +96,12 @@ export default function ExpensesPage() {
 
   const table = (data: typeof rows) => (
     <CrudTable
-      noun="Expense"
+      noun={t("Expense")}
       addLabel="Record expense"
       rows={data}
       canEdit={false}
       canAdd={tab === "all" && can(me, "expenses.create")}
-      description="Saved as a draft. Submit it for approval when the receipt is attached."
+      description={t("Saved as a draft. Submit it for approval when the receipt is attached.")}
       onSave={(v) =>
         save(() =>
           api("POST", "/expenses", {
@@ -116,31 +117,31 @@ export default function ExpensesPage() {
         ).then(reload)
       }
       filters={[
-        { key: "category", label: "Category", options: cats.data.map((c) => c.name_en) },
-        { key: "status", label: "Status", options: ["Draft", "Submitted", "Approved", "Rejected", "Paid", "Reversed"] },
+        { key: "category", label: t("Category"), options: cats.data.map((c) => c.name_en) },
+        { key: "status", label: t("Status"), options: ["Draft", "Submitted", "Approved", "Rejected", "Paid", "Reversed"] },
       ]}
       columns={[
-        { key: "expense_no", header: "Expense" },
-        { key: "expense_date", header: "Date" },
-        { key: "category", header: "Category" },
-        { key: "description", header: "Description" },
-        { key: "payee", header: "Payee" },
-        { key: "amt", header: "Amount", align: "right", render: (e) => (e.currency === "KHR" ? khr(e.amt) : usd(e.amt)) },
-        { key: "method", header: "Paid by" },
-        { key: "files", header: "Files", align: "right" },
-        { key: "status", header: "Status", render: (e) => <StatusBadge status={e.status} /> },
+        { key: "expense_no", header: t("Expense") },
+        { key: "expense_date", header: t("Date") },
+        { key: "category", header: t("Category") },
+        { key: "description", header: t("Description") },
+        { key: "payee", header: t("Payee") },
+        { key: "amt", header: t("Amount"), align: "right", render: (e) => (e.currency === "KHR" ? khr(e.amt) : usd(e.amt)) },
+        { key: "method", header: t("Paid by") },
+        { key: "files", header: t("Files"), align: "right" },
+        { key: "status", header: t("Status"), render: (e) => <StatusBadge status={e.status} /> },
       ]}
       fields={[
-        { name: "date", label: "Date", type: "date", required: true, half: true },
-        { name: "category", label: "Category", type: "select", options: cats.data.filter((c) => c.is_active).map((c) => c.name_en), required: true, half: true },
-        { name: "description", label: "Description", required: true },
-        { name: "payee", label: "Payee", required: true },
-        { name: "amount", label: "Amount", type: "number", min: 0.01, required: true, half: true },
-        { name: "currency", label: "Currency", type: "select", options: ["USD", "KHR"], required: true, half: true },
+        { name: "date", label: t("Date"), type: "date", required: true, half: true },
+        { name: "category", label: t("Category"), type: "select", options: cats.data.filter((c) => c.is_active).map((c) => c.name_en), required: true, half: true },
+        { name: "description", label: t("Description"), required: true },
+        { name: "payee", label: t("Payee"), required: true },
+        { name: "amount", label: t("Amount"), type: "number", min: 0.01, required: true, half: true },
+        { name: "currency", label: t("Currency"), type: "select", options: ["USD", "KHR"], required: true, half: true },
       ]}
       extraActions={(e) => [
         {
-          label: "Attach receipt",
+          label: t("Attach receipt"),
           icon: Upload,
           hidden: () => !["Draft", "Submitted"].includes(e.status) || !can(me, "expenses.create"),
           onClick: () => {
@@ -149,51 +150,51 @@ export default function ExpensesPage() {
           },
         },
         ...e.attachments.map((a) => ({
-          label: `Open ${a.filename}`,
+          label: t("Open {0}", { 0: a.filename }),
           icon: Paperclip,
           onClick: () => void download(`/expenses/${e.id}/attachments/${a.id}`, a.filename).catch((err) => toast.error(apiMessage(err))),
         })),
         {
-          label: "Submit for approval",
+          label: t("Submit for approval"),
           icon: Send,
           hidden: () => e.status !== "Draft",
-          onClick: () => void act(() => api("POST", `/expenses/${e.id}/submit`), `${e.expense_no} submitted`, reload),
+          onClick: () => void act(() => api("POST", `/expenses/${e.id}/submit`), t("{0} submitted", { 0: e.expense_no }), reload),
         },
         {
-          label: "Approve",
+          label: t("Approve"),
           icon: Check,
           hidden: () => e.status !== "Submitted" || !can(me, "expenses.approve"),
-          onClick: () => void act(() => api("POST", `/expenses/${e.id}/decision`, { body: { approve: true } }), `${e.expense_no} approved`, reload),
+          onClick: () => void act(() => api("POST", `/expenses/${e.id}/decision`, { body: { approve: true } }), t("{0} approved", { 0: e.expense_no }), reload),
         },
         {
-          label: "Reject",
+          label: t("Reject"),
           icon: X,
           destructive: true,
           hidden: () => e.status !== "Submitted" || !can(me, "expenses.approve"),
           onClick: () =>
             confirmAction({
-              title: `Reject ${e.expense_no}?`,
-              effect: "The submitter sees the reason.",
+              title: t("Reject {0}?", { 0: e.expense_no }),
+              effect: t("The submitter sees the reason."),
               requireReason: true,
               destructive: true,
-              confirmLabel: "Reject",
-              onConfirm: (reason) => void act(() => api("POST", `/expenses/${e.id}/decision`, { body: { approve: false, reason } }), `${e.expense_no} rejected`, reload),
+              confirmLabel: t("Reject"),
+              onConfirm: (reason) => void act(() => api("POST", `/expenses/${e.id}/decision`, { body: { approve: false, reason } }), t("{0} rejected", { 0: e.expense_no }), reload),
             }),
         },
-        { label: "Record payment", icon: CircleDollarSign, hidden: () => e.status !== "Approved" || !can(me, "expenses.pay"), onClick: () => setPay(e) },
+        { label: t("Record payment"), icon: CircleDollarSign, hidden: () => e.status !== "Approved" || !can(me, "expenses.pay"), onClick: () => setPay(e) },
         {
-          label: "Reverse",
+          label: t("Reverse"),
           icon: Undo2,
           destructive: true,
           hidden: () => e.status !== "Paid" || !can(me, "expenses.approve"),
           onClick: () =>
             confirmAction({
-              title: `Reverse ${e.expense_no}?`,
-              effect: "The original stays on record and a reversing entry is added.",
+              title: t("Reverse {0}?", { 0: e.expense_no }),
+              effect: t("The original stays on record and a reversing entry is added."),
               requireReason: true,
               destructive: true,
-              confirmLabel: "Reverse",
-              onConfirm: (reason) => void act(() => api("POST", `/expenses/${e.id}/reverse`, { body: { reason } }), `${e.expense_no} reversed`, reload),
+              confirmLabel: t("Reverse"),
+              onConfirm: (reason) => void act(() => api("POST", `/expenses/${e.id}/reverse`, { body: { reason } }), t("{0} reversed", { 0: e.expense_no }), reload),
             }),
         },
       ]}
@@ -202,21 +203,21 @@ export default function ExpensesPage() {
 
   return (
     <Page>
-      <PageHeader title="Expenses" description="Operating costs with receipts. Above your limit, someone else approves. Cash-drawer payments come out of your open cashier session." />
+      <PageHeader title={t("Expenses")} description={t("Operating costs with receipts. Above your limit, someone else approves. Cash-drawer payments come out of your open cashier session.")} />
       <section className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Approved this month" value={usd(month.reduce((s, e) => s + e.base, 0))} hint={`${month.length} expenses`} />
-        <Stat label="Waiting for approval" value={pending.length} tone={pending.length ? "warning" : undefined} />
-        <Stat label="Approved, not paid" value={rows.filter((e) => e.status === "Approved").length} />
+        <Stat label={t("Approved this month")} value={usd(month.reduce((s, e) => s + e.base, 0))} hint={t("{0} expenses", { 0: month.length })} />
+        <Stat label={t("Waiting for approval")} value={pending.length} tone={pending.length ? "warning" : undefined} />
+        <Stat label={t("Approved, not paid")} value={rows.filter((e) => e.status === "Approved").length} />
       </section>
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "all", label: "All expenses", count: rows.length },
-          { value: "approvals", label: "Approvals", count: pending.length },
-          { value: "summary", label: "Summary" },
-          { value: "categories", label: "Categories" },
-          { value: "recurring", label: "Recurring" },
+          { value: "all", label: t("All expenses"), count: rows.length },
+          { value: "approvals", label: t("Approvals"), count: pending.length },
+          { value: "summary", label: t("Summary") },
+          { value: "categories", label: t("Categories") },
+          { value: "recurring", label: t("Recurring") },
         ]}
       />
       {tab === "all" && table(rows)}
@@ -224,27 +225,25 @@ export default function ExpensesPage() {
       {tab === "summary" && (
         <>
           <label className="flex items-center gap-2 text-sm">
-            From
-            <input type="date" className="rounded-md border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} />
-            to today
-          </label>
+            {t("From")}<input type="date" className="rounded-md border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} />
+            {t("to today")}</label>
           <DataTable
             rows={summary.data.map((r, i) => ({ ...r, id: String(i), method: r.payment_method ? (METHOD_LABEL[r.payment_method] ?? r.payment_method) : "Not paid yet", total: num(r.total_base) }))}
             exportName="expense-summary"
-            emptyTitle="No approved expenses in this period"
+            emptyTitle={t("No approved expenses in this period")}
             columns={[
-              { key: "period", header: "Month" },
-              { key: "category", header: "Category" },
-              { key: "method", header: "Paid by" },
-              { key: "count", header: "Count", align: "right" },
-              { key: "total", header: "Total (USD)", align: "right", render: (r) => usd(r.total) },
+              { key: "period", header: t("Month") },
+              { key: "category", header: t("Category") },
+              { key: "method", header: t("Paid by") },
+              { key: "count", header: t("Count"), align: "right" },
+              { key: "total", header: t("Total (USD)"), align: "right", render: (r) => usd(r.total) },
             ]}
           />
         </>
       )}
       {tab === "categories" && (
         <CrudTable
-          noun="Category"
+          noun={t("Category")}
           rows={cats.data.map((c) => ({ ...c, receipt: c.attachment_required ? "Required" : "Optional" }))}
           canEdit={false}
           canAdd={can(me, "settings.manage")}
@@ -254,15 +253,15 @@ export default function ExpensesPage() {
             )
           }
           columns={[
-            { key: "name_en", header: "Category" },
-            { key: "name_km", header: "Khmer", render: (c) => c.name_km ?? "" },
-            { key: "receipt", header: "Receipt" },
-            { key: "is_active", header: "Status", value: (c) => (c.is_active ? "Active" : "Inactive"), render: (c) => <StatusBadge status={c.is_active ? "Active" : "Inactive"} /> },
+            { key: "name_en", header: t("Category") },
+            { key: "name_km", header: t("Khmer"), render: (c) => c.name_km ?? "" },
+            { key: "receipt", header: t("Receipt") },
+            { key: "is_active", header: t("Status"), value: (c) => (c.is_active ? "Active" : "Inactive"), render: (c) => <StatusBadge status={c.is_active ? "Active" : "Inactive"} /> },
           ]}
           fields={[
-            { name: "name", label: "English name", required: true, half: true },
-            { name: "km", label: "Khmer name", half: true },
-            { name: "receipt", label: "A receipt must be attached", type: "switch" },
+            { name: "name", label: t("English name"), required: true, half: true },
+            { name: "km", label: t("Khmer name"), half: true },
+            { name: "receipt", label: t("A receipt must be attached"), type: "switch" },
           ]}
         />
       )}
@@ -281,11 +280,11 @@ export default function ExpensesPage() {
       <RecordDialog
         open={!!pay}
         onOpenChange={(o) => !o && setPay(null)}
-        title={`Pay ${pay?.expense_no ?? ""}`}
+        title={t("Pay {0}", { 0: pay?.expense_no ?? "" })}
         description={pay ? `${pay.payee}: ${pay.currency === "KHR" ? khr(num(pay.amount)) : usd(num(pay.amount))}` : undefined}
         fields={[
-          { name: "method", label: "Paid by", type: "select", options: Object.keys(METHODS), required: true, half: true },
-          { name: "ref", label: "Reference", half: true },
+          { name: "method", label: t("Paid by"), type: "select", options: Object.keys(METHODS), required: true, half: true },
+          { name: "ref", label: t("Reference"), half: true },
         ]}
         initial={{ method: "Bank transfer" }}
         onSubmit={(v) =>

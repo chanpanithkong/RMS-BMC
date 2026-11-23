@@ -4,6 +4,7 @@ import * as React from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Skeleton } from "@/components/ui/skeleton"
 import { restoreSession, useSession } from "@/lib/api/session"
+import { t } from "@/lib/i18n"
 
 /**
  * Staff screens need a signed-in user. On first load the session is restored from the refresh cookie;
@@ -25,7 +26,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   if (status !== "authenticated") {
     return (
-      <div className="grid gap-4 p-6" aria-busy="true" aria-label="Loading your session">
+      <div className="grid gap-4 p-6" aria-busy="true" aria-label={t("Loading your session")}>
         <Skeleton className="h-8 w-56" />
         <Skeleton className="h-64 w-full" />
       </div>

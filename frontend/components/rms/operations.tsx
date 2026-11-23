@@ -18,6 +18,7 @@ import { api } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 const money = (v: string | number, cur: string) => (cur === "KHR" ? `៛${Math.round(num(v)).toLocaleString()}` : usd(num(v)))
@@ -97,33 +98,29 @@ export function ReconciliationTab() {
     const csv = await f.text()
     await act(
       () => api("POST", "/payment-reconciliation/import", { body: { business_date: day, method_code: method, csv } }),
-      `Statement imported from ${f.name}`,
+      t("Statement imported from {0}", { 0: f.name }),
       reload
     )
   }
   const methodName = (c: string) => methods.data.find((m) => m.code === c)?.name ?? c
   return (
     <div className="space-y-4">
-      <Panel title="Reconcile a day" description="Enter or import the bank or provider statement. Lines are matched to recorded payments by reference; payments themselves are never changed here.">
+      <Panel title={t("Reconcile a day")} description={t("Enter or import the bank or provider statement. Lines are matched to recorded payments by reference; payments themselves are never changed here.")}>
         <div className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm">
-            Business day
-            <Input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} className="w-44" />
+            {t("Business day")}<Input type="date" value={day} max={today()} onChange={(e) => setDay(e.target.value)} className="w-44" />
           </label>
           <label className="grid gap-1 text-sm">
-            Method
-            <SimpleSelect value={method} onChange={setMethod} options={methods.data.map((m) => ({ value: m.code, label: m.name }))} className="w-48" />
+            {t("Method")}<SimpleSelect value={method} onChange={setMethod} options={methods.data.map((m) => ({ value: m.code, label: m.name }))} className="w-48" />
           </label>
           {open && (
             <>
               <Button variant="outline" onClick={() => setAdding(true)}>
                 <Plus />
-                Add statement line
-              </Button>
+                {t("Add statement line")}</Button>
               <Button variant="outline" onClick={() => fileRef.current?.click()}>
                 <Upload />
-                Import CSV
-              </Button>
+                {t("Import CSV")}</Button>
               <input
                 ref={fileRef}
                 type="file"
@@ -142,85 +139,82 @@ export function ReconciliationTab() {
               className="ml-auto"
               onClick={() =>
                 confirmAction({
-                  title: `Lock ${methodName(method)} for ${day}?`,
-                  effect: v.balanced
-                    ? "Everything matches. The day becomes read-only."
-                    : "There are differences. Explain them; the day becomes read-only with your note.",
-                  confirmLabel: "Lock day",
+                  title: t("Lock {0} for {1}?", { 0: methodName(method), 1: day }),
+                  effect: v.balanced ? t("Everything matches. The day becomes read-only.") : t("There are differences. Explain them; the day becomes read-only with your note."),
+                  confirmLabel: t("Lock day"),
                   requireReason: !v.balanced,
                   onConfirm: (note) =>
-                    void act(() => api("POST", "/payment-reconciliation/close", { body: { business_date: day, method_code: method, note: note || null } }), "Day locked", reload),
+                    void act(() => api("POST", "/payment-reconciliation/close", { body: { business_date: day, method_code: method, note: note || null } }), t("Day locked"), reload),
                 })
               }
             >
               <Lock />
-              Lock day
-            </Button>
+              {t("Lock day")}</Button>
           )}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">CSV columns: reference, amount, and optionally currency (USD or KHR) and received_at. A reference already entered is skipped.</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("CSV columns: reference, amount, and optionally currency (USD or KHR) and received_at. A reference already entered is skipped.")}</p>
       </Panel>
       {v && (
         <>
           <div className="grid gap-3 sm:grid-cols-4">
-            <Stat label="Status" value={<StatusBadge status={LABEL[v.status] ?? v.status} tone={TONE[v.status]} />} hint={v.closed_at ? `Locked ${when(v.closed_at)}` : undefined} />
-            <Stat label="Matched" value={v.counts.matched} />
-            <Stat label="Amount differs" value={v.counts.amount_mismatch} tone={v.counts.amount_mismatch ? "warning" : undefined} />
-            <Stat label="Unmatched" value={v.counts.not_recorded + v.counts.not_on_statement} tone={v.counts.not_recorded + v.counts.not_on_statement ? "danger" : undefined}
-              hint={`${v.counts.not_on_statement} payment(s) not on statement · ${v.counts.not_recorded} line(s) with no payment`} />
+            <Stat label={t("Status")} value={<StatusBadge status={LABEL[v.status] ?? v.status} tone={TONE[v.status]} />} hint={v.closed_at ? t("Locked {0}", { 0: when(v.closed_at) }) : undefined} />
+            <Stat label={t("Matched")} value={v.counts.matched} />
+            <Stat label={t("Amount differs")} value={v.counts.amount_mismatch} tone={v.counts.amount_mismatch ? "warning" : undefined} />
+            <Stat label={t("Unmatched")} value={v.counts.not_recorded + v.counts.not_on_statement} tone={v.counts.not_recorded + v.counts.not_on_statement ? "danger" : undefined}
+              hint={t("{0} payment(s) not on statement · {1} line(s) with no payment", { 0: v.counts.not_on_statement, 1: v.counts.not_recorded })} />
           </div>
-          {v.note && <Notice tone="info">Note: {v.note}</Notice>}
-          <Panel title="Recorded payments" description={Object.entries(v.totals.recorded).map(([c, t]) => `${money(t, c)} recorded`).join(" · ") || "No payments recorded"}>
+          {v.note && <Notice tone="info">{t("Note:")}{" "}{v.note}</Notice>}
+          <Panel title={t("Recorded payments")} description={Object.entries(v.totals.recorded).map(([c, tk]) => `${money(tk, c)} recorded`).join(" · ") || "No payments recorded"}>
             <DataTable
               rows={v.payments.map((p) => ({ ...p, id: p.payment_id }))}
               exportName={`payments-${method}-${day}`}
-              emptyTitle="No payments with this method on this day"
+              emptyTitle={t("No payments with this method on this day")}
               columns={[
-                { key: "order_no", header: "Order", value: (p) => p.order_no ?? "" },
-                { key: "reference", header: "Reference", value: (p) => p.reference ?? "—" },
-                { key: "amount", header: "Amount", align: "right", render: (p) => money(p.amount, p.currency) },
-                { key: "recorded_at", header: "Recorded", value: (p) => when(p.recorded_at) },
-                { key: "status", header: "Statement", value: (p) => LABEL[p.status] ?? p.status, render: (p) => <StatusBadge status={LABEL[p.status] ?? p.status} tone={TONE[p.status]} /> },
+                { key: "order_no", header: t("Order"), value: (p) => p.order_no ?? "" },
+                { key: "reference", header: t("Reference"), value: (p) => p.reference ?? "—" },
+                { key: "amount", header: t("Amount"), align: "right", render: (p) => money(p.amount, p.currency) },
+                { key: "recorded_at", header: t("Recorded"), value: (p) => when(p.recorded_at) },
+                { key: "status", header: t("Statement"), value: (p) => LABEL[p.status] ?? p.status, render: (p) => <StatusBadge status={LABEL[p.status] ?? p.status} tone={TONE[p.status]} /> },
               ]}
             />
           </Panel>
-          <Panel title="Statement lines" description={Object.entries(v.totals.statement).map(([c, t]) => `${money(t, c)} on statement`).join(" · ") || "Nothing entered yet"}>
+          <Panel title={t("Statement lines")} description={Object.entries(v.totals.statement).map(([c, tk]) => `${money(tk, c)} on statement`).join(" · ") || "Nothing entered yet"}>
             <DataTable
               rows={v.lines}
               exportName={`statement-${method}-${day}`}
-              emptyTitle="No statement lines yet"
+              emptyTitle={t("No statement lines yet")}
               columns={[
-                { key: "reference", header: "Reference" },
-                { key: "amount", header: "Amount", align: "right", render: (l) => money(l.amount, l.currency) },
+                { key: "reference", header: t("Reference") },
+                { key: "amount", header: t("Amount"), align: "right", render: (l) => money(l.amount, l.currency) },
                 {
                   key: "match_status",
-                  header: "Result",
+                  header: t("Result"),
                   value: (l) => LABEL[l.match_status] ?? l.match_status,
                   render: (l) => (
                     <span className="flex items-center gap-1.5">
                       <StatusBadge status={LABEL[l.match_status] ?? l.match_status} tone={TONE[l.match_status]} />
-                      {l.matched_manually && <span className="text-xs text-muted-foreground">by hand</span>}
+                      {l.matched_manually && <span className="text-xs text-muted-foreground">{t("by hand")}</span>}
                     </span>
                   ),
                 },
-                { key: "note", header: "Note", value: (l) => l.note ?? "" },
+                { key: "note", header: t("Note"), value: (l) => l.note ?? "" },
               ]}
               rowActions={(l) =>
                 open
                   ? [
-                      { label: "Match to a payment", icon: Link2, onClick: () => setMatching(l) },
+                      { label: t("Match to a payment"), icon: Link2, onClick: () => setMatching(l) },
                       {
-                        label: "Remove line",
+                        label: t("Remove line"),
                         icon: Trash2,
                         destructive: true,
                         onClick: () =>
                           confirmAction({
-                            title: `Remove ${l.reference}?`,
-                            effect: "Removes this statement entry only (it was typed or imported here). The removal is audited.",
+                            title: t("Remove {0}?", { 0: l.reference }),
+                            effect: t("Removes this statement entry only (it was typed or imported here). The removal is audited."),
                             destructive: true,
                             requireReason: true,
-                            confirmLabel: "Remove",
-                            onConfirm: (reason) => void act(() => api("POST", `/payment-reconciliation/lines/${l.id}/remove`, { body: { reason } }), "Line removed", reload),
+                            confirmLabel: t("Remove"),
+                            onConfirm: (reason) => void act(() => api("POST", `/payment-reconciliation/lines/${l.id}/remove`, { body: { reason } }), t("Line removed"), reload),
                           }),
                       },
                     ]
@@ -230,33 +224,33 @@ export function ReconciliationTab() {
           </Panel>
         </>
       )}
-      <Panel title="Recent days" description="Electronic payments in the last 30 days and whether each day is reconciled.">
+      <Panel title={t("Recent days")} description={t("Electronic payments in the last 30 days and whether each day is reconciled.")}>
         <DataTable
           rows={days.data.map((d) => ({ ...d, id: `${d.business_date}-${d.method_code}` }))}
           exportName="reconciliation-days"
-          emptyTitle="No electronic payments yet"
+          emptyTitle={t("No electronic payments yet")}
           onRowClick={(d) => {
             setDay(d.business_date)
             setMethod(d.method_code)
           }}
           columns={[
-            { key: "business_date", header: "Day" },
-            { key: "method_code", header: "Method", value: (d) => methodName(d.method_code) },
-            { key: "payments", header: "Payments", align: "right" },
-            { key: "recorded_base", header: "Recorded (USD)", align: "right", render: (d) => usd(num(d.recorded_base)) },
-            { key: "status", header: "Status", value: (d) => LABEL[d.status] ?? d.status, render: (d) => <StatusBadge status={LABEL[d.status] ?? d.status} tone={TONE[d.status]} /> },
+            { key: "business_date", header: t("Day") },
+            { key: "method_code", header: t("Method"), value: (d) => methodName(d.method_code) },
+            { key: "payments", header: t("Payments"), align: "right" },
+            { key: "recorded_base", header: t("Recorded (USD)"), align: "right", render: (d) => usd(num(d.recorded_base)) },
+            { key: "status", header: t("Status"), value: (d) => LABEL[d.status] ?? d.status, render: (d) => <StatusBadge status={LABEL[d.status] ?? d.status} tone={TONE[d.status]} /> },
           ]}
         />
       </Panel>
       <RecordDialog
         open={adding}
         onOpenChange={setAdding}
-        title="Add statement line"
+        title={t("Add statement line")}
         description={`${methodName(method)}, ${day}`}
         fields={[
-          { name: "reference", label: "Reference on the statement", required: true },
-          { name: "amount", label: "Amount", type: "number", min: 0.01, required: true, half: true },
-          { name: "currency", label: "Currency", type: "select", options: ["USD", "KHR"], required: true, half: true },
+          { name: "reference", label: t("Reference on the statement"), required: true },
+          { name: "amount", label: t("Amount"), type: "number", min: 0.01, required: true, half: true },
+          { name: "currency", label: t("Currency"), type: "select", options: ["USD", "KHR"], required: true, half: true },
         ]}
         initial={{ currency: "USD" }}
         onSubmit={(f) =>
@@ -270,17 +264,17 @@ export function ReconciliationTab() {
       <RecordDialog
         open={!!matching}
         onOpenChange={(o) => !o && setMatching(null)}
-        title={`Match ${matching?.reference ?? ""}`}
-        description="Choose the recorded payment this statement line belongs to, e.g. when the bank shortened the reference."
+        title={t("Match {0}", { 0: matching?.reference ?? "" })}
+        description={t("Choose the recorded payment this statement line belongs to, e.g. when the bank shortened the reference.")}
         fields={[
           {
             name: "payment",
-            label: "Payment",
+            label: t("Payment"),
             type: "select",
             required: true,
             options: ["(none: unlink)", ...(v?.payments.map((p) => `${p.order_no ?? "?"} · ${p.reference ?? "no ref"} · ${money(p.amount, p.currency)}`) ?? [])],
           },
-          { name: "note", label: "Note", required: true },
+          { name: "note", label: t("Note"), required: true },
         ]}
         onSubmit={(f: Record<string, FieldValue>) => {
           const labels = v?.payments.map((p) => `${p.order_no ?? "?"} · ${p.reference ?? "no ref"} · ${money(p.amount, p.currency)}`) ?? []
@@ -319,42 +313,40 @@ export function MessageLogTab() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">
-          From
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
+          {t("From")}<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-44" />
         </label>
         <label className="grid gap-1 text-sm">
-          To
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
+          {t("To")}<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
         </label>
-        <p className="text-xs text-muted-foreground">Failed messages are retried with growing waits; “Logged” means email isn’t set up yet, so it was recorded but not sent.</p>
+        <p className="text-xs text-muted-foreground">{t("Failed messages are retried with growing waits; “Logged” means email isn’t set up yet, so it was recorded but not sent.")}</p>
       </div>
       <DataTable
         rows={rows.data}
         exportName="message-log"
-        emptyTitle={rows.loading ? "Loading…" : "No messages in this period"}
+        emptyTitle={rows.loading ? t("Loading…") : t("No messages in this period")}
         searchValue={(r) => `${r.to} ${r.purpose} ${r.summary ?? ""}`}
         filters={[
-          { key: "channel", label: "Channel", options: ["SMS", "Email"] },
-          { key: "status", label: "Status", options: ["Queued", "Retrying", "Sent", "Logged", "Failed"] },
+          { key: "channel", label: t("Channel"), options: ["SMS", "Email"] },
+          { key: "status", label: t("Status"), options: ["Queued", "Retrying", "Sent", "Logged", "Failed"] },
         ]}
         columns={[
-          { key: "created_at", header: "Queued", value: (r) => when(r.created_at) },
-          { key: "channel", header: "Channel" },
-          { key: "to", header: "To" },
-          { key: "purpose", header: "Message", render: (r) => <span>{r.purpose}{r.summary && <span className="block max-w-xs truncate text-xs text-muted-foreground">{r.summary}</span>}</span> },
+          { key: "created_at", header: t("Queued"), value: (r) => when(r.created_at) },
+          { key: "channel", header: t("Channel") },
+          { key: "to", header: t("To") },
+          { key: "purpose", header: t("Message"), render: (r) => <span>{r.purpose}{r.summary && <span className="block max-w-xs truncate text-xs text-muted-foreground">{r.summary}</span>}</span> },
           {
             key: "status",
-            header: "Status",
+            header: t("Status"),
             render: (r) => (
               <StatusBadge status={r.status} tone={r.status === "Failed" ? "danger" : r.status === "Sent" ? "success" : r.status === "Retrying" ? "warning" : "neutral"} />
             ),
           },
-          { key: "attempts", header: "Attempts", align: "right", value: (r) => `${r.attempts}/${r.max_attempts}` },
-          { key: "last_error", header: "Last error", value: (r) => r.last_error ?? "" },
+          { key: "attempts", header: t("Attempts"), align: "right", value: (r) => `${r.attempts}/${r.max_attempts}` },
+          { key: "last_error", header: t("Last error"), value: (r) => r.last_error ?? "" },
         ]}
         rowActions={(r) =>
           retry && r.status === "Failed"
-            ? [{ label: "Retry", icon: RotateCcw, onClick: () => void act(() => api("POST", `/message-log/${r.channel}/${r.id}/retry`), "Queued again", rows.reload) }]
+            ? [{ label: t("Retry"), icon: RotateCcw, onClick: () => void act(() => api("POST", `/message-log/${r.channel}/${r.id}/retry`), t("Queued again"), rows.reload) }]
             : []
         }
       />
@@ -366,20 +358,20 @@ export function MessageLogTab() {
 export function PreferencesTab() {
   const prefs = useApi(() => api<{ kind: string; label: string; mandatory: boolean; enabled: boolean }[]>("GET", "/me/notification-preferences"), [], [])
   return (
-    <Panel title="Which notifications you receive" description="Safety and money notifications are always delivered. The others you can turn off for yourself." className="max-w-xl">
+    <Panel title={t("Which notifications you receive")} description={t("Safety and money notifications are always delivered. The others you can turn off for yourself.")} className="max-w-xl">
       <ul className="divide-y">
         {prefs.data.map((p) => (
           <li key={p.kind} className="flex items-center justify-between gap-3 py-2.5 text-sm">
             <span>
               {p.label}
-              {p.mandatory && <span className="ml-2 text-xs text-muted-foreground">always on</span>}
+              {p.mandatory && <span className="ml-2 text-xs text-muted-foreground">{t("always on")}</span>}
             </span>
             <Switch
               aria-label={p.label}
               checked={p.enabled}
               disabled={p.mandatory}
               onCheckedChange={(c) =>
-                void act(() => api("PUT", "/me/notification-preferences", { body: { preferences: { [p.kind]: Boolean(c) } } }), c ? `${p.label} on` : `${p.label} off`, prefs.reload)
+                void act(() => api("PUT", "/me/notification-preferences", { body: { preferences: { [p.kind]: Boolean(c) } } }), c ? t("{0} on", { 0: p.label }) : t("{0} off", { 0: p.label }), prefs.reload)
               }
             />
           </li>
@@ -432,62 +424,61 @@ export function RecurringExpensesTab({ categories, onGenerated }: { categories: 
               void act(async () => {
                 const r = await api<{ created: number }>("POST", "/expense-templates/generate")
                 return r
-              }, "Due drafts created", () => {
+              }, t("Due drafts created"), () => {
                 list.reload()
                 onGenerated()
               })
             }
           >
-            Create due drafts now
-          </Button>
+            {t("Create due drafts now")}</Button>
         </div>
       )}
       <CrudTable
-        noun="Recurring expense"
-        rows={list.data.map((t) => ({
-          ...t,
-          schedule: t.frequency === "Weekly" ? `Every ${DAYS[t.day_of_week ?? 0]}` : `Monthly on day ${t.day_of_month}`,
-          status: t.is_active ? "Active" : "Paused",
+        noun={t("Recurring expense")}
+        rows={list.data.map((tk) => ({
+          ...tk,
+          schedule: tk.frequency === "Weekly" ? `Every ${DAYS[tk.day_of_week ?? 0]}` : `Monthly on day ${tk.day_of_month}`,
+          status: tk.is_active ? "Active" : "Paused",
         }))}
         canAdd={manage}
         canEdit={manage}
-        description="Each due date creates one Draft expense (never twice). Someone still checks, submits and gets it approved as usual."
+        description={t("Each due date creates one Draft expense (never twice). Someone still checks, submits and gets it approved as usual.")}
         onSave={(v, e) => save(() => (e ? api("PUT", `/expense-templates/${e.id}`, { body: toBody(v) }) : api("POST", "/expense-templates", { body: toBody(v) }))).then(list.reload)}
         columns={[
-          { key: "name", header: "Name", render: (t) => <span className="font-medium">{t.name}</span> },
-          { key: "category_id", header: "Category", value: (t) => catName(t.category_id) },
-          { key: "payee", header: "Payee" },
-          { key: "amount", header: "Amount", align: "right", render: (t) => money(t.amount, t.currency) },
-          { key: "schedule", header: "Schedule" },
-          { key: "next_run_date", header: "Next draft" },
-          { key: "status", header: "Status", render: (t) => <StatusBadge status={t.status} /> },
+          { key: "name", header: t("Name"), render: (tk) => <span className="font-medium">{tk.name}</span> },
+          { key: "category_id", header: t("Category"), value: (tk) => catName(tk.category_id) },
+          { key: "payee", header: t("Payee") },
+          { key: "amount", header: t("Amount"), align: "right", render: (tk) => money(tk.amount, tk.currency) },
+          { key: "schedule", header: t("Schedule") },
+          { key: "next_run_date", header: t("Next draft") },
+          { key: "status", header: t("Status"), render: (tk) => <StatusBadge status={tk.status} /> },
         ]}
         fields={[
-          { name: "name", label: "Name", required: true, half: true },
-          { name: "category", label: "Category", type: "select", options: categories.map((c) => c.name), required: true, half: true },
-          { name: "description", label: "Description on the expense", required: true },
-          { name: "payee", label: "Payee", required: true, half: true },
-          { name: "amount", label: "Amount", type: "number", min: 0.01, required: true, half: true },
-          { name: "currency", label: "Currency", type: "select", options: ["USD", "KHR"], half: true },
-          { name: "frequency", label: "Repeats", type: "select", options: ["Weekly", "Monthly"], required: true, half: true },
-          { name: "weekday", label: "Day of the week (weekly)", type: "select", options: DAYS, half: true, validate: (x, a) => (a.frequency === "Weekly" && !x ? "Choose a day" : undefined) },
-          { name: "monthday", label: "Day of the month (monthly)", type: "number", min: 1, max: 31, half: true, hint: "Short months use their last day",
+          { name: "name", label: t("Name"), required: true, half: true },
+          { name: "category", label: t("Category"), type: "select", options: categories.map((c) => c.name), required: true, half: true },
+          { name: "description", label: t("Description on the expense"), required: true },
+          { name: "payee", label: t("Payee"), required: true, half: true },
+          { name: "amount", label: t("Amount"), type: "number", min: 0.01, required: true, half: true },
+          { name: "currency", label: t("Currency"), type: "select", options: ["USD", "KHR"], half: true },
+          { name: "frequency", label: t("Repeats"), type: "select", options: ["Weekly", "Monthly"], required: true, half: true },
+          { name: "weekday", label: t("Day of the week (weekly)"), type: "select", options: DAYS, half: true, validate: (x, a) => (a.frequency === "Weekly" && !x ? "Choose a day" : undefined) },
+          { name: "monthday", label: t("Day of the month (monthly)"), type: "number", min: 1, max: 31, half: true, hint: t("Short months use their last day"),
             validate: (x, a) => (a.frequency === "Monthly" && !x ? "Choose a day" : undefined) },
-          { name: "start", label: "Starting from", type: "date", half: true },
-          { name: "active", label: "Active", type: "switch", half: true },
+          { name: "start", label: t("Starting from"), type: "date", half: true },
+          { name: "active", label: t("Active"), type: "switch", half: true },
         ]}
-        toForm={(t) => ({
-          name: t.name,
-          category: catName(t.category_id),
-          description: t.description,
-          payee: t.payee,
-          amount: String(num(t.amount)),
-          currency: t.currency,
-          frequency: t.frequency,
-          weekday: t.day_of_week === null ? "" : DAYS[t.day_of_week],
-          monthday: t.day_of_month === null ? "" : String(t.day_of_month),
-          start: t.next_run_date,
-          active: t.is_active,
+        toForm={(tk) => ({
+          name: tk.name,
+          category: catName(tk.category_id),
+          description: tk.description,
+          payee: tk.payee,
+          amount: String(num(tk.amount)),
+          currency: tk.currency,
+          frequency: tk.frequency,
+          weekday: tk.day_of_week === null ? "" : DAYS[tk.day_of_week],
+          monthday: tk.day_of_month === null ? "" : String(tk.day_of_month),
+          start: tk.next_run_date,
+          active: tk.is_active,
         })}
       />
     </div>
@@ -534,7 +525,7 @@ export function ScheduledReportsTab({ reports }: { reports: { id: string; name: 
   })
   return (
     <CrudTable
-      noun="Scheduled report"
+      noun={t("Scheduled report")}
       rows={list.data.map((s) => ({
         ...s,
         when: `${s.frequency === "Daily" ? "Every day" : s.frequency === "Weekly" ? `Every ${DAYS[s.day_of_week ?? 0]}` : `Monthly on day ${s.day_of_month}`} at ${String(s.hour).padStart(2, "0")}:00`,
@@ -543,26 +534,26 @@ export function ScheduledReportsTab({ reports }: { reports: { id: string; name: 
       }))}
       canAdd={manage}
       canEdit={manage}
-      description="Each recipient gets an email with a sign-in link to their own copy, built with their own permissions. Daily = yesterday, weekly = the last 7 days, monthly = the previous month."
+      description={t("Each recipient gets an email with a sign-in link to their own copy, built with their own permissions. Daily = yesterday, weekly = the last 7 days, monthly = the previous month.")}
       onSave={(v, e) => save(() => (e ? api("PUT", `/report-schedules/${e.id}`, { body: toBody(v) }) : api("POST", "/report-schedules", { body: toBody(v) }))).then(list.reload)}
       columns={[
-        { key: "name", header: "Name", render: (s) => <span className="font-medium">{s.name}</span> },
-        { key: "report_name", header: "Report" },
-        { key: "when", header: "When" },
-        { key: "to", header: "Recipients" },
-        { key: "next_run_at", header: "Next run", value: (s) => when(s.next_run_at) },
-        { key: "status", header: "Status", render: (s) => <StatusBadge status={s.status} /> },
+        { key: "name", header: t("Name"), render: (s) => <span className="font-medium">{s.name}</span> },
+        { key: "report_name", header: t("Report") },
+        { key: "when", header: t("When") },
+        { key: "to", header: t("Recipients") },
+        { key: "next_run_at", header: t("Next run"), value: (s) => when(s.next_run_at) },
+        { key: "status", header: t("Status"), render: (s) => <StatusBadge status={s.status} /> },
       ]}
       fields={[
-        { name: "name", label: "Name", required: true, half: true },
-        { name: "report", label: "Report", type: "select", options: reports.map((r) => r.name), required: true, half: true },
-        { name: "frequency", label: "Repeats", type: "select", options: ["Daily", "Weekly", "Monthly"], required: true, half: true },
-        { name: "hour", label: "Hour (branch time, 0–23)", type: "number", min: 0, max: 23, required: true, half: true },
-        { name: "weekday", label: "Day of the week (weekly)", type: "select", options: DAYS, half: true, validate: (x, a) => (a.frequency === "Weekly" && !x ? "Choose a day" : undefined) },
-        { name: "monthday", label: "Day of the month (monthly, 1–28)", type: "number", min: 1, max: 28, half: true,
+        { name: "name", label: t("Name"), required: true, half: true },
+        { name: "report", label: t("Report"), type: "select", options: reports.map((r) => r.name), required: true, half: true },
+        { name: "frequency", label: t("Repeats"), type: "select", options: ["Daily", "Weekly", "Monthly"], required: true, half: true },
+        { name: "hour", label: t("Hour (branch time, 0–23)"), type: "number", min: 0, max: 23, required: true, half: true },
+        { name: "weekday", label: t("Day of the week (weekly)"), type: "select", options: DAYS, half: true, validate: (x, a) => (a.frequency === "Weekly" && !x ? "Choose a day" : undefined) },
+        { name: "monthday", label: t("Day of the month (monthly, 1–28)"), type: "number", min: 1, max: 28, half: true,
           validate: (x, a) => (a.frequency === "Monthly" && !x ? "Choose a day" : undefined) },
-        { name: "recipients", label: "Recipients (usernames, comma separated)", required: true, hint: people.slice(0, 6).map((p) => p.username).join(", ") },
-        { name: "active", label: "Active", type: "switch" },
+        { name: "recipients", label: t("Recipients (usernames, comma separated)"), required: true, hint: people.slice(0, 6).map((p) => p.username).join(", ") },
+        { name: "active", label: t("Active"), type: "switch" },
       ]}
       toForm={(s) => ({
         name: s.name,

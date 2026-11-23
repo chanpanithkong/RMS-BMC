@@ -11,6 +11,7 @@ import { ApiError } from "@/lib/api/client"
 import * as pub from "@/lib/api/public"
 import { apiMessage } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 type Account = Awaited<ReturnType<typeof pub.account>>
 type Orders = Awaited<ReturnType<typeof pub.myOrders>>
@@ -69,13 +70,13 @@ function CustomerAccount() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{step === "account" ? `Hello, ${me?.name ?? ""}` : "Your account"}</CardTitle>
+        <CardTitle>{step === "account" ? t("Hello, {0}", { 0: me?.name ?? "" }) : t("Your account")}</CardTitle>
         <CardDescription>
-          {step === "account" ? "Your details and recent orders." : "Sign in with your phone number. We text you a 6-digit code. Staff accounts are created by an administrator."}
+          {step === "account" ? t("Your details and recent orders.") : t("Sign in with your phone number. We text you a 6-digit code. Staff accounts are created by an administrator.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
-        {!code && step !== "account" && <p className="text-sm text-muted-foreground">Open this page from the restaurant&apos;s ordering link.</p>}
+        {!code && step !== "account" && <p className="text-sm text-muted-foreground">{t("Open this page from the restaurant's ordering link.")}</p>}
         {step === "phone" && code && (
           <form
             className="grid gap-3"
@@ -88,14 +89,13 @@ function CustomerAccount() {
               })
             }}
           >
-            <FormRow label="Phone" required htmlFor="p">
+            <FormRow label={t("Phone")} required htmlFor="p">
               <Input id="p" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </FormRow>
             <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />I agree to my details being stored to manage my orders.
-            </label>
+              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{t("I agree to my details being stored to manage my orders.")}</label>
             <Button type="submit" className="h-10" disabled={busy || !consent}>
-              {busy ? "Sending…" : "Text me a code"}
+              {busy ? t("Sending…") : t("Text me a code")}
             </Button>
           </form>
         )}
@@ -111,20 +111,19 @@ function CustomerAccount() {
               })
             }}
           >
-            <FormRow label="6-digit code" required htmlFor="c" hint={`Sent to ${phone}`}>
+            <FormRow label={t("6-digit code")} required htmlFor="c" hint={t("Sent to {0}", { 0: phone })}>
               <Input id="c" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={sms} onChange={(e) => setSms(e.target.value.replace(/\D/g, ""))} />
             </FormRow>
             {needName && (
-              <FormRow label="Your name" required htmlFor="n">
+              <FormRow label={t("Your name")} required htmlFor="n">
                 <Input id="n" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
               </FormRow>
             )}
             <Button type="submit" className="h-10" disabled={busy || sms.length !== 6 || (needName && !name.trim())}>
-              {busy ? "Checking…" : "Sign in"}
+              {busy ? t("Checking…") : t("Sign in")}
             </Button>
             <button type="button" className="text-sm text-muted-foreground underline-offset-4 hover:underline" onClick={() => setStep("phone")}>
-              Use a different number
-            </button>
+              {t("Use a different number")}</button>
           </form>
         )}
         {step === "account" && me && (
@@ -137,7 +136,7 @@ function CustomerAccount() {
               ]}
             />
             <ul className="divide-y rounded-lg border text-sm">
-              {orders.length === 0 && <li className="p-3 text-muted-foreground">No orders yet.</li>}
+              {orders.length === 0 && <li className="p-3 text-muted-foreground">{t("No orders yet.")}</li>}
               {orders.slice(0, 10).map((o) => (
                 <li key={o.order_no + o.business_date} className="flex justify-between gap-2 p-2">
                   <span>
@@ -160,8 +159,7 @@ function CustomerAccount() {
                 })
               }
             >
-              Sign out
-            </Button>
+              {t("Sign out")}</Button>
           </>
         )}
         {error && (
@@ -170,7 +168,7 @@ function CustomerAccount() {
           </p>
         )}
         <Link href={code ? `/online?branch=${code}` : "/online"} className="text-center text-sm underline-offset-4 hover:underline">
-          {step === "account" ? "Order now" : "Continue as guest"}
+          {step === "account" ? t("Order now") : t("Continue as guest")}
         </Link>
       </CardContent>
     </Card>

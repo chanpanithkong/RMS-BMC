@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { safeNext, signIn, signInMessage } from "@/lib/api/session"
+import { t } from "@/lib/i18n"
 
 export function LoginForm() {
   const router = useRouter()
@@ -48,16 +49,15 @@ export function LoginForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sign in</CardTitle>
+        <CardTitle>{t("Sign in")}</CardTitle>
         <CardDescription>
-          Use your staff account. Shared terminals can use a PIN instead.
-        </CardDescription>
+          {t("Use your staff account. Shared terminals can use a PIN instead.")}</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit}>
           <FieldGroup>
             <Field data-invalid={!!error || undefined}>
-              <FieldLabel htmlFor="username">Username</FieldLabel>
+              <FieldLabel htmlFor="username">{t("Username")}</FieldLabel>
               <Input
                 id="username"
                 autoComplete="username"
@@ -67,13 +67,12 @@ export function LoginForm() {
             </Field>
             <Field data-invalid={!!error || undefined}>
               <div className="flex items-center">
-                <FieldLabel htmlFor="password">Password</FieldLabel>
+                <FieldLabel htmlFor="password">{t("Password")}</FieldLabel>
                 <Link
                   href="/forgot-password"
                   className="ml-auto text-sm underline-offset-4 hover:underline"
                 >
-                  Forgot password?
-                </Link>
+                  {t("Forgot password?")}</Link>
               </div>
               <Input
                 id="password"
@@ -86,17 +85,15 @@ export function LoginForm() {
             </Field>
             <Field>
               <Button type="submit" disabled={busy} className="h-10">
-                {busy ? "Signing in…" : "Sign in"}
+                {busy ? t("Signing in…") : t("Sign in")}
               </Button>
               <Link
                 href="/lock"
                 className="text-center text-sm underline-offset-4 hover:underline"
               >
-                Use PIN on shared terminal
-              </Link>
+                {t("Use PIN on shared terminal")}</Link>
               <FieldDescription className="text-center">
-                Staff accounts are created by your administrator.
-              </FieldDescription>
+                {t("Staff accounts are created by your administrator.")}</FieldDescription>
             </Field>
           </FieldGroup>
         </form>

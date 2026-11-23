@@ -4,6 +4,7 @@ import { useLiveSync } from "@/lib/api/pos"
 import { kitchenStatus } from "@/lib/rms/billing"
 import { useRms } from "@/lib/rms/store"
 import type { Order } from "@/lib/rms/types"
+import { t } from "@/lib/i18n"
 
 function Column({
   title,
@@ -30,7 +31,7 @@ function Column({
         ))}
       </ul>
       {orders.length === 0 && (
-        <p className="text-2xl opacity-60">No orders right now</p>
+        <p className="text-2xl opacity-60">{t("No orders right now")}</p>
       )}
     </section>
   )
@@ -49,13 +50,13 @@ export default function ReadyBoardPage() {
   )
   return (
     <main className="grid min-h-svh grid-cols-2 text-white">
-      <h1 className="sr-only">Takeaway order status</h1>
+      <h1 className="sr-only">{t("Takeaway order status")}</h1>
       <Column
-        title="Preparing"
+        title={t("Preparing")}
         orders={takeaway.filter((o) => kitchenStatus(o) === "In Progress")}
       />
       <Column
-        title="Ready for pickup"
+        title={t("Ready for pickup")}
         orders={takeaway.filter((o) => kitchenStatus(o) === "Ready")}
         ready
       />

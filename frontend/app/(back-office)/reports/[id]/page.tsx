@@ -13,6 +13,7 @@ import { can, useSession } from "@/lib/api/session"
 import { apiMessage, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
 import { reports as described } from "@/lib/rms/reports"
+import { t, tv } from "@/lib/i18n"
 
 type Value = string | number | boolean | null | Record<string, unknown> | unknown[]
 interface Report {
@@ -34,7 +35,7 @@ const label = (k: string) => k.replaceAll("_", " ").replace(/^\w/, (c) => c.toUp
 /** Format a value by its key name: money in USD, percentages, counts and text. */
 function fmt(key: string, v: Value): string {
   if (v === null || v === undefined || v === "") return "—"
-  if (typeof v === "boolean") return v ? "Yes" : "No"
+  if (typeof v === "boolean") return v ? t("Yes") : t("No")
   if (typeof v === "object") return JSON.stringify(v)
   const n = typeof v === "number" ? v : Number(v)
   if (!Number.isNaN(n) && /^-?\d+(\.\d+)?$/.test(String(v))) {
@@ -50,12 +51,12 @@ function Table({ rows, name }: { rows: Record<string, Value>[]; name: string }) 
   const data = rows.map((r, i) => ({ ...r, id: String(i) })) as (Record<string, Value> & { id: string })[]
   const columns: Column<(typeof data)[number]>[] = keys.map((k) => ({
     key: k,
-    header: label(k),
+    header: tv(label(k)),
     align: typeof rows.find((r) => r[k] !== null && r[k] !== undefined)?.[k] === "string" && Number.isNaN(Number(rows[0]?.[k])) ? "left" : "right",
     value: (r) => (typeof r[k] === "object" ? JSON.stringify(r[k]) : (r[k] as string | number)),
     render: (r) => fmt(k, r[k]),
   }))
-  return <DataTable rows={data} columns={columns} exportName={name} emptyTitle="No data for this period" pageSize={15} />
+  return <DataTable rows={data} columns={columns} exportName={name} emptyTitle={t("No data for this period")} pageSize={15} />
 }
 
 export default function ReportViewerPage() {
@@ -65,14 +66,14 @@ export default function ReportViewerPage() {
   const [from, setFrom] = React.useState("")
   const [to, setTo] = React.useState("")
   const f = from || today
-  const t = to || today
+  const tk = to || today
   const report = useApi(
     () =>
-      api<Report>("GET", `/reports/${id}`, { query: { date_from: f, date_to: t } }).catch((e) => {
+      api<Report>("GET", `/reports/${id}`, { query: { date_from: f, date_to: tk } }).catch((e) => {
         if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return { error: e.message } as const
         throw e
       }),
-    [id, f, t],
+    [id, f, tk],
     null as Report | { error: string } | null
   )
   const info = described.find((r) => r.id === id)
@@ -80,7 +81,7 @@ export default function ReportViewerPage() {
   if (data && "error" in data)
     return (
       <Page>
-        <EmptyState title={data.error} action={<LinkButton href="/reports">Back to reports</LinkButton>} />
+        <EmptyState title={data.error} action={<LinkButton href="/reports">{t("Back to reports")}</LinkButton>} />
       </Page>
     )
   const scalars = data ? Object.entries(data.summary ?? {}).filter(([, v]) => v === null || typeof v !== "object") : []
@@ -90,15 +91,15 @@ export default function ReportViewerPage() {
   return (
     <Page>
       <PageHeader
-        title={data?.name ?? info?.name ?? id}
-        description={info?.purpose ?? "Built from posted transactions."}
+        title={tv(data?.name ?? info?.name ?? id)}
+        description={info ? tv(info.purpose) : t("Built from posted transactions.")}
         actions={
           <>
             {can(me, "report.export") && (
               <>
                 <Button
                   variant="outline"
-                  onClick={() => void download(`/reports/${id}/export`, `${id}-${f}-${t}.csv`, { date_from: f, date_to: t, format: "csv" }).catch((e) => toast.error(apiMessage(e)))}
+                  onClick={() => void download(`/reports/${id}/export`, `${id}-${f}-${tk}.csv`, { date_from: f, date_to: tk, format: "csv" }).catch((e) => toast.error(apiMessage(e)))}
                 >
                   <FileSpreadsheet />
                   CSV
@@ -106,55 +107,51 @@ export default function ReportViewerPage() {
                 <Button
                   variant="outline"
                   onClick={() =>
-                    api("POST", `/reports/${id}/jobs`, { body: { date_from: f, date_to: t } }).then(
-                      () => toast.success("Queued. Find it under Reports → Background jobs."),
+                    api("POST", `/reports/${id}/jobs`, { body: { date_from: f, date_to: tk } }).then(
+                      () => toast.success(t("Queued. Find it under Reports → Background jobs.")),
                       (e) => toast.error(apiMessage(e))
                     )
                   }
                 >
                   <Hourglass />
-                  Run in background
-                </Button>
+                  {t("Run in background")}</Button>
               </>
             )}
             <Button variant="outline" onClick={() => window.print()}>
               <Printer />
-              Print
-            </Button>
+              {t("Print")}</Button>
           </>
         }
       />
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <label className="grid gap-1">
-          From
-          <Input type="date" className="h-9 w-40" value={f} onChange={(e) => setFrom(e.target.value)} />
+          {t("From")}<Input type="date" className="h-9 w-40" value={f} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="grid gap-1">
-          To
-          <Input type="date" className="h-9 w-40" value={t} onChange={(e) => setTo(e.target.value)} />
+          {t("To")}<Input type="date" className="h-9 w-40" value={tk} onChange={(e) => setTo(e.target.value)} />
         </label>
         {data && (
           <span className="pb-2 text-xs text-muted-foreground">
-            {data.branch} · generated {when(data.generated_at)} by {data.generated_by}
+            {data.branch} {t("· generated")}{" "}{when(data.generated_at)} {t("by")}{" "}{data.generated_by}
           </span>
         )}
       </div>
-      {report.loading && <p className="text-sm text-muted-foreground">Loading…</p>}
+      {report.loading && <p className="text-sm text-muted-foreground">{t("Loading…")}</p>}
       {data && (
         <>
           {scalars.length > 0 && (
-            <Panel title="Summary">
-              <KV className="tabular" items={scalars.filter(([k]) => k !== "note").map(([k, v]) => [label(k), fmt(k, v as Value)] as [string, string])} />
+            <Panel title={t("Summary")}>
+              <KV className="tabular" items={scalars.filter(([k]) => k !== "note").map(([k, v]) => [tv(label(k)), fmt(k, v as Value)] as [string, string])} />
             </Panel>
           )}
           {nested.map(([k, v]) => (
-            <Panel key={k} title={label(k)}>
-              <KV className="tabular" items={Object.entries(v as Record<string, Value>).map(([kk, vv]) => [label(kk), fmt(kk, vv)] as [string, string])} />
+            <Panel key={k} title={tv(label(k))}>
+              <KV className="tabular" items={Object.entries(v as Record<string, Value>).map(([kk, vv]) => [tv(label(kk)), fmt(kk, vv)] as [string, string])} />
             </Panel>
           ))}
           {data.rows.length > 0 || lists.length === 0 ? <Table rows={data.rows} name={id} /> : null}
           {lists.map(([k, v]) => (
-            <Panel key={k} title={label(k)}>
+            <Panel key={k} title={tv(label(k))}>
               <Table rows={v as Record<string, Value>[]} name={`${id}-${k}`} />
             </Panel>
           ))}

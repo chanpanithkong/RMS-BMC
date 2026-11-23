@@ -13,6 +13,7 @@ import * as inv from "@/lib/api/inventory"
 import { can, reloadMe, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 interface Branch {
   id: string
@@ -87,24 +88,24 @@ export default function BranchesPage() {
 
   return (
     <Page>
-      <PageHeader title="Branches" description="Branch details, consolidated figures, stock sent between branches and registered devices." />
+      <PageHeader title={t("Branches")} description={t("Branch details, consolidated figures, stock sent between branches and registered devices.")} />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "branches", label: "Branches", count: branches.data.length },
-          { value: "compare", label: "Comparison" },
-          { value: "transfers", label: "Stock between branches" },
-          { value: "devices", label: "Devices" },
+          { value: "branches", label: t("Branches"), count: branches.data.length },
+          { value: "compare", label: t("Comparison") },
+          { value: "transfers", label: t("Stock between branches") },
+          { value: "devices", label: t("Devices") },
         ]}
       />
       {tab === "branches" && (
         <CrudTable
-          noun="Branch"
+          noun={t("Branch")}
           rows={branches.data.map((b) => ({ ...b, dayEnd: b.day_end_time.slice(0, 5), status: b.is_active ? "Active" : "Inactive" }))}
           canAdd={manage}
           canEdit={manage}
-          description="New branches get default kitchen stations and storage locations. You are assigned to the branches you create."
+          description={t("New branches get default kitchen stations and storage locations. You are assigned to the branches you create.")}
           onSave={(v, e) =>
             save(() =>
               e
@@ -120,96 +121,94 @@ export default function BranchesPage() {
             })
           }
           columns={[
-            { key: "code", header: "Code" },
-            { key: "name_en", header: "Name", render: (b) => <span className="font-medium">{b.name_en}</span> },
-            { key: "name_km", header: "Khmer", render: (b) => b.name_km ?? "" },
-            { key: "timezone", header: "Time zone" },
-            { key: "dayEnd", header: "Business day ends" },
-            { key: "status", header: "Status", render: (b) => <StatusBadge status={b.id === here ? "Current" : b.status} tone={b.id === here ? "info" : undefined} /> },
+            { key: "code", header: t("Code") },
+            { key: "name_en", header: t("Name"), render: (b) => <span className="font-medium">{b.name_en}</span> },
+            { key: "name_km", header: t("Khmer"), render: (b) => b.name_km ?? "" },
+            { key: "timezone", header: t("Time zone") },
+            { key: "dayEnd", header: t("Business day ends") },
+            { key: "status", header: t("Status"), render: (b) => <StatusBadge status={b.id === here ? "Current" : b.status} tone={b.id === here ? "info" : undefined} /> },
           ]}
           fields={[
-            { name: "code", label: "Code (can't change later)", required: true, half: true },
-            { name: "phone", label: "Phone", type: "tel", half: true },
-            { name: "name", label: "English name", required: true, half: true },
-            { name: "km", label: "Khmer name", half: true },
-            { name: "address", label: "Address" },
-            { name: "hours", label: "Opening hours", half: true, hint: "e.g. 07:00–22:00" },
-            { name: "dayEnd", label: "Business day ends at", type: "time", half: true, hint: "Sales after midnight count for the previous day until this time" },
+            { name: "code", label: t("Code (can't change later)"), required: true, half: true },
+            { name: "phone", label: t("Phone"), type: "tel", half: true },
+            { name: "name", label: t("English name"), required: true, half: true },
+            { name: "km", label: t("Khmer name"), half: true },
+            { name: "address", label: t("Address") },
+            { name: "hours", label: t("Opening hours"), half: true, hint: "e.g. 07:00–22:00" },
+            { name: "dayEnd", label: t("Business day ends at"), type: "time", half: true, hint: t("Sales after midnight count for the previous day until this time") },
           ]}
           toForm={(b) => ({ code: b.code, name: b.name_en, km: b.name_km ?? "", dayEnd: b.day_end_time.slice(0, 5) })}
         />
       )}
       {tab === "compare" &&
         (!can(me, "report.cross_branch") ? (
-          <Notice tone="info">Comparing branches needs the cross-branch reporting permission.</Notice>
+          <Notice tone="info">{t("Comparing branches needs the cross-branch reporting permission.")}</Notice>
         ) : (
           <>
             <label className="flex items-center gap-2 text-sm">
-              From
-              <input type="date" className="rounded-md border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} />
-              to today
-            </label>
+              {t("From")}<input type="date" className="rounded-md border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} />
+              {t("to today")}</label>
             {compare.data && (
               <section className="grid gap-3 sm:grid-cols-4">
-                <Stat label="Net sales, all branches" value={usd(num(compare.data.total.net_sales))} />
-                <Stat label="Orders" value={num(compare.data.total.orders)} />
-                <Stat label="Average order" value={usd(num(compare.data.total.average_order_value))} />
-                <Stat label="Food cost" value={`${num(compare.data.total.food_cost_percent)}%`} />
+                <Stat label={t("Net sales, all branches")} value={usd(num(compare.data.total.net_sales))} />
+                <Stat label={t("Orders")} value={num(compare.data.total.orders)} />
+                <Stat label={t("Average order")} value={usd(num(compare.data.total.average_order_value))} />
+                <Stat label={t("Food cost")} value={`${num(compare.data.total.food_cost_percent)}%`} />
               </section>
             )}
             <DataTable
               rows={(compare.data?.rows ?? []).map((r) => ({ ...r, id: r.branch_id }))}
               exportName="branch-comparison"
-              emptyTitle="No branches to compare"
+              emptyTitle={t("No branches to compare")}
               columns={[
-                { key: "name", header: "Branch" },
-                { key: "net_sales", header: "Net sales", align: "right", render: (r) => usd(num(r.net_sales)) },
-                { key: "orders", header: "Orders", align: "right" },
-                { key: "average_order_value", header: "Avg order", align: "right", render: (r) => usd(num(r.average_order_value)) },
-                { key: "covers", header: "Covers", align: "right" },
-                { key: "discounts", header: "Discounts", align: "right", render: (r) => usd(num(r.discounts)) },
-                { key: "refunds", header: "Refunds", align: "right", render: (r) => usd(num(r.refunds)) },
-                { key: "food_cost_percent", header: "Food cost", align: "right", render: (r) => `${num(r.food_cost_percent)}%` },
-                { key: "approved_expenses", header: "Expenses", align: "right", render: (r) => usd(num(r.approved_expenses)) },
-                { key: "labour_hours", header: "Labour hours", align: "right", render: (r) => num(r.labour_hours).toFixed(1) },
+                { key: "name", header: t("Branch") },
+                { key: "net_sales", header: t("Net sales"), align: "right", render: (r) => usd(num(r.net_sales)) },
+                { key: "orders", header: t("Orders"), align: "right" },
+                { key: "average_order_value", header: t("Avg order"), align: "right", render: (r) => usd(num(r.average_order_value)) },
+                { key: "covers", header: t("Covers"), align: "right" },
+                { key: "discounts", header: t("Discounts"), align: "right", render: (r) => usd(num(r.discounts)) },
+                { key: "refunds", header: t("Refunds"), align: "right", render: (r) => usd(num(r.refunds)) },
+                { key: "food_cost_percent", header: t("Food cost"), align: "right", render: (r) => `${num(r.food_cost_percent)}%` },
+                { key: "approved_expenses", header: t("Expenses"), align: "right", render: (r) => usd(num(r.approved_expenses)) },
+                { key: "labour_hours", header: t("Labour hours"), align: "right", render: (r) => num(r.labour_hours).toFixed(1) },
               ]}
             />
           </>
         ))}
       {tab === "transfers" && (
         <DataTable
-          rows={transfers.data.map((t) => ({
-            ...t,
-            direction: t.from_branch_id === here ? `To ${bName(t.to_branch_id)}` : `From ${bName(t.from_branch_id)}`,
-            sent: when(t.dispatched_at),
-            items: t.lines.map((l) => `${ing(l.ingredient_id)?.name_en ?? "?"} ${inv.qty(l.qty_dispatched)}`).join(", "),
-            short: t.lines.some((l) => num(l.variance_qty) > 0),
+          rows={transfers.data.map((tk) => ({
+            ...tk,
+            direction: tk.from_branch_id === here ? `To ${bName(tk.to_branch_id)}` : `From ${bName(tk.from_branch_id)}`,
+            sent: when(tk.dispatched_at),
+            items: tk.lines.map((l) => `${ing(l.ingredient_id)?.name_en ?? "?"} ${inv.qty(l.qty_dispatched)}`).join(", "),
+            short: tk.lines.some((l) => num(l.variance_qty) > 0),
           }))}
           exportName="branch-transfers"
-          emptyTitle="No transfers"
-          toolbar={can(me, "inventory.manage") && branches.data.length > 1 && <Button onClick={() => setDispatch(true)}>Send stock</Button>}
+          emptyTitle={t("No transfers")}
+          toolbar={can(me, "inventory.manage") && branches.data.length > 1 && <Button onClick={() => setDispatch(true)}>{t("Send stock")}</Button>}
           columns={[
-            { key: "transfer_no", header: "Transfer" },
-            { key: "direction", header: "Direction" },
-            { key: "sent", header: "Sent" },
-            { key: "items", header: "Items" },
-            { key: "status", header: "Status", render: (t) => <StatusBadge status={t.short ? "Short" : t.status === "InTransit" ? "In Transit" : t.status} /> },
+            { key: "transfer_no", header: t("Transfer") },
+            { key: "direction", header: t("Direction") },
+            { key: "sent", header: t("Sent") },
+            { key: "items", header: t("Items") },
+            { key: "status", header: t("Status"), render: (tk) => <StatusBadge status={tk.short ? "Short" : tk.status === "InTransit" ? "In Transit" : tk.status} /> },
           ]}
-          rowActions={(t) => [
-            { label: "Receive", icon: PackageCheck, hidden: () => t.to_branch_id !== here || t.status !== "InTransit" || !can(me, "inventory.manage"), onClick: () => setReceiveFor(t) },
+          rowActions={(tk) => [
+            { label: t("Receive"), icon: PackageCheck, hidden: () => tk.to_branch_id !== here || tk.status !== "InTransit" || !can(me, "inventory.manage"), onClick: () => setReceiveFor(tk) },
             {
-              label: "Cancel",
+              label: t("Cancel"),
               icon: X,
               destructive: true,
-              hidden: () => t.from_branch_id !== here || t.status !== "InTransit" || !can(me, "inventory.manage"),
+              hidden: () => tk.from_branch_id !== here || tk.status !== "InTransit" || !can(me, "inventory.manage"),
               onClick: () =>
                 confirmAction({
-                  title: `Cancel ${t.transfer_no}?`,
-                  effect: "The stock goes back to the location it was sent from.",
+                  title: t("Cancel {0}?", { 0: tk.transfer_no }),
+                  effect: t("The stock goes back to the location it was sent from."),
                   requireReason: true,
                   destructive: true,
-                  confirmLabel: "Cancel transfer",
-                  onConfirm: (reason) => void act(() => api("POST", `/branch-transfers/${t.id}/cancel`, { body: { reason } }), `${t.transfer_no} cancelled`, transfers.reload),
+                  confirmLabel: t("Cancel transfer"),
+                  onConfirm: (reason) => void act(() => api("POST", `/branch-transfers/${tk.id}/cancel`, { body: { reason } }), t("{0} cancelled", { 0: tk.transfer_no }), transfers.reload),
                 }),
             },
           ]}
@@ -219,27 +218,27 @@ export default function BranchesPage() {
         <DataTable
           rows={devices.data.map((d) => ({ ...d, seen: when(d.last_seen_at) || "Never" }))}
           exportName="devices"
-          emptyTitle="No registered devices"
-          toolbar={manage && <Button onClick={() => setNewDevice(true)}>Register device</Button>}
+          emptyTitle={t("No registered devices")}
+          toolbar={manage && <Button onClick={() => setNewDevice(true)}>{t("Register device")}</Button>}
           columns={[
-            { key: "name", header: "Device" },
-            { key: "kind", header: "Type" },
-            { key: "seen", header: "Last seen" },
-            { key: "status", header: "Status", render: (d) => <StatusBadge status={d.status} /> },
+            { key: "name", header: t("Device") },
+            { key: "kind", header: t("Type") },
+            { key: "seen", header: t("Last seen") },
+            { key: "status", header: t("Status"), render: (d) => <StatusBadge status={d.status} /> },
           ]}
           rowActions={(d) => [
             {
-              label: "Revoke",
+              label: t("Revoke"),
               icon: Ban,
               destructive: true,
               hidden: () => !manage || d.status !== "Active",
               onClick: () =>
                 confirmAction({
-                  title: `Revoke ${d.name}?`,
-                  effect: "PIN sign-in stops working on that device until it is registered again.",
+                  title: t("Revoke {0}?", { 0: d.name }),
+                  effect: t("PIN sign-in stops working on that device until it is registered again."),
                   destructive: true,
-                  confirmLabel: "Revoke",
-                  onConfirm: () => void act(() => api("POST", `/devices/${d.id}/revoke`), `${d.name} revoked`, devices.reload),
+                  confirmLabel: t("Revoke"),
+                  onConfirm: () => void act(() => api("POST", `/devices/${d.id}/revoke`), t("{0} revoked", { 0: d.name }), devices.reload),
                 }),
             },
           ]}
@@ -248,15 +247,15 @@ export default function BranchesPage() {
       <RecordDialog
         open={dispatch}
         onOpenChange={setDispatch}
-        title="Send stock to another branch"
-        description="Stock leaves this branch now; the other branch receives it and records any shortage."
+        title={t("Send stock to another branch")}
+        description={t("Stock leaves this branch now; the other branch receives it and records any shortage.")}
         fields={[
-          { name: "to", label: "To branch", type: "select", options: branches.data.filter((b) => b.id !== here && b.is_active).map((b) => b.name_en), required: true, half: true },
-          { name: "from", label: "From location", type: "select", options: refs.data.locations.filter((l) => l.is_active).map((l) => l.name), required: true, half: true },
-          { name: "ingredient", label: "Ingredient", type: "select", options: refs.data.ingredients.filter((i) => i.is_active).map((i) => i.name_en), required: true },
-          { name: "qty", label: "Quantity", type: "number", min: 0.001, required: true, half: true },
-          { name: "unit", label: "Unit", type: "select", options: refs.data.units.map((u) => u.code), half: true },
-          { name: "note", label: "Note" },
+          { name: "to", label: t("To branch"), type: "select", options: branches.data.filter((b) => b.id !== here && b.is_active).map((b) => b.name_en), required: true, half: true },
+          { name: "from", label: t("From location"), type: "select", options: refs.data.locations.filter((l) => l.is_active).map((l) => l.name), required: true, half: true },
+          { name: "ingredient", label: t("Ingredient"), type: "select", options: refs.data.ingredients.filter((i) => i.is_active).map((i) => i.name_en), required: true },
+          { name: "qty", label: t("Quantity"), type: "number", min: 0.001, required: true, half: true },
+          { name: "unit", label: t("Unit"), type: "select", options: refs.data.units.map((u) => u.code), half: true },
+          { name: "note", label: t("Note") },
         ]}
         onSubmit={(v) => {
           const i = refs.data.ingredients.find((x) => x.name_en === v.ingredient)!
@@ -275,13 +274,13 @@ export default function BranchesPage() {
       <RecordDialog
         open={!!receiveFor}
         onOpenChange={(o) => !o && setReceiveFor(null)}
-        title={`Receive ${receiveFor?.transfer_no ?? ""}`}
-        description="Quantities are in each ingredient's stock unit. A shortage needs a reason."
+        title={t("Receive {0}", { 0: receiveFor?.transfer_no ?? "" })}
+        description={t("Quantities are in each ingredient's stock unit. A shortage needs a reason.")}
         fields={[
-          { name: "location", label: "Into location", type: "select", options: refs.data.locations.filter((l) => l.is_active).map((l) => l.name), required: true },
+          { name: "location", label: t("Into location"), type: "select", options: refs.data.locations.filter((l) => l.is_active).map((l) => l.name), required: true },
           ...(receiveFor?.lines ?? []).flatMap((l) => [
-            { name: `q_${l.id}`, label: `${ing(l.ingredient_id)?.name_en ?? "?"}: sent ${inv.qty(l.qty_dispatched)}`, type: "number" as const, min: 0, required: true, half: true },
-            { name: `r_${l.id}`, label: "Reason if short", half: true },
+            { name: `q_${l.id}`, label: t("{0}: sent {1}", { 0: ing(l.ingredient_id)?.name_en ?? "?", 1: inv.qty(l.qty_dispatched) }), type: "number" as const, min: 0, required: true, half: true },
+            { name: `r_${l.id}`, label: t("Reason if short"), half: true },
           ]),
         ]}
         initial={Object.fromEntries((receiveFor?.lines ?? []).map((l) => [`q_${l.id}`, String(num(l.qty_dispatched))]))}
@@ -299,11 +298,11 @@ export default function BranchesPage() {
       <RecordDialog
         open={newDevice}
         onOpenChange={setNewDevice}
-        title="Register a device"
-        description="The device token is shown once. Enter it on the device to allow PIN sign-in there."
+        title={t("Register a device")}
+        description={t("The device token is shown once. Enter it on the device to allow PIN sign-in there.")}
         fields={[
-          { name: "name", label: "Name", required: true, half: true, hint: "e.g. Front counter POS" },
-          { name: "kind", label: "Type", type: "select", options: ["POS", "KDS", "PrintAgent", "Web"], required: true, half: true },
+          { name: "name", label: t("Name"), required: true, half: true, hint: t("e.g. Front counter POS") },
+          { name: "kind", label: t("Type"), type: "select", options: ["POS", "KDS", "PrintAgent", "Web"], required: true, half: true },
         ]}
         onSubmit={(v) =>
           save(() => api<{ device_token: string }>("POST", "/devices", { body: { name: v.name, kind: v.kind } })).then((d) => {
@@ -315,13 +314,13 @@ export default function BranchesPage() {
       <RecordDialog
         open={!!token}
         onOpenChange={(o) => !o && setToken(null)}
-        title="Device token"
-        description="Copy it now; it can't be shown again."
-        fields={[{ name: "token", label: "Token", disabled: true }]}
+        title={t("Device token")}
+        description={t("Copy it now; it can't be shown again.")}
+        fields={[{ name: "token", label: t("Token"), disabled: true }]}
         initial={{ token: token ?? "" }}
-        submitLabel="Copy and close"
+        submitLabel={t("Copy and close")}
         onSubmit={() => {
-          void navigator.clipboard?.writeText(token ?? "").then(() => toast.success("Token copied"))
+          void navigator.clipboard?.writeText(token ?? "").then(() => toast.success(t("Token copied")))
         }}
       />
     </Page>

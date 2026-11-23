@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ACCENTS, TEXT_SIZES, appearance } from "@/lib/rms/appearance"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 const THEMES = [
-  { id: "light", label: "Light", icon: Sun },
-  { id: "dark", label: "Dark", icon: Moon },
-  { id: "system", label: "System", icon: Monitor },
+  { id: "light", label: t("Light"), icon: Sun },
+  { id: "dark", label: t("Dark"), icon: Moon },
+  { id: "system", label: t("System"), icon: Monitor },
 ] as const
 const SIZE_CLASS = { sm: "text-xs", md: "text-sm", lg: "text-lg", xl: "text-xl" } as const
 
@@ -28,7 +29,7 @@ export function AppearanceMenu() {
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="icon" className="relative" aria-label="Appearance" />}>
+      <PopoverTrigger render={<Button variant="ghost" size="icon" className="relative" aria-label={t("Appearance")} />}>
         <Palette />
         <span
           aria-hidden
@@ -39,8 +40,8 @@ export function AppearanceMenu() {
       <PopoverContent align="end" className="w-80 p-4">
         <div className="flex items-start justify-between">
           <div>
-            <p className="font-semibold">Appearance</p>
-            <p className="text-xs text-muted-foreground">Saved in this browser</p>
+            <p className="font-semibold">{t("Appearance")}</p>
+            <p className="text-xs text-muted-foreground">{t("Saved in this browser")}</p>
           </div>
           <Button
             variant="ghost"
@@ -51,35 +52,34 @@ export function AppearanceMenu() {
             }}
           >
             <RotateCcw />
-            Reset
-          </Button>
+            {t("Reset")}</Button>
         </div>
 
-        <p className="mt-4 mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Theme</p>
-        <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
-          {THEMES.map((t) => {
-            const on = active === t.id
+        <p className="mt-4 mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("Theme")}</p>
+        <div role="radiogroup" aria-label={t("Theme")} className="grid grid-cols-3 gap-2">
+          {THEMES.map((tk) => {
+            const on = active === tk.id
             return (
               <button
-                key={t.id}
+                key={tk.id}
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => setTheme(t.id)}
+                onClick={() => setTheme(tk.id)}
                 className={cn(
                   "flex flex-col items-center gap-1 rounded-lg border px-2 py-2.5 text-sm transition-colors",
                   on ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "text-muted-foreground hover:bg-muted"
                 )}
               >
-                <t.icon className="size-4" />
-                {t.label}
+                <tk.icon className="size-4" />
+                {tk.label}
               </button>
             )
           })}
         </div>
 
-        <p className="mt-4 mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Accent colour</p>
-        <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap gap-2.5">
+        <p className="mt-4 mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("Accent colour")}</p>
+        <div role="radiogroup" aria-label={t("Accent colour")} className="flex flex-wrap gap-2.5">
           {ACCENTS.map((c) => {
             const on = a.accent === c.id
             return (
@@ -103,8 +103,8 @@ export function AppearanceMenu() {
           })}
         </div>
 
-        <p className="mt-4 mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">Text size</p>
-        <div role="radiogroup" aria-label="Text size" className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1">
+        <p className="mt-4 mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("Text size")}</p>
+        <div role="radiogroup" aria-label={t("Text size")} className="grid grid-cols-4 gap-1 rounded-lg bg-muted p-1">
           {TEXT_SIZES.map((s) => {
             const on = a.text === s.id
             return (

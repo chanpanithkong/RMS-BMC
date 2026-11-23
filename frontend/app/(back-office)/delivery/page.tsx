@@ -14,6 +14,7 @@ import { api } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 interface Delivery {
   id: string
@@ -98,7 +99,12 @@ export default function DeliveryPage() {
     [me?.id],
     []
   )
-  const onlineSettings = useApi(() => api<{ value: { enabled: boolean; paused: boolean } }>("GET", "/settings/online").then((r) => r.value), [], null)
+  // Only needed for the pause button, which is for people who manage settings
+  const onlineSettings = useApi(
+    () => (can(me, "settings.view") ? api<{ value: { enabled: boolean; paused: boolean } }>("GET", "/settings/online").then((r) => r.value) : Promise.resolve(null)),
+    [me?.id],
+    null
+  )
   const [assignFor, setAssignFor] = React.useState<Delivery | null>(null)
   const reload = () => [deliveries, takeaway, online, platforms].forEach((x) => x.reload())
   const riderName = (id: string | null) => riders.data.find((r) => r.id === id)?.full_name ?? (id ? "Assigned rider" : "—")
@@ -109,8 +115,8 @@ export default function DeliveryPage() {
   return (
     <Page>
       <PageHeader
-        title="Takeaway & delivery"
-        description="Collection, own delivery, online and platform orders."
+        title={t("Takeaway & delivery")}
+        description={t("Collection, own delivery, online and platform orders.")}
         actions={
           onlineSettings.data?.enabled &&
           can(me, "settings.manage") && (
@@ -119,52 +125,52 @@ export default function DeliveryPage() {
               onClick={() =>
                 void act(
                   () => api("PUT", "/online-ordering/pause", { body: { paused: !onlineSettings.data!.paused } }),
-                  onlineSettings.data!.paused ? "Online ordering resumed" : "Online ordering paused",
+                  onlineSettings.data!.paused ? t("Online ordering resumed") : t("Online ordering paused"),
                   onlineSettings.reload
                 )
               }
             >
               {onlineSettings.data.paused ? <Play /> : <Pause />}
-              {onlineSettings.data.paused ? "Resume online orders" : "Pause online orders"}
+              {onlineSettings.data.paused ? t("Resume online orders") : t("Pause online orders")}
             </Button>
           )
         }
       />
-      {onlineSettings.data?.paused && <Notice tone="warning">Online ordering is paused. Customers see that the restaurant isn&apos;t taking orders.</Notice>}
+      {onlineSettings.data?.paused && <Notice tone="warning">{t("Online ordering is paused. Customers see that the restaurant isn't taking orders.")}</Notice>}
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "takeaway", label: "Takeaway", count: takeaway.data.length },
-          { value: "delivery", label: "Deliveries", count: active.length },
-          { value: "online", label: "Online orders", count: online.data.length || undefined },
-          { value: "platforms", label: "Platforms" },
-          { value: "zones", label: "Delivery zones" },
-          { value: "performance", label: "Performance" },
-          { value: "settings", label: "Online settings" },
+          { value: "takeaway", label: t("Takeaway"), count: takeaway.data.length },
+          { value: "delivery", label: t("Deliveries"), count: active.length },
+          { value: "online", label: t("Online orders"), count: online.data.length || undefined },
+          { value: "platforms", label: t("Platforms") },
+          { value: "zones", label: t("Delivery zones") },
+          { value: "performance", label: t("Performance") },
+          { value: "settings", label: t("Online settings") },
         ]}
       />
       {tab === "takeaway" && (
         <DataTable
           rows={takeaway.data.map((o) => ({ ...o, opened: when(o.created_at).slice(11), kitchen: label(o.kitchen_status), payment: label(o.payment_status) }))}
           exportName="takeaway"
-          emptyTitle="No open takeaway orders"
+          emptyTitle={t("No open takeaway orders")}
           onRowClick={(o) => router.push(`/orders/${o.id}`)}
           columns={[
-            { key: "order_no", header: "Order" },
-            { key: "pickup_name", header: "Name", render: (o) => o.pickup_name ?? "—" },
-            { key: "opened", header: "Opened" },
-            { key: "kitchen", header: "Kitchen", render: (o) => <StatusBadge status={o.kitchen} /> },
-            { key: "payment", header: "Payment", render: (o) => <StatusBadge status={o.payment} /> },
-            { key: "grand_total", header: "Total", align: "right", render: (o) => usd(num(o.grand_total)) },
+            { key: "order_no", header: t("Order") },
+            { key: "pickup_name", header: t("Name"), render: (o) => o.pickup_name ?? "—" },
+            { key: "opened", header: t("Opened") },
+            { key: "kitchen", header: t("Kitchen"), render: (o) => <StatusBadge status={o.kitchen} /> },
+            { key: "payment", header: t("Payment"), render: (o) => <StatusBadge status={o.payment} /> },
+            { key: "grand_total", header: t("Total"), align: "right", render: (o) => usd(num(o.grand_total)) },
           ]}
           rowActions={(o) => [
-            { label: "Open order", icon: Eye, onClick: () => router.push(`/pos?order=${o.id}`) },
+            { label: t("Open order"), icon: Eye, onClick: () => router.push(`/pos?order=${o.id}`) },
             {
-              label: "Mark collected",
+              label: t("Mark collected"),
               icon: PackageCheck,
               hidden: () => o.kitchen_status !== "Ready",
-              onClick: () => void act(() => api("POST", `/orders/${o.id}/serve`, { body: {} }), `${o.order_no} collected`, reload),
+              onClick: () => void act(() => api("POST", `/orders/${o.id}/serve`, { body: {} }), t("{0} collected", { 0: o.order_no }), reload),
             },
           ]}
         />
@@ -180,38 +186,38 @@ export default function DeliveryPage() {
             due: num(d.amount_due),
           }))}
           exportName="deliveries"
-          emptyTitle="No deliveries"
-          filters={[{ key: "state", label: "Status" }]}
+          emptyTitle={t("No deliveries")}
+          filters={[{ key: "state", label: t("Status") }]}
           columns={[
-            { key: "order_no", header: "Order" },
-            { key: "customer_name", header: "Customer", render: (d) => d.customer_name ?? "—" },
-            { key: "address", header: "Address", render: (d) => `${d.address}${d.landmark ? ` (${d.landmark})` : ""}` },
-            { key: "zone", header: "Zone" },
-            { key: "kitchen", header: "Kitchen", render: (d) => <StatusBadge status={d.kitchen} /> },
-            { key: "rider", header: "Rider" },
-            { key: "due", header: "To collect", align: "right", render: (d) => usd(d.due) },
-            { key: "state", header: "Status", render: (d) => <StatusBadge status={d.state} /> },
+            { key: "order_no", header: t("Order") },
+            { key: "customer_name", header: t("Customer"), render: (d) => d.customer_name ?? "—" },
+            { key: "address", header: t("Address"), render: (d) => `${d.address}${d.landmark ? ` (${d.landmark})` : ""}` },
+            { key: "zone", header: t("Zone") },
+            { key: "kitchen", header: t("Kitchen"), render: (d) => <StatusBadge status={d.kitchen} /> },
+            { key: "rider", header: t("Rider") },
+            { key: "due", header: t("To collect"), align: "right", render: (d) => usd(d.due) },
+            { key: "state", header: t("Status"), render: (d) => <StatusBadge status={d.state} /> },
           ]}
           rowActions={(d) => [
-            { label: d.rider_user_id ? "Change rider" : "Assign rider", icon: UserPlus, hidden: () => !can(me, "delivery.manage") || !["PendingAssignment", "Assigned"].includes(d.status), onClick: () => setAssignFor(d) },
-            { label: "Out for delivery", icon: Bike, hidden: () => !op || d.status !== "Assigned", onClick: () => void act(() => api("POST", `/deliveries/${d.id}/out`), `${d.order_no} out for delivery`, reload) },
-            { label: "Delivered", icon: CheckCheck, hidden: () => !op || d.status !== "OutForDelivery", onClick: () => void act(() => api("POST", `/deliveries/${d.id}/delivered`, { body: {} }), `${d.order_no} delivered`, reload) },
+            { label: d.rider_user_id ? t("Change rider") : t("Assign rider"), icon: UserPlus, hidden: () => !can(me, "delivery.manage") || !["PendingAssignment", "Assigned"].includes(d.status), onClick: () => setAssignFor(d) },
+            { label: t("Out for delivery"), icon: Bike, hidden: () => !op || d.status !== "Assigned", onClick: () => void act(() => api("POST", `/deliveries/${d.id}/out`), t("{0} out for delivery", { 0: d.order_no }), reload) },
+            { label: t("Delivered"), icon: CheckCheck, hidden: () => !op || d.status !== "OutForDelivery", onClick: () => void act(() => api("POST", `/deliveries/${d.id}/delivered`, { body: {} }), t("{0} delivered", { 0: d.order_no }), reload) },
             {
-              label: "Delivery failed",
+              label: t("Delivery failed"),
               icon: X,
               destructive: true,
               hidden: () => !op || d.status !== "OutForDelivery",
               onClick: () =>
                 confirmAction({
-                  title: `Mark ${d.order_no} as failed?`,
-                  effect: "A manager then sends it again or cancels the order.",
+                  title: t("Mark {0} as failed?", { 0: d.order_no }),
+                  effect: t("A manager then sends it again or cancels the order."),
                   reasons: ["Customer not reachable", "Wrong address", "Customer refused", "Accident or breakdown"],
                   destructive: true,
-                  confirmLabel: "Mark failed",
-                  onConfirm: (reason) => void act(() => api("POST", `/deliveries/${d.id}/failed`, { body: { reason } }), "Delivery marked as failed", reload),
+                  confirmLabel: t("Mark failed"),
+                  onConfirm: (reason) => void act(() => api("POST", `/deliveries/${d.id}/failed`, { body: { reason } }), t("Delivery marked as failed"), reload),
                 }),
             },
-            { label: "Send again", icon: RotateCcw, hidden: () => !can(me, "delivery.manage") || d.status !== "Failed", onClick: () => void act(() => api("POST", `/deliveries/${d.id}/redeliver`), `${d.order_no} queued again`, reload) },
+            { label: t("Send again"), icon: RotateCcw, hidden: () => !can(me, "delivery.manage") || d.status !== "Failed", onClick: () => void act(() => api("POST", `/deliveries/${d.id}/redeliver`), t("{0} queued again", { 0: d.order_no }), reload) },
           ]}
         />
       )}
@@ -219,32 +225,32 @@ export default function DeliveryPage() {
         <DataTable
           rows={online.data.map((o) => ({ ...o, placed: when(o.created_at).slice(11), pay: o.payment_mode === "PayLater" ? "Pay on collection or delivery" : `Online · ${o.payment_status === "Paid" ? "paid" : o.payment_status === "Failed" ? "failed" : "waiting"}`, when: o.scheduled_at ? when(o.scheduled_at) : "As soon as possible" }))}
           exportName="online-orders"
-          emptyTitle="No online orders waiting"
+          emptyTitle={t("No online orders waiting")}
           columns={[
-            { key: "order_no", header: "Order" },
-            { key: "source", header: "From" },
-            { key: "fulfilment", header: "Type" },
-            { key: "customer_name", header: "Customer", render: (o) => `${o.customer_name ?? ""} ${o.customer_phone ?? ""}` },
-            { key: "placed", header: "Placed" },
-            { key: "when", header: "Wanted" },
-            { key: "pay", header: "Payment" },
-            { key: "total", header: "Total", align: "right", render: (o) => usd(num(o.total)) },
+            { key: "order_no", header: t("Order") },
+            { key: "source", header: t("From") },
+            { key: "fulfilment", header: t("Type") },
+            { key: "customer_name", header: t("Customer"), render: (o) => `${o.customer_name ?? ""} ${o.customer_phone ?? ""}` },
+            { key: "placed", header: t("Placed") },
+            { key: "when", header: t("Wanted") },
+            { key: "pay", header: t("Payment") },
+            { key: "total", header: t("Total"), align: "right", render: (o) => usd(num(o.total)) },
           ]}
           rowActions={(o) => [
-            { label: "Accept", icon: Check, hidden: () => !can(me, "orders.edit"), onClick: () => void act(() => api("POST", `/online-orders/${o.id}/accept`), `${o.order_no} accepted and sent to the kitchen`, reload) },
+            { label: t("Accept"), icon: Check, hidden: () => !can(me, "orders.edit"), onClick: () => void act(() => api("POST", `/online-orders/${o.id}/accept`), t("{0} accepted and sent to the kitchen", { 0: o.order_no }), reload) },
             {
-              label: "Reject",
+              label: t("Reject"),
               icon: Ban,
               destructive: true,
               hidden: () => !can(me, "orders.cancel"),
               onClick: () =>
                 confirmAction({
-                  title: `Reject ${o.order_no}?`,
-                  effect: "The customer is told. Any online payment is refunded.",
+                  title: t("Reject {0}?", { 0: o.order_no }),
+                  effect: t("The customer is told. Any online payment is refunded."),
                   reasons: ["Too busy", "Item unavailable", "Outside delivery area", "Closing soon"],
                   destructive: true,
-                  confirmLabel: "Reject",
-                  onConfirm: (reason) => void act(() => api("POST", `/online-orders/${o.id}/reject`, { body: { reason } }), `${o.order_no} rejected`, reload),
+                  confirmLabel: t("Reject"),
+                  onConfirm: (reason) => void act(() => api("POST", `/online-orders/${o.id}/reject`, { body: { reason } }), t("{0} rejected", { 0: o.order_no }), reload),
                 }),
             },
           ]}
@@ -253,32 +259,32 @@ export default function DeliveryPage() {
       {tab === "platforms" && (
         <>
           <section className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Platform orders" value={platforms.data.length} />
-            <Stat label="Commission" value={usd(platforms.data.reduce((s, p) => s + num(p.commission_amount), 0))} />
-            <Stat label="Not yet settled" value={platforms.data.filter((p) => p.settlement_status !== "Settled").length} />
+            <Stat label={t("Platform orders")} value={platforms.data.length} />
+            <Stat label={t("Commission")} value={usd(platforms.data.reduce((s, p) => s + num(p.commission_amount), 0))} />
+            <Stat label={t("Not yet settled")} value={platforms.data.filter((p) => p.settlement_status !== "Settled").length} />
           </section>
           <DataTable
             rows={platforms.data.map((p) => ({ ...p, id: p.order_id, ref: p.platform_short_no ?? p.platform_ref }))}
             exportName="platform-orders"
-            emptyTitle="No platform orders"
+            emptyTitle={t("No platform orders")}
             onRowClick={(p) => router.push(`/orders/${p.order_id}`)}
             columns={[
-              { key: "order_no", header: "Order" },
-              { key: "business_date", header: "Date" },
-              { key: "platform", header: "Platform" },
-              { key: "ref", header: "Reference" },
-              { key: "order_total", header: "Total", align: "right", render: (p) => usd(num(p.order_total)) },
-              { key: "commission_amount", header: "Commission", align: "right", render: (p) => usd(num(p.commission_amount)) },
-              { key: "net_expected", header: "Net expected", align: "right", render: (p) => usd(num(p.net_expected)) },
-              { key: "acceptance", header: "Accepted", render: (p) => <StatusBadge status={p.acceptance} /> },
-              { key: "settlement_status", header: "Settlement", render: (p) => <StatusBadge status={p.settlement_status} /> },
+              { key: "order_no", header: t("Order") },
+              { key: "business_date", header: t("Date") },
+              { key: "platform", header: t("Platform") },
+              { key: "ref", header: t("Reference") },
+              { key: "order_total", header: t("Total"), align: "right", render: (p) => usd(num(p.order_total)) },
+              { key: "commission_amount", header: t("Commission"), align: "right", render: (p) => usd(num(p.commission_amount)) },
+              { key: "net_expected", header: t("Net expected"), align: "right", render: (p) => usd(num(p.net_expected)) },
+              { key: "acceptance", header: t("Accepted"), render: (p) => <StatusBadge status={p.acceptance} /> },
+              { key: "settlement_status", header: t("Settlement"), render: (p) => <StatusBadge status={p.settlement_status} /> },
             ]}
           />
         </>
       )}
       {tab === "zones" && (
         <CrudTable
-          noun="Delivery zone"
+          noun={t("Delivery zone")}
           rows={zones.data.map((z) => ({ ...z, feeN: num(z.fee), status: z.is_active ? "Active" : "Inactive" }))}
           canAdd={can(me, "settings.manage")}
           canEdit={can(me, "settings.manage")}
@@ -293,20 +299,20 @@ export default function DeliveryPage() {
             return save(() => (e ? api("PATCH", `/delivery-zones/${e.id}`, { body }) : api("POST", "/delivery-zones", { body: { ...body, name: v.name } }))).then(zones.reload)
           }}
           columns={[
-            { key: "name", header: "Zone" },
-            { key: "feeN", header: "Fee", align: "right", render: (z) => usd(z.feeN) },
-            { key: "free_over", header: "Free over", align: "right", render: (z) => (z.free_over ? usd(num(z.free_over)) : "—") },
-            { key: "min_order", header: "Minimum order", align: "right", render: (z) => (z.min_order ? usd(num(z.min_order)) : "—") },
-            { key: "estimated_minutes", header: "Estimate", align: "right", render: (z) => (z.estimated_minutes ? `${z.estimated_minutes} min` : "—") },
-            { key: "status", header: "Status", render: (z) => <StatusBadge status={z.status} /> },
+            { key: "name", header: t("Zone") },
+            { key: "feeN", header: t("Fee"), align: "right", render: (z) => usd(z.feeN) },
+            { key: "free_over", header: t("Free over"), align: "right", render: (z) => (z.free_over ? usd(num(z.free_over)) : "—") },
+            { key: "min_order", header: t("Minimum order"), align: "right", render: (z) => (z.min_order ? usd(num(z.min_order)) : "—") },
+            { key: "estimated_minutes", header: t("Estimate"), align: "right", render: (z) => (z.estimated_minutes ? `${z.estimated_minutes} min` : "—") },
+            { key: "status", header: t("Status"), render: (z) => <StatusBadge status={z.status} /> },
           ]}
           fields={[
-            { name: "name", label: "Zone name (can't change later)", required: true },
-            { name: "fee", label: "Fee (USD)", type: "number", min: 0, required: true, half: true },
-            { name: "free_over", label: "Free over (USD)", type: "number", min: 0, half: true },
-            { name: "min_order", label: "Minimum order (USD)", type: "number", min: 0, half: true },
-            { name: "minutes", label: "Estimated minutes", type: "number", min: 5, half: true },
-            { name: "active", label: "Active", type: "switch" },
+            { name: "name", label: t("Zone name (can't change later)"), required: true },
+            { name: "fee", label: t("Fee (USD)"), type: "number", min: 0, required: true, half: true },
+            { name: "free_over", label: t("Free over (USD)"), type: "number", min: 0, half: true },
+            { name: "min_order", label: t("Minimum order (USD)"), type: "number", min: 0, half: true },
+            { name: "minutes", label: t("Estimated minutes"), type: "number", min: 5, half: true },
+            { name: "active", label: t("Active"), type: "switch" },
           ]}
           toForm={(z) => ({
             name: z.name,
@@ -326,15 +332,15 @@ export default function DeliveryPage() {
               key={k}
               rows={(perf.data?.[k] ?? []).map((r) => ({ ...r, id: r.key }))}
               exportName={`delivery-${k}`}
-              emptyTitle="No deliveries in this period"
+              emptyTitle={t("No deliveries in this period")}
               columns={[
-                { key: "key", header: k === "by_rider" ? "Rider" : k === "by_zone" ? "Zone" : "Channel" },
-                { key: "orders", header: "Orders", align: "right" },
-                { key: "delivered", header: "Delivered", align: "right" },
-                { key: "late", header: "Late", align: "right" },
-                { key: "failed", header: "Failed", align: "right" },
-                { key: "avg_prep_minutes", header: "Avg prep (min)", align: "right", render: (r) => r.avg_prep_minutes ?? "—" },
-                { key: "avg_delivery_minutes", header: "Avg ride (min)", align: "right", render: (r) => r.avg_delivery_minutes ?? "—" },
+                { key: "key", header: k === "by_rider" ? t("Rider") : k === "by_zone" ? t("Zone") : t("Channel") },
+                { key: "orders", header: t("Orders"), align: "right" },
+                { key: "delivered", header: t("Delivered"), align: "right" },
+                { key: "late", header: t("Late"), align: "right" },
+                { key: "failed", header: t("Failed"), align: "right" },
+                { key: "avg_prep_minutes", header: t("Avg prep (min)"), align: "right", render: (r) => r.avg_prep_minutes ?? "—" },
+                { key: "avg_delivery_minutes", header: t("Avg ride (min)"), align: "right", render: (r) => r.avg_delivery_minutes ?? "—" },
               ]}
             />
           ))}
@@ -343,29 +349,29 @@ export default function DeliveryPage() {
       {tab === "settings" && (
         <SettingsForm
           group="online"
-          title="Online ordering"
-          description="Online and QR ordering stay off until a manager turns them on."
+          title={t("Online ordering")}
+          description={t("Online and QR ordering stay off until a manager turns them on.")}
           fields={[
-            { name: "enabled", label: "Online ordering is on", type: "switch", half: true },
-            { name: "auto_accept", label: "Accept orders automatically", type: "switch", half: true },
-            { name: "pay_later_allowed", label: "Customers may pay on collection or delivery", type: "switch" },
-            { name: "lead_minutes", label: "Earliest ready time (minutes)", type: "number", min: 0, asNumber: true, half: true },
-            { name: "min_order", label: "Minimum order (USD)", type: "number", min: 0, half: true },
-            { name: "max_qty_per_line", label: "Most of one item per order", type: "number", min: 1, asNumber: true, half: true },
-            { name: "tracking_hours", label: "Tracking link valid for (hours)", type: "number", min: 1, asNumber: true, half: true },
+            { name: "enabled", label: t("Online ordering is on"), type: "switch", half: true },
+            { name: "auto_accept", label: t("Accept orders automatically"), type: "switch", half: true },
+            { name: "pay_later_allowed", label: t("Customers may pay on collection or delivery"), type: "switch" },
+            { name: "lead_minutes", label: t("Earliest ready time (minutes)"), type: "number", min: 0, asNumber: true, half: true },
+            { name: "min_order", label: t("Minimum order (USD)"), type: "number", min: 0, half: true },
+            { name: "max_qty_per_line", label: t("Most of one item per order"), type: "number", min: 1, asNumber: true, half: true },
+            { name: "tracking_hours", label: t("Tracking link valid for (hours)"), type: "number", min: 1, asNumber: true, half: true },
           ]}
         />
       )}
       <RecordDialog
         open={!!assignFor}
         onOpenChange={(o) => !o && setAssignFor(null)}
-        title={`Assign rider to ${assignFor?.order_no ?? ""}`}
-        fields={[{ name: "rider", label: "Rider", type: "select", options: riders.data.map((r) => r.full_name), required: true }]}
+        title={t("Assign rider to {0}", { 0: assignFor?.order_no ?? "" })}
+        fields={[{ name: "rider", label: t("Rider"), type: "select", options: riders.data.map((r) => r.full_name), required: true }]}
         onSubmit={(v) => {
           const r = riders.data.find((x) => x.full_name === v.rider)
           if (!r) return Promise.reject(new Error("Choose a rider"))
           return save(() => api("POST", `/deliveries/${assignFor!.id}/assign`, { body: { rider_id: r.id } })).then(() => {
-            toast.success(`${r.full_name} assigned`)
+            toast.success(t("{0} assigned", { 0: r.full_name }))
             reload()
           })
         }}

@@ -21,6 +21,7 @@ import { PriceListsTab, SchedulesTab } from "@/components/rms/menu-pricing"
 import * as menu from "@/lib/api/menu"
 import { act, num, save, useApi } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const stations = ["Hot", "Cold", "Beverage", "Dessert", "Bar", "None"]
 
@@ -62,27 +63,26 @@ export default function MenuPage() {
   return (
     <Page>
       <PageHeader
-        title="Menu"
-        description="Items keep their order-time price and name, so changes here only affect new orders."
+        title={t("Menu")}
+        description={t("Items keep their order-time price and name, so changes here only affect new orders.")}
         actions={
           <LinkButton href="/menu/new">
             <Plus />
-            New item
-          </LinkButton>
+            {t("New item")}</LinkButton>
         }
       />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "items", label: "Items", count: rows.length },
-          { value: "categories", label: "Categories", count: catRows.length },
-          { value: "variants", label: "Variants" },
-          { value: "modifiers", label: "Modifiers", count: groupRows.length },
-          { value: "combos", label: "Combos", count: rows.filter((m) => m.type === "Combo").length },
-          { value: "prices", label: "Price lists" },
-          { value: "schedules", label: "Schedules" },
-          { value: "availability", label: "Availability" },
+          { value: "items", label: t("Items"), count: rows.length },
+          { value: "categories", label: t("Categories"), count: catRows.length },
+          { value: "variants", label: t("Variants") },
+          { value: "modifiers", label: t("Modifiers"), count: groupRows.length },
+          { value: "combos", label: t("Combos"), count: rows.filter((m) => m.type === "Combo").length },
+          { value: "prices", label: t("Price lists") },
+          { value: "schedules", label: t("Schedules") },
+          { value: "availability", label: t("Availability") },
         ]}
       />
       {tab === "items" && (
@@ -90,25 +90,25 @@ export default function MenuPage() {
           rows={rows}
           exportName="menu-items"
           pageSize={12}
-          emptyTitle={items.loading ? "Loading…" : "No menu items"}
-          searchPlaceholder="Name (EN or ខ្មែរ) or code…"
+          emptyTitle={items.loading ? t("Loading…") : t("No menu items")}
+          searchPlaceholder={t("Name (EN or ខ្មែរ) or code…")}
           onRowClick={(m) => router.push(`/menu/${m.id}`)}
           searchValue={(m) => `${m.name} ${m.km} ${m.code} ${m.raw.barcode ?? ""}`}
           filters={[
-            { key: "category", label: "Category", options: catRows.map((c) => c.name) },
-            { key: "station", label: "Station", options: stations },
+            { key: "category", label: t("Category"), options: catRows.map((c) => c.name) },
+            { key: "station", label: t("Station"), options: stations },
             {
               key: "active",
-              label: "Status",
+              label: t("Status"),
               options: ["Active", "Inactive"],
               value: (m) => (m.active ? "Active" : "Inactive"),
             },
           ]}
           columns={[
-            { key: "code", header: "Code" },
+            { key: "code", header: t("Code") },
             {
               key: "name",
-              header: "Name",
+              header: t("Name"),
               render: (m) => (
                 <span>
                   <span className="font-medium">{m.name}</span>{" "}
@@ -116,17 +116,17 @@ export default function MenuPage() {
                 </span>
               ),
             },
-            { key: "category", header: "Category" },
-            { key: "station", header: "Station" },
+            { key: "category", header: t("Category") },
+            { key: "station", header: t("Station") },
             {
               key: "price",
-              header: "Price",
+              header: t("Price"),
               align: "right",
               render: (m) => <MoneyText value={m.price} />,
             },
             {
               key: "avail",
-              header: "Availability",
+              header: t("Availability"),
               value: (m) => (m.available ? "Available" : "Sold out"),
               render: (m) => (
                 <StatusBadge status={m.available ? "Available" : "Sold out"} tone={m.available ? "success" : "danger"} />
@@ -134,40 +134,40 @@ export default function MenuPage() {
             },
             {
               key: "active",
-              header: "Status",
+              header: t("Status"),
               value: (m) => (m.active ? "Active" : "Inactive"),
               render: (m) => <StatusBadge status={m.active ? "Active" : "Inactive"} />,
             },
           ]}
           rowActions={(m) => [
-            { label: "Open", icon: Eye, onClick: () => router.push(`/menu/${m.id}`) },
+            { label: t("Open"), icon: Eye, onClick: () => router.push(`/menu/${m.id}`) },
             m.active
               ? {
-                  label: "Deactivate",
+                  label: t("Deactivate"),
                   icon: Ban,
                   destructive: true,
                   onClick: () =>
                     confirmAction({
-                      title: `Deactivate ${m.name}?`,
+                      title: t("Deactivate {0}?", { 0: m.name }),
                       effect:
-                        "Ordered items are never deleted. It disappears from POS but open orders keep their snapshot.",
+                        t("Ordered items are never deleted. It disappears from POS but open orders keep their snapshot."),
                       destructive: true,
-                      confirmLabel: "Deactivate",
-                      onConfirm: () => void act(() => menu.deactivateItem(m.id), `${m.name} deactivated`, items.reload),
+                      confirmLabel: t("Deactivate"),
+                      onConfirm: () => void act(() => menu.deactivateItem(m.id), t("{0} deactivated", { 0: m.name }), items.reload),
                     }),
                 }
               : {
-                  label: "Activate",
+                  label: t("Activate"),
                   icon: Check,
                   onClick: () =>
-                    void act(() => menu.updateItem(m.id, { is_active: true, version: m.raw.version }), `${m.name} activated`, items.reload),
+                    void act(() => menu.updateItem(m.id, { is_active: true, version: m.raw.version }), t("{0} activated", { 0: m.name }), items.reload),
                 },
           ]}
         />
       )}
       {tab === "categories" && (
         <CrudTable
-          noun="Category"
+          noun={t("Category")}
           rows={catRows}
           onSave={(v, e) =>
             save(() =>
@@ -178,21 +178,21 @@ export default function MenuPage() {
             ).then(cats.reload)
           }
           columns={[
-            { key: "order", header: "Order", align: "right" },
-            { key: "name", header: "English name" },
-            { key: "km", header: "Khmer name" },
+            { key: "order", header: t("Order"), align: "right" },
+            { key: "name", header: t("English name") },
+            { key: "km", header: t("Khmer name") },
             {
               key: "active",
-              header: "Status",
+              header: t("Status"),
               value: (c) => (c.active ? "Active" : "Inactive"),
               render: (c) => <StatusBadge status={c.active ? "Active" : "Inactive"} />,
             },
           ]}
           fields={[
-            { name: "name", label: "English name", required: true, half: true },
-            { name: "km", label: "Khmer name", half: true },
-            { name: "order", label: "Display order", type: "number", min: 0, required: true, half: true },
-            { name: "active", label: "Active", type: "switch", half: true },
+            { name: "name", label: t("English name"), required: true, half: true },
+            { name: "km", label: t("Khmer name"), half: true },
+            { name: "order", label: t("Display order"), type: "number", min: 0, required: true, half: true },
+            { name: "active", label: t("Active"), type: "switch", half: true },
           ]}
           toForm={(c) => ({ name: c.name, km: c.km, order: String(c.order), active: c.active })}
         />
@@ -202,24 +202,24 @@ export default function MenuPage() {
           rows={variants}
           exportName="variants"
           columns={[
-            { key: "item", header: "Item" },
-            { key: "variant", header: "Variant" },
+            { key: "item", header: t("Item") },
+            { key: "variant", header: t("Variant") },
             {
               key: "price",
-              header: "Current price",
+              header: t("Current price"),
               align: "right",
               render: (r) => (r.price === null ? "No price" : usd(r.price)),
             },
-            { key: "status", header: "Status", render: (r) => <StatusBadge status={r.status} /> },
+            { key: "status", header: t("Status"), render: (r) => <StatusBadge status={r.status} /> },
           ]}
         />
       )}
       {tab === "modifiers" && (
         <CrudTable
-          noun="Modifier group"
+          noun={t("Modifier group")}
           rows={groupRows}
           canEdit={false}
-          description="Groups can't be edited after they are created; create a new group and attach it instead."
+          description={t("Groups can't be edited after they are created; create a new group and attach it instead.")}
           onSave={(v) =>
             save(() =>
               menu.createGroup({
@@ -232,22 +232,22 @@ export default function MenuPage() {
             ).then(groups.reload)
           }
           columns={[
-            { key: "name", header: "Group" },
-            { key: "km", header: "Khmer" },
+            { key: "name", header: t("Group") },
+            { key: "km", header: t("Khmer") },
             {
               key: "rule",
-              header: "Rule",
+              header: t("Rule"),
               value: (g) => (g.min > 0 ? `Required, ${g.min}–${g.max}` : `Optional, up to ${g.max}`),
             },
-            { key: "modifiers", header: "Modifiers" },
+            { key: "modifiers", header: t("Modifiers") },
           ]}
           fields={[
-            { name: "name", label: "English name", required: true, half: true },
-            { name: "km", label: "Khmer name", half: true },
-            { name: "min", label: "Minimum", type: "number", min: 0, required: true, half: true },
+            { name: "name", label: t("English name"), required: true, half: true },
+            { name: "km", label: t("Khmer name"), half: true },
+            { name: "min", label: t("Minimum"), type: "number", min: 0, required: true, half: true },
             {
               name: "max",
-              label: "Maximum",
+              label: t("Maximum"),
               type: "number",
               min: 1,
               required: true,
@@ -256,7 +256,7 @@ export default function MenuPage() {
             },
             {
               name: "modifiers",
-              label: "Modifiers, comma separated (add a price like “Extra egg +0.50”)",
+              label: t("Modifiers, comma separated (add a price like “Extra egg +0.50”)"),
               required: true,
               type: "textarea",
             },
@@ -272,11 +272,11 @@ export default function MenuPage() {
           pageSize={14}
           exportName="availability"
           columns={[
-            { key: "name", header: "Item", render: (m) => <span className="font-medium">{m.name}</span> },
-            { key: "station", header: "Station" },
+            { key: "name", header: t("Item"), render: (m) => <span className="font-medium">{m.name}</span> },
+            { key: "station", header: t("Station") },
             {
               key: "state",
-              header: "Today",
+              header: t("Today"),
               value: (m) => (m.available ? "Available" : "Sold out"),
               render: (m) => (
                 <StatusBadge status={m.available ? "Available" : "Sold out"} tone={m.available ? "success" : "danger"} />
@@ -284,12 +284,12 @@ export default function MenuPage() {
             },
             {
               key: "toggle",
-              header: "Available",
+              header: t("Available"),
               sortable: false,
               align: "right",
               render: (m) => (
                 <Switch
-                  aria-label={`${m.name} available`}
+                  aria-label={t("{0} available", { 0: m.name })}
                   checked={m.available}
                   onCheckedChange={(c) =>
                     void act(

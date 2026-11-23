@@ -13,6 +13,7 @@ import * as React from "react"
 import { now, rms } from "@/lib/rms/store"
 import { loadSessions } from "./cash"
 import { useSession } from "./session"
+import { t as tr } from "@/lib/i18n"
 import type {
   BillSplit,
   ComboPick,
@@ -189,7 +190,7 @@ function toMenu(feed: { categories: Schemas["CategoryOut"][]; items: Schemas["Me
 
 // ---------------------------------------------------------------- errors and approvals
 export function report(e: unknown) {
-  toast.error(e instanceof ApiError ? e.message : "Can't reach the server. Check the connection and try again.")
+  toast.error(e instanceof ApiError ? e.message : tr("Can't reach the server. Check the connection and try again."))
 }
 
 /**

@@ -89,6 +89,9 @@ const subscribe = (l: () => void) => {
   }
 }
 
+/** Current interface language, readable outside React (translations, API headers). */
+export const getLang = () => state.lang
+
 export function useRms() {
   return useSyncExternalStore(
     subscribe,

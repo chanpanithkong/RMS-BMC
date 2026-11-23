@@ -34,6 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Label } from "@/components/ui/label"
 import { khr, toKhr, usd } from "@/lib/rms/billing"
 import { cn } from "@/lib/utils"
+import { t, tv } from "@/lib/i18n"
 
 export type Tone = "success" | "warning" | "info" | "danger" | "neutral"
 
@@ -148,18 +149,18 @@ export function StatusBadge({
   tone?: Tone
   className?: string
 }) {
-  const t = tone ?? toneOf[status] ?? "neutral"
-  const Icon = toneIcon[t]
+  const tk = tone ?? toneOf[status] ?? "neutral"
+  const Icon = toneIcon[tk]
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
-        toneClass[t],
+        toneClass[tk],
         className
       )}
     >
       <Icon className="size-3" aria-hidden />
-      {status}
+      {tv(status)}
     </span>
   )
 }
@@ -356,7 +357,7 @@ export function SimpleSelect({
     <Select
       value={value}
       onValueChange={(v) => onChange(String(v ?? ""))}
-      items={options}
+      items={options.map((o) => ({ ...o, label: tv(o.label) }))}
       disabled={disabled}
     >
       <SelectTrigger
@@ -371,7 +372,7 @@ export function SimpleSelect({
       <SelectContent>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
-            {o.label}
+            {tv(o.label)}
           </SelectItem>
         ))}
       </SelectContent>
@@ -437,7 +438,7 @@ export function QuantityStepper({
       <Button
         variant="outline"
         className={btn}
-        aria-label={`Decrease ${label}`}
+        aria-label={t("Decrease {0}", { 0: label })}
         onClick={() => onChange(Math.max(value - 1, min))}
       >
         <Minus />
@@ -446,7 +447,7 @@ export function QuantityStepper({
       <Button
         variant="outline"
         className={btn}
-        aria-label={`Increase ${label}`}
+        aria-label={t("Increase {0}", { 0: label })}
         onClick={() => onChange(value + 1)}
       >
         <Plus />
@@ -489,7 +490,7 @@ export function Keypad({
           key={k}
           variant="outline"
           className="h-12 text-lg font-medium"
-          aria-label={k === "back" ? "Backspace" : k}
+          aria-label={k === "back" ? t("Backspace") : k}
           onClick={() => press(k === "00" ? "0" : k)}
         >
           {k === "back" ? <Delete className="size-5" /> : k}
@@ -573,9 +574,9 @@ export function useTab(fallback: string) {
   const path = usePathname()
   const tab = params.get("tab") ?? fallback
   const setTab = React.useCallback(
-    (t: string) => {
+    (tk: string) => {
       const next = new URLSearchParams(window.location.search)
-      next.set("tab", t)
+      next.set("tab", tk)
       router.replace(`${path}?${next.toString()}`, { scroll: false })
     },
     [path, router]
@@ -598,12 +599,12 @@ export function PageTabs({
     <Tabs value={value} onValueChange={(v) => onChange(String(v))}>
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
         <TabsList>
-          {tabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value} className="px-2.5">
-              {t.label}
-              {t.count !== undefined && (
+          {tabs.map((tk) => (
+            <TabsTrigger key={tk.value} value={tk.value} className="px-2.5">
+              {tv(tk.label)}
+              {tk.count !== undefined && (
                 <span className="tabular rounded bg-muted-foreground/15 px-1 text-xs">
-                  {t.count}
+                  {tk.count}
                 </span>
               )}
             </TabsTrigger>
@@ -624,7 +625,7 @@ export function DateRangeFilter({
 }) {
   return (
     <SimpleSelect
-      aria-label="Date range"
+      aria-label={t("Date range")}
       className="w-36"
       value={value}
       onChange={onChange}
@@ -637,7 +638,6 @@ export function DateRangeFilter({
 export function NotConnected({ what }: { what: string }) {
   return (
     <Notice tone="info">
-      {what} {what.endsWith("s") ? "are" : "is"} not available in this version yet.
-    </Notice>
+      {what} {what.endsWith("s") ? t("are") : t("is")} {t("not available in this version yet.")}</Notice>
   )
 }

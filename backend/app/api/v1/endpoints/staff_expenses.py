@@ -210,6 +210,54 @@ def delete_shift(shift_id: uuid.UUID, ctx: EManage):
     return {"message": "Shift removed."}
 
 
+# ---------------------------------------------------------------- my work (SRS §4.3 employees and shifts: V (o) for front and back-of-house staff)
+Me = Annotated[Ctx, Depends(require("notifications.view"))]  # every staff role
+
+
+def _my_employee(ctx: Ctx) -> Employee | None:
+    eid = ctx.user.employee_id
+    return ctx.db.get(Employee, eid) if eid else None
+
+
+@staff.get("/me/work", summary="My employee record, shifts (last 7 and next 14 days), attendance (14 days) and clock state")
+def my_work(ctx: Me):
+    e = _my_employee(ctx)
+    if e is None:
+        return {"employee": None, "clocked_in_at": None, "shifts": [], "attendance": []}
+    today = ctx.business_date()
+    shifts = ctx.db.scalars(select(ShiftSchedule).where(ShiftSchedule.employee_id == e.id, ShiftSchedule.shift_date >= today - timedelta(days=7),
+                                                        ShiftSchedule.shift_date <= today + timedelta(days=14)).order_by(ShiftSchedule.shift_date, ShiftSchedule.start_time))
+    att = list(ctx.db.scalars(select(Attendance).where(Attendance.employee_id == e.id, func.date(Attendance.clock_in) >= today - timedelta(days=14))
+                              .order_by(Attendance.clock_in.desc()).limit(100)))
+    open_row = next((a for a in att if a.clock_out is None), None)
+    return {"employee": {"id": e.id, "code": e.employee_code, "name_en": e.name_en, "name_km": e.name_km},
+            "clocked_in_at": open_row.clock_in if open_row else None,
+            "shifts": [{"id": x.id, "shift_date": x.shift_date, "start_time": x.start_time, "end_time": x.end_time, "note": x.note} for x in shifts],
+            "attendance": [{"id": a.id, "clock_in": a.clock_in, "clock_out": a.clock_out,
+                            "hours": round((a.clock_out - a.clock_in).total_seconds() / 3600, 2) if a.clock_out else None} for a in att]}
+
+
+@staff.post("/me/clock-{action}", summary="Clock myself in or out (FR-STAFF-004)")
+def my_clock(action: Literal["in", "out"], ctx: Me):
+    e = _my_employee(ctx)
+    if e is None or e.status != "Active":
+        raise Conflict("NO_EMPLOYEE_RECORD", "Your account isn't linked to an active employee record. Ask a manager.")
+    open_row = ctx.db.scalar(select(Attendance).where(Attendance.employee_id == e.id, Attendance.clock_out.is_(None)).with_for_update())
+    if action == "in":
+        if open_row:
+            raise Conflict("ALREADY_CLOCKED_IN", "Already clocked in.")
+        a = Attendance(employee_id=e.id, branch_id=ctx.branch_id)
+        ctx.db.add(a)
+    else:
+        if not open_row:
+            raise Conflict("NOT_CLOCKED_IN", "Not clocked in.")
+        open_row.clock_out = utcnow()
+        a = open_row
+    ctx.db.flush()
+    audit(ctx.db, ctx, f"attendance.clock_{action}", "Employee", e.id)
+    return {"employee_id": e.id, "clock_in": a.clock_in, "clock_out": a.clock_out}
+
+
 @staff.get("/attendance", summary="Clock-in and clock-out records of this branch, newest first (FR-STAFF-004)")
 def attendance(ctx: EView, date_from: date | None = None, date_to: date | None = None):
     end = date_to or ctx.business_date()

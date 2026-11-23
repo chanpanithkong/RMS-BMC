@@ -7,6 +7,7 @@
  */
 import { useSyncExternalStore } from "react"
 import { api, ApiError, login, logout, refreshSession, setAccessToken, setBranch, type Schemas } from "./client"
+import { applyLanguage, t } from "@/lib/i18n"
 import { rms } from "@/lib/rms/store"
 import type { Role } from "@/lib/rms/types"
 
@@ -52,7 +53,7 @@ async function loadMe(): Promise<Me> {
   // The existing screens read the user, roles and branch from the RMS store.
   rms.setUser(me.full_name, roles[0] ?? "WAITER", roles)
   rms.setBranch(me.current_branch.name_en)
-  if (me.preferred_language === "km" || me.preferred_language === "en") rms.setLang(me.preferred_language)
+  if (me.preferred_language === "km" || me.preferred_language === "en") applyLanguage(me.preferred_language)
   set({ status: "authenticated", me })
   return me
 }
@@ -116,18 +117,18 @@ export function signInMessage(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
       case "INVALID_CREDENTIALS":
-        return "Username or password is incorrect."
+        return t("Username or password is incorrect.")
       case "ACCOUNT_LOCKED":
-        return "This account is locked after too many failed attempts. Try again later or ask an administrator."
+        return t("This account is locked after too many failed attempts. Try again later or ask an administrator.")
       case "ACCOUNT_INACTIVE":
-        return "This account is not active. Ask an administrator."
+        return t("This account is not active. Ask an administrator.")
       case "RATE_LIMITED":
-        return "Too many attempts. Wait a moment and try again."
+        return t("Too many attempts. Wait a moment and try again.")
       default:
         return e.message
     }
   }
-  return "Can't reach the server. Check your connection and try again."
+  return t("Can't reach the server. Check your connection and try again.")
 }
 
 /** Only allow same-site paths after sign-in (no open redirects or javascript: URLs). */

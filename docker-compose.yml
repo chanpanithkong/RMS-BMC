@@ -1,5 +1,6 @@
-# Restaurant Management System — backend stack.
+# Restaurant Management System — database, API, worker and web app.
 # Usage: copy .env.example to .env, set the secrets, then `docker compose up -d --build`.
+# Web app: http://localhost:3000 (WEB_PORT); API: http://localhost:8000 (API_PORT).
 # Containers talk to each other by service name (db, redis), never localhost.
 name: rms
 
@@ -58,6 +59,19 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # The browser calls the API directly, so this is the API address as seen from the user's browser.
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+        NEXT_PUBLIC_ONLINE_BRANCH: ${ONLINE_BRANCH:-}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

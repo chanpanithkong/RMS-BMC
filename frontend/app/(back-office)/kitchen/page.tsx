@@ -19,6 +19,7 @@ import { useLiveSync } from "@/lib/api/pos"
 import { act, useApi, when } from "@/lib/api/use-api"
 import { mmss, ticketsFor, useClock, useRms } from "@/lib/rms/store"
 import type { Station } from "@/lib/rms/types"
+import { t } from "@/lib/i18n"
 
 const stations: Station[] = ["Hot", "Cold", "Beverage", "Dessert", "Bar"]
 const STATION_CODES = ["HOT", "COLD", "BEV", "DESSERT", "BAR"]
@@ -33,21 +34,18 @@ export default function KitchenPage() {
   return (
     <Page>
       <PageHeader
-        title="Kitchen"
-        description="Station boards run full-screen. Use this page for supervision, history and timing."
+        title={t("Kitchen")}
+        description={t("Station boards run full-screen. Use this page for supervision, history and timing.")}
         actions={
           <>
             <LinkButton href="/kds">
               <MonitorPlay />
-              Station KDS
-            </LinkButton>
+              {t("Station KDS")}</LinkButton>
             <LinkButton href="/kds/expo" variant="outline">
               <Layers />
-              Expo screen
-            </LinkButton>
+              {t("Expo screen")}</LinkButton>
             <LinkButton href="/ready-board" variant="outline">
-              Ready board
-            </LinkButton>
+              {t("Ready board")}</LinkButton>
           </>
         }
       />
@@ -55,17 +53,17 @@ export default function KitchenPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "live", label: "Live queue", count: live.length },
-          { value: "history", label: "History" },
-          { value: "timing", label: "Preparation time" },
+          { value: "live", label: t("Live queue"), count: live.length },
+          { value: "history", label: t("History") },
+          { value: "timing", label: t("Preparation time") },
         ]}
       />
       {tab === "live" && (
         <>
           <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {stations.map((s) => {
-              const n = live.filter((t) => t.station === s)
-              const old = n.length ? Math.max(...n.map((t) => t.age)) : 0
+              const n = live.filter((tk) => tk.station === s)
+              const old = n.length ? Math.max(...n.map((tk) => tk.age)) : 0
               return (
                 <Stat
                   key={s}
@@ -75,59 +73,59 @@ export default function KitchenPage() {
                   tone={
                     old >= 1200 ? "danger" : old >= 600 ? "warning" : undefined
                   }
-                  hint={n.length ? `Oldest ${mmss(old)}` : "Queue clear"}
+                  hint={n.length ? t("Oldest {0}", { 0: mmss(old) }) : t("Queue clear")}
                 />
               )
             })}
           </section>
-          <Panel title="Queue">
+          <Panel title={t("Queue")}>
             <DataTable
-              rows={live.map((t) => ({
-                ...t,
-                id: `${t.order.id}-${t.station}`,
+              rows={live.map((tk) => ({
+                ...tk,
+                id: `${tk.order.id}-${tk.station}`,
               }))}
               exportName="kitchen-queue"
-              emptyTitle="Queue is clear"
+              emptyTitle={t("Queue is clear")}
               columns={[
-                { key: "order", header: "Order", value: (t) => t.order.no },
-                { key: "station", header: "Station" },
+                { key: "order", header: t("Order"), value: (tk) => tk.order.no },
+                { key: "station", header: t("Station") },
                 {
                   key: "where",
-                  header: "Where",
-                  value: (t) =>
-                    t.order.table
-                      ? `Table ${t.order.table}`
-                      : (t.order.pickup ?? "Delivery"),
+                  header: t("Where"),
+                  value: (tk) =>
+                    tk.order.table
+                      ? `Table ${tk.order.table}`
+                      : (tk.order.pickup ?? "Delivery"),
                 },
                 {
                   key: "items",
-                  header: "Items",
-                  value: (t) =>
-                    t.lines.map((l) => `${l.qty}× ${l.name}`).join(", "),
+                  header: t("Items"),
+                  value: (tk) =>
+                    tk.lines.map((l) => `${l.qty}× ${l.name}`).join(", "),
                 },
                 {
                   key: "age",
-                  header: "Age",
+                  header: t("Age"),
                   align: "right",
-                  value: (t) => t.age,
-                  render: (t) => mmss(t.age),
+                  value: (tk) => tk.age,
+                  render: (tk) => mmss(tk.age),
                 },
                 {
                   key: "state",
-                  header: "State",
-                  render: (t) => (
+                  header: t("State"),
+                  render: (tk) => (
                     <StatusBadge
                       status={
-                        t.age >= 1200
+                        tk.age >= 1200
                           ? "Critical"
-                          : t.age >= 600
+                          : tk.age >= 600
                             ? "Late"
                             : "On time"
                       }
                       tone={
-                        t.age >= 1200
+                        tk.age >= 1200
                           ? "danger"
-                          : t.age >= 600
+                          : tk.age >= 600
                             ? "warning"
                             : "success"
                       }
@@ -142,10 +140,9 @@ export default function KitchenPage() {
       {tab === "history" && <TicketHistory />}
       {tab === "timing" && (
         <Notice tone="info">
-          Ticket times by station, with averages and late tickets, are in the report{" "}
+          {t("Ticket times by station, with averages and late tickets, are in the report")}{" "}
           <Link className="underline" href="/reports/RPT-15">
-            Kitchen preparation time
-          </Link>
+            {t("Kitchen preparation time")}</Link>
           .
         </Notice>
       )}
@@ -174,24 +171,24 @@ function TicketHistory() {
   const list = useApi(() => api<Done[]>("GET", "/kitchen/tickets/history"), [], [])
   return (
     <DataTable
-      rows={list.data.map((t) => ({ ...t, id: t.ticket_id, station: STATION_NAME[t.station_code] ?? t.station_code, prep: mmss(t.prep_seconds) }))}
+      rows={list.data.map((tk) => ({ ...tk, id: tk.ticket_id, station: STATION_NAME[tk.station_code] ?? tk.station_code, prep: mmss(tk.prep_seconds) }))}
       exportName="kitchen-history"
-      emptyTitle={list.loading ? "Loading…" : "No finished tickets yet today"}
-      searchValue={(t) => `${t.order_no} ${t.where ?? ""} ${t.items}`}
-      filters={[{ key: "station", label: "Station", options: stations }]}
+      emptyTitle={list.loading ? t("Loading…") : t("No finished tickets yet today")}
+      searchValue={(tk) => `${tk.order_no} ${tk.where ?? ""} ${tk.items}`}
+      filters={[{ key: "station", label: t("Station"), options: stations }]}
       columns={[
-        { key: "ticket_no", header: "Ticket", align: "right" },
-        { key: "order_no", header: "Order" },
-        { key: "where", header: "Table / name", value: (t) => t.where ?? "" },
-        { key: "station", header: "Station" },
-        { key: "items", header: "Items", render: (t) => <span>{t.items}{t.cancelled_items > 0 && <span className="text-muted-foreground"> · {t.cancelled_items} cancelled</span>}</span> },
-        { key: "created_at", header: "Sent", value: (t) => when(t.created_at) },
-        { key: "bumped_at", header: "Bumped", value: (t) => when(t.bumped_at) },
-        { key: "prep", header: "Time", align: "right", value: (t) => t.prep_seconds, render: (t) => <span className="tabular">{t.prep}</span> },
+        { key: "ticket_no", header: t("Ticket"), align: "right" },
+        { key: "order_no", header: t("Order") },
+        { key: "where", header: t("Table / name"), value: (tk) => tk.where ?? "" },
+        { key: "station", header: t("Station") },
+        { key: "items", header: t("Items"), render: (tk) => <span>{tk.items}{tk.cancelled_items > 0 && <span className="text-muted-foreground"> · {tk.cancelled_items} {t("cancelled")}</span>}</span> },
+        { key: "created_at", header: t("Sent"), value: (tk) => when(tk.created_at) },
+        { key: "bumped_at", header: t("Bumped"), value: (tk) => when(tk.bumped_at) },
+        { key: "prep", header: t("Time"), align: "right", value: (tk) => tk.prep_seconds, render: (tk) => <span className="tabular">{tk.prep}</span> },
       ]}
-      rowActions={(t) =>
-        t.order_open
-          ? [{ label: "Recall to the screen", icon: RotateCcw, onClick: () => void act(() => api("POST", `/kitchen/tickets/${t.ticket_id}/recall`), `Ticket ${t.ticket_no} recalled`, list.reload) }]
+      rowActions={(tk) =>
+        tk.order_open
+          ? [{ label: t("Recall to the screen"), icon: RotateCcw, onClick: () => void act(() => api("POST", `/kitchen/tickets/${tk.ticket_id}/recall`), t("Ticket {0} recalled", { 0: tk.ticket_no }), list.reload) }]
           : []
       }
     />

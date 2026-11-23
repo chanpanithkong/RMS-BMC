@@ -50,6 +50,7 @@ import type {
   Role,
 } from "@/lib/rms/types"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 const chip = (on: boolean) =>
   cn(
@@ -145,16 +146,15 @@ export function ModifierDialog({
             <span className="font-normal text-muted-foreground">{item.km}</span>
           </DialogTitle>
           <DialogDescription>
-            {slots.length ? "Choose an item for each part of the set." : "Choose options, then add to the order."}
+            {slots.length ? t("Choose an item for each part of the set.") : t("Choose options, then add to the order.")}
           </DialogDescription>
         </DialogHeader>
         {item.variants && (
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium">
-              Size{" "}
+              {t("Size")}{" "}
               <span className="text-xs font-normal text-muted-foreground">
-                choose 1
-              </span>
+                {t("choose 1")}</span>
             </legend>
             <div className="flex flex-wrap gap-2">
               {item.variants.map((v) => (
@@ -177,12 +177,10 @@ export function ModifierDialog({
               <legend className="mb-1.5 flex w-full items-baseline gap-2 text-sm font-medium">
                 {s.name}
                 <span className="text-xs font-normal text-muted-foreground">
-                  {s.min > 0
-                    ? `choose ${s.min === s.max ? s.min : `${s.min}–${s.max}`}`
-                    : `optional · up to ${s.max}`}
+                  {s.min > 0 ? t("choose {0}", { 0: s.min === s.max ? s.min : `${s.min}–${s.max}` }) : t("optional · up to {0}", { 0: s.max })}
                 </span>
                 {s.min > 0 && count < s.min && (
-                  <span className="ml-auto text-xs font-normal text-danger">Required</span>
+                  <span className="ml-auto text-xs font-normal text-danger">{t("Required")}</span>
                 )}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -213,14 +211,11 @@ export function ModifierDialog({
               <legend className="mb-1.5 flex w-full items-baseline gap-2 text-sm font-medium">
                 {g.name}
                 <span className="text-xs font-normal text-muted-foreground">
-                  {g.min > 0
-                    ? `required · choose ${g.min === g.max ? g.min : `${g.min}–${g.max}`}`
-                    : `optional · up to ${g.max}`}
+                  {g.min > 0 ? t("required · choose {0}", { 0: g.min === g.max ? g.min : `${g.min}–${g.max}` }) : t("optional · up to {0}", { 0: g.max })}
                 </span>
                 {g.min > 0 && count < g.min && (
                   <span className="ml-auto text-xs font-normal text-danger">
-                    Required
-                  </span>
+                    {t("Required")}</span>
                 )}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -243,15 +238,15 @@ export function ModifierDialog({
           )
         })}
         <FormRow
-          label="Kitchen note"
+          label={t("Kitchen note")}
           htmlFor="m-note"
-          hint="Start with “ALLERGY” to highlight it on the kitchen ticket."
+          hint={t("Start with “ALLERGY” to highlight it on the kitchen ticket.")}
         >
           <Input
             id="m-note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="e.g. no onion"
+            placeholder={t("e.g. no onion")}
           />
         </FormRow>
         <DialogFooter className="items-center sm:justify-between">
@@ -273,7 +268,7 @@ export function ModifierDialog({
               })
             }
           >
-            Add · {usd(round2(each * qty))}
+            {t("Add ·")}{" "}{usd(round2(each * qty))}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -342,9 +337,9 @@ export function DiscountDialog({
         reason,
         onApproved: (by) => {
           onApply({ ...d, approvedBy: by })
-          toast.success(`Approved by ${by}`)
+          toast.success(t("Approved by {0}", { 0: by }))
         },
-        onDeclined: () => toast.info("Discount not applied"),
+        onDeclined: () => toast.info(t("Discount not applied")),
       })
       return
     }
@@ -355,9 +350,9 @@ export function DiscountDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Discount</DialogTitle>
+          <DialogTitle>{t("Discount")}</DialogTitle>
           <DialogDescription>
-            {title} · base {usd(base)} · your limit {limit}%
+            {title} {t("· base")}{" "}{usd(base)} {t("· your limit")}{" "}{limit}%
           </DialogDescription>
         </DialogHeader>
         <Tabs
@@ -365,12 +360,12 @@ export function DiscountDialog({
           onValueChange={(v) => setKind(v as "percent" | "amount")}
         >
           <TabsList className="w-full">
-            <TabsTrigger value="percent">Percent</TabsTrigger>
-            <TabsTrigger value="amount">Amount</TabsTrigger>
+            <TabsTrigger value="percent">{t("Percent")}</TabsTrigger>
+            <TabsTrigger value="amount">{t("Amount")}</TabsTrigger>
           </TabsList>
         </Tabs>
         <FormRow
-          label={kind === "percent" ? "Percentage" : "Amount (USD)"}
+          label={kind === "percent" ? t("Percentage") : t("Amount (USD)")}
           required
           htmlFor="d-v"
           error={err}
@@ -385,13 +380,13 @@ export function DiscountDialog({
             }}
           />
         </FormRow>
-        <FormRow label="Reason" required>
+        <FormRow label={t("Reason")} required>
           <SimpleSelect
-            aria-label="Discount reason"
+            aria-label={t("Discount reason")}
             value={reason}
             onChange={setReason}
             options={opts(...discountReasons)}
-            placeholder="Select…"
+            placeholder={t("Select…")}
           />
         </FormRow>
         <DialogFooter>
@@ -403,11 +398,10 @@ export function DiscountDialog({
                 onClose()
               }}
             >
-              Remove
-            </Button>
+              {t("Remove")}</Button>
           )}
           <Button onClick={submit}>
-            {pct > limit ? "Request approval" : "Apply"}
+            {pct > limit ? t("Request approval") : t("Apply")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -462,7 +456,7 @@ export function SplitDialog({
     setSaving(true)
     try {
       const made = await splitBills(order.id, m, count, Object.fromEntries(lines.map((l) => [l.id, assign[l.id] ?? 0])))
-      toast.success(m === "single" ? "Split removed" : `Bill split into ${made.length}`)
+      toast.success(m === "single" ? t("Split removed") : t("Bill split into {0}", { 0: made.length }))
       onClose()
     } catch (e) {
       report(e)
@@ -474,32 +468,28 @@ export function SplitDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Split bill {order.no}</DialogTitle>
+          <DialogTitle>{t("Split bill")}{" "}{order.no}</DialogTitle>
           <DialogDescription>
-            Amounts below are a preview. The server calculates each bill exactly, and the split is fixed once paying starts.
-          </DialogDescription>
+            {t("Amounts below are a preview. The server calculates each bill exactly, and the split is fixed once paying starts.")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs value={mode} onValueChange={(v) => setMode(String(v))}>
             <TabsList>
               <TabsTrigger value="items" className="px-3">
-                By items
-              </TabsTrigger>
+                {t("By items")}</TabsTrigger>
               <TabsTrigger value="seats" className="px-3">
-                By seats
-              </TabsTrigger>
+                {t("By seats")}</TabsTrigger>
               <TabsTrigger value="equal" className="px-3">
-                Equal shares
-              </TabsTrigger>
+                {t("Equal shares")}</TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="flex items-center gap-2 text-sm">
-            Bills{" "}
+            {t("Bills")}{" "}
             <QuantityStepper
               value={count}
               onChange={(n) => setCount(Math.max(n, 2))}
               min={2}
-              label="bills"
+              label={t("bills")}
             />
           </div>
         </div>
@@ -515,7 +505,7 @@ export function SplitDialog({
                   {mode === "seats" && (
                     <span className="text-muted-foreground">
                       {" "}
-                      · seat {l.seat ?? 1}
+                      {t("· seat")}{" "}{l.seat ?? 1}
                     </span>
                   )}
                 </span>
@@ -525,7 +515,7 @@ export function SplitDialog({
                       <button
                         key={i}
                         aria-pressed={(assign[l.id] ?? 0) === i}
-                        aria-label={`Move to bill ${i + 1}`}
+                        aria-label={t("Move to bill {0}", { 0: i + 1 })}
                         className={cn(
                           chip((assign[l.id] ?? 0) === i),
                           "min-h-9 min-w-9 px-2 py-1"
@@ -546,23 +536,22 @@ export function SplitDialog({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {bills.map((b, i) => (
             <div key={i} className="rounded-lg bg-muted p-2">
-              <p className="text-xs text-muted-foreground">Bill {i + 1}</p>
+              <p className="text-xs text-muted-foreground">{t("Bill")}{" "}{i + 1}</p>
               <p className="tabular font-semibold">{usd(b)}</p>
             </div>
           ))}
         </div>
         <Notice tone={ok ? "success" : "danger"}>
-          Σ {usd(sum)} of {usd(totals.total)}{" "}
-          {ok ? "— balanced" : "— every bill needs an amount"}
+          Σ {usd(sum)} {t("of")}{" "}{usd(totals.total)}{" "}
+          {ok ? t("— balanced") : t("— every bill needs an amount")}
         </Notice>
         <DialogFooter>
           {order.splits && (
             <Button variant="outline" disabled={saving} onClick={() => void save("single")}>
-              Remove split
-            </Button>
+              {t("Remove split")}</Button>
           )}
           <Button disabled={!ok || saving} onClick={() => void save(mode as "equal" | "items" | "seats")}>
-            {saving ? "Splitting…" : "Confirm split"}
+            {saving ? t("Splitting…") : t("Confirm split")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -675,14 +664,10 @@ export function PaymentDialog({
       <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>
-            {fullyPaid
-              ? `Receipt ${order.receiptNo ?? ""}`
-              : `Take payment · ${order.no}`}
+            {fullyPaid ? t("Receipt {0}", { 0: order.receiptNo ?? "" }) : t("Take payment · {0}", { 0: order.no })}
           </DialogTitle>
           <DialogDescription>
-            Rate 1 USD = {billing.usdKhr.toLocaleString()} KHR (illustrative) ·
-            cash rounding {billing.khrIncrement} riel
-          </DialogDescription>
+            {t("Rate 1 USD =")}{" "}{billing.usdKhr.toLocaleString()} {t("KHR (illustrative) · cash rounding")}{" "}{billing.khrIncrement} {t("riel")}</DialogDescription>
         </DialogHeader>
         {fullyPaid ? (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -690,7 +675,7 @@ export function PaymentDialog({
               <p className="mb-2 text-center font-semibold">
                 {me?.current_branch.name_en} · {order.receiptNo}
                 {reprints > 0 && (
-                  <span className="font-bold"> · COPY {reprints}</span>
+                  <span className="font-bold"> {t("· COPY")}{" "}{reprints}</span>
                 )}
               </p>
               {order.lines
@@ -729,27 +714,24 @@ export function PaymentDialog({
               <div className="flex items-center gap-2 rounded-lg bg-success-soft p-3 text-success">
                 <Check className="size-5" />
                 <div>
-                  <p className="font-semibold">Paid in full</p>
+                  <p className="font-semibold">{t("Paid in full")}</p>
                   {lastChange && (
-                    <p className="text-lg font-bold">Change {lastChange}</p>
+                    <p className="text-lg font-bold">{t("Change")}{" "}{lastChange}</p>
                   )}
                 </div>
               </div>
               <Button className="h-11" disabled={printing} onClick={() => void printReceipts(false)}>
                 <Printer />
-                Print receipt
-              </Button>
+                {t("Print receipt")}</Button>
               <Button className="h-11" variant="outline" disabled={printing} onClick={() => void printReceipts(true)}>
                 <Receipt />
-                Reprint (COPY)
-              </Button>
+                {t("Reprint (COPY)")}</Button>
               <Button
                 className="mt-auto h-11"
                 variant="secondary"
                 onClick={onClose}
               >
-                Done
-              </Button>
+                {t("Done")}</Button>
             </div>
           </div>
         ) : (
@@ -758,12 +740,12 @@ export function PaymentDialog({
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg bg-muted p-3">
                   <p className="text-xs text-muted-foreground">
-                    {split ? `${split.label} balance` : "Balance"} USD
+                    {split ? t("{0} balance", { 0: split.label }) : t("Balance")} USD
                   </p>
                   <p className="tabular text-2xl font-bold">{usd(balance)}</p>
                 </div>
                 <div className="rounded-lg bg-muted p-3">
-                  <p className="text-xs text-muted-foreground">Balance KHR</p>
+                  <p className="text-xs text-muted-foreground">{t("Balance KHR")}</p>
                   <p className="tabular text-2xl font-bold">
                     {khr(toKhr(balance))}
                   </p>
@@ -813,8 +795,7 @@ export function PaymentDialog({
                         )
                       }
                     >
-                      Exact
-                    </Button>
+                      {t("Exact")}</Button>
                     {(method.currency === "USD" ? usdNotes : khrNotes).map(
                       (n) => (
                         <Button
@@ -833,7 +814,7 @@ export function PaymentDialog({
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg border p-3">
                       <p className="text-xs text-muted-foreground">
-                        Change {changeCur}
+                        {t("Change")}{" "}{changeCur}
                       </p>
                       <p className="tabular text-xl font-semibold">
                         {result && result.covered && num > 0
@@ -843,9 +824,9 @@ export function PaymentDialog({
                           : "—"}
                       </p>
                     </div>
-                    <FormRow label="Give change in">
+                    <FormRow label={t("Give change in")}>
                       <SimpleSelect
-                        aria-label="Change currency"
+                        aria-label={t("Change currency")}
                         value={changeCur}
                         onChange={(v) => setChangeCur(v as "USD" | "KHR")}
                         options={opts("USD", "KHR")}
@@ -854,13 +835,12 @@ export function PaymentDialog({
                   </div>
                   {!hasSession && (
                     <Notice tone="danger">
-                      No cashier session is open. Cash payments are blocked.
-                    </Notice>
+                      {t("No cashier session is open. Cash payments are blocked.")}</Notice>
                   )}
                 </>
               ) : (
                 <FormRow
-                  label={`${method.id} reference`}
+                  label={t("{0} reference", { 0: method.id })}
                   required
                   htmlFor="pay-ref"
                 >
@@ -868,7 +848,7 @@ export function PaymentDialog({
                     id="pay-ref"
                     value={ref}
                     onChange={(e) => setRef(e.target.value)}
-                    placeholder="Terminal or transaction reference"
+                    placeholder={t("Terminal or transaction reference")}
                   />
                 </FormRow>
               )}
@@ -923,11 +903,7 @@ export function PaymentDialog({
                 disabled={busy || balance === 0}
                 onClick={() => submit()}
               >
-                {busy
-                  ? "Recording…"
-                  : method.cash
-                    ? "Record payment"
-                    : `Confirm ${usd(balance)}`}
+                {busy ? t("Recording…") : method.cash ? t("Record payment") : t("Confirm {0}", { 0: usd(balance) })}
               </Button>
             </div>
           </div>

@@ -32,6 +32,7 @@ import * as billing from "@/lib/api/billing"
 import { refreshOrder, report, withApproval } from "@/lib/api/pos"
 import { can, useSession } from "@/lib/api/session"
 import { khr, usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const money = (cur: string, v: number) => (cur === "KHR" ? khr(v) : usd(v))
 
@@ -72,22 +73,22 @@ export default function BillingPage() {
   return (
     <Page>
       <PageHeader
-        title="Bills & payments"
-        description={`Orders, bills, payments, refunds and receipts are separate records. Finalised records are never edited.${day ? ` Business day ${day}.` : ""}`}
+        title={t("Bills & payments")}
+        description={t("Orders, bills, payments, refunds and receipts are separate records. Finalised records are never edited.{0}", { 0: day ? ` Business day ${day}.` : "" })}
       />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "bills", label: "Bills", count: orders.length },
-          { value: "payments", label: "Payments", count: payments.length },
-          { value: "receipts", label: "Receipts" },
+          { value: "bills", label: t("Bills"), count: orders.length },
+          { value: "payments", label: t("Payments"), count: payments.length },
+          { value: "receipts", label: t("Receipts") },
           {
             value: "refunds",
-            label: "Refunds",
+            label: t("Refunds"),
             count: refunds.filter((r) => r.status === "Requested").length,
           },
-          { value: "reconciliation", label: "Reconciliation" },
+          { value: "reconciliation", label: t("Reconciliation") },
         ]}
       />
       {tab === "bills" && (
@@ -99,39 +100,39 @@ export default function BillingPage() {
           filters={[
             {
               key: "payment",
-              label: "Payment",
+              label: t("Payment"),
               options: ["Unpaid", "Partially Paid", "Paid"],
             },
           ]}
           columns={[
             {
               key: "no",
-              header: "Order",
+              header: t("Order"),
               render: (o) => <span className="font-medium">{o.no}</span>,
             },
-            { key: "where", header: "Table / pickup" },
-            { key: "created", header: "Opened" },
-            { key: "status", header: "Order", render: (o) => <StatusBadge status={o.status} /> },
+            { key: "where", header: t("Table / pickup") },
+            { key: "created", header: t("Opened") },
+            { key: "status", header: t("Order"), render: (o) => <StatusBadge status={o.status} /> },
             {
               key: "total",
-              header: "Total",
+              header: t("Total"),
               align: "right",
               render: (o) => <MoneyText value={o.total} dual />,
             },
             {
               key: "payment",
-              header: "Payment",
+              header: t("Payment"),
               render: (o) => <StatusBadge status={o.payment} />,
             },
           ]}
           rowActions={(o) => [
             {
-              label: "View order",
+              label: t("View order"),
               icon: Eye,
               onClick: () => router.push(`/orders/${o.id}`),
             },
             {
-              label: "Take payment",
+              label: t("Take payment"),
               icon: CircleDollarSign,
               hidden: () => o.payment === "Paid" || o.status !== "Open",
               // The payment dialog works on the order held in the store, so load it first.
@@ -143,68 +144,68 @@ export default function BillingPage() {
       {tab === "payments" && (
         <>
           <section className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Collected today" value={usd(collected)} hint="Collections, not sales" />
+            <Stat label={t("Collected today")} value={usd(collected)} hint={t("Collections, not sales")} />
             <Stat
-              label="Pending electronic"
+              label={t("Pending electronic")}
               value={payments.filter((p) => p.state === "Pending").length}
               tone="warning"
             />
-            <Stat label="Failed or voided" value={payments.filter((p) => p.state === "Failed" || p.state === "Voided").length} />
+            <Stat label={t("Failed or voided")} value={payments.filter((p) => p.state === "Failed" || p.state === "Voided").length} />
           </section>
           <DataTable
             rows={payments}
             exportName="payments"
             filters={[
-              { key: "method", label: "Method" },
+              { key: "method", label: t("Method") },
               {
                 key: "state",
-                label: "State",
+                label: t("State"),
                 options: ["Confirmed", "Pending", "Failed", "Voided"],
               },
             ]}
             columns={[
-              { key: "time", header: "Time" },
-              { key: "billNo", header: "Bill" },
-              { key: "method", header: "Method" },
+              { key: "time", header: t("Time") },
+              { key: "billNo", header: t("Bill") },
+              { key: "method", header: t("Method") },
               {
                 key: "tendered",
-                header: "Tendered",
+                header: t("Tendered"),
                 align: "right",
                 render: (p) => money(p.currency, p.tendered),
               },
               {
                 key: "base",
-                header: "Applied (USD)",
+                header: t("Applied (USD)"),
                 align: "right",
                 render: (p) => usd(p.base),
               },
               {
                 key: "change",
-                header: "Change",
+                header: t("Change"),
                 align: "right",
                 render: (p) => (p.change ? money(p.changeCurrency, p.change) : "—"),
               },
-              { key: "receipt", header: "Receipt" },
+              { key: "receipt", header: t("Receipt") },
               {
                 key: "state",
-                header: "State",
+                header: t("State"),
                 render: (p) => <StatusBadge status={p.state} />,
               },
             ]}
             rowActions={(p) => [
               {
-                label: "Void payment",
+                label: t("Void payment"),
                 icon: X,
                 destructive: true,
                 hidden: () => p.state !== "Confirmed" || p.billStatus === "Paid",
                 onClick: () =>
                   confirmAction({
-                    title: "Void this payment?",
+                    title: t("Void this payment?"),
                     effect:
-                      "Only unfinalised payments in the same session can be voided. A reversal record is created.",
+                      t("Only unfinalised payments in the same session can be voided. A reversal record is created."),
                     requireReason: true,
                     destructive: true,
-                    confirmLabel: "Void",
+                    confirmLabel: t("Void"),
                     onConfirm: (reason) =>
                       void run(
                         () => withApproval(`Void ${p.method} payment on ${p.billNo}`, (approvalId) => billing.voidPayment(p.id, reason, approvalId)),
@@ -213,7 +214,7 @@ export default function BillingPage() {
                   }),
               },
               {
-                label: "Request refund",
+                label: t("Request refund"),
                 icon: RotateCcw,
                 hidden: () => p.state !== "Confirmed" || !canRefund,
                 onClick: () => setRefundFor(p),
@@ -226,21 +227,21 @@ export default function BillingPage() {
         <DataTable
           rows={receipts}
           exportName="receipts"
-          emptyTitle="No receipts today"
+          emptyTitle={t("No receipts today")}
           columns={[
-            { key: "receipt", header: "Receipt" },
-            { key: "billNo", header: "Bill" },
-            { key: "time", header: "Time" },
-            { key: "method", header: "Last payment" },
+            { key: "receipt", header: t("Receipt") },
+            { key: "billNo", header: t("Bill") },
+            { key: "time", header: t("Time") },
+            { key: "method", header: t("Last payment") },
           ]}
           rowActions={(p) => [
             {
-              label: "Reprint (COPY)",
+              label: t("Reprint (COPY)"),
               icon: Printer,
               onClick: () =>
                 billing
                   .reprintReceipt(p.billId)
-                  .then((r) => printBillDocuments([p.billId]).then(() => toast.success(`${r.receipt_no} printed, marked ${r.label}`)))
+                  .then((r) => printBillDocuments([p.billId]).then(() => toast.success(t("{0} printed, marked {1}", { 0: r.receipt_no, 1: r.label }))))
                   .catch(report),
             },
           ]}
@@ -250,49 +251,49 @@ export default function BillingPage() {
         <DataTable
           rows={refunds}
           exportName="refunds"
-          emptyTitle="No refunds"
+          emptyTitle={t("No refunds")}
           columns={[
-            { key: "refundNo", header: "Refund" },
-            { key: "created", header: "Requested" },
-            { key: "method", header: "Original payment" },
+            { key: "refundNo", header: t("Refund") },
+            { key: "created", header: t("Requested") },
+            { key: "method", header: t("Original payment") },
             {
               key: "amount",
-              header: "Amount",
+              header: t("Amount"),
               align: "right",
               render: (r) => money(r.currency, r.amount),
             },
-            { key: "reason", header: "Reason" },
+            { key: "reason", header: t("Reason") },
             {
               key: "status",
-              header: "Status",
+              header: t("Status"),
               render: (r) => <StatusBadge status={r.status} />,
             },
           ]}
           rowActions={(r) => [
             {
-              label: "Approve",
+              label: t("Approve"),
               icon: ShieldCheck,
               hidden: () => !canDecide || r.status !== "Requested",
               onClick: () =>
                 confirmAction({
-                  title: `Approve ${r.refundNo}?`,
-                  effect: `${money(r.currency, r.amount)} goes back by ${r.method}. Approval is recorded under your name.`,
-                  confirmLabel: "Approve refund",
+                  title: t("Approve {0}?", { 0: r.refundNo }),
+                  effect: t("{0} goes back by {1}. Approval is recorded under your name.", { 0: money(r.currency, r.amount), 1: r.method }),
+                  confirmLabel: t("Approve refund"),
                   onConfirm: () => void run(() => billing.decideRefund(r.id, true), `${r.refundNo} approved`),
                 }),
             },
             {
-              label: "Reject",
+              label: t("Reject"),
               icon: Undo2,
               destructive: true,
               hidden: () => !canDecide || r.status !== "Requested",
               onClick: () =>
                 confirmAction({
-                  title: `Reject ${r.refundNo}?`,
-                  effect: "The requester is notified.",
+                  title: t("Reject {0}?", { 0: r.refundNo }),
+                  effect: t("The requester is notified."),
                   requireReason: true,
                   destructive: true,
-                  confirmLabel: "Reject",
+                  confirmLabel: t("Reject"),
                   onConfirm: (note) => void run(() => billing.decideRefund(r.id, false, note), `${r.refundNo} rejected`),
                 }),
             },
@@ -303,16 +304,16 @@ export default function BillingPage() {
         (can(me, "payments.reconcile") ? (
           <ReconciliationTab />
         ) : (
-          <Notice tone="info">Reconciling payments with bank statements needs the accountant or a manager. GrabFood payouts are reconciled under Delivery.</Notice>
+          <Notice tone="info">{t("Reconciling payments with bank statements needs the accountant or a manager. GrabFood payouts are reconciled under Delivery.")}</Notice>
         ))}
       <RecordDialog
         open={!!refundFor}
         onOpenChange={(o) => !o && setRefundFor(null)}
-        title="Request refund"
-        description={refundFor ? `${refundFor.method} payment on ${refundFor.billNo}, ${usd(refundFor.base)} applied. A manager approves it.` : ""}
+        title={t("Request refund")}
+        description={refundFor ? t("{0} payment on {1}, {2} applied. A manager approves it.", { 0: refundFor.method, 1: refundFor.billNo, 2: usd(refundFor.base) }) : ""}
         fields={[
-          { name: "amount", label: "Amount (USD)", type: "number", min: 0.01, required: true },
-          { name: "reason", label: "Reason", required: true },
+          { name: "amount", label: t("Amount (USD)"), type: "number", min: 0.01, required: true },
+          { name: "reason", label: t("Reason"), required: true },
         ]}
         initial={{ amount: String(refundFor?.base ?? "") }}
         onSubmit={(v) => {

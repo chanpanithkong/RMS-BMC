@@ -11,13 +11,14 @@ import type { ItemRow } from "@/lib/api/menu"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const CHANNELS = ["POS", "Online", "QR", "Platform"]
 const TYPES = ["DineIn", "Takeaway", "Delivery"]
 
 const daysText = (d: number[]) => (d.length ? d.map((x) => DAYS[x]).join(" ") : "Every day")
-const hoursText = (f: string | null, t: string | null) => (f && t ? `${f.slice(0, 5)}–${t.slice(0, 5)}` : "All day")
+const hoursText = (f: string | null, tk: string | null) => (f && tk ? `${f.slice(0, 5)}–${tk.slice(0, 5)}` : "All day")
 const parseDays = (v: FieldValue | undefined) =>
   String(v ?? "")
     .split(/[ ,]+/)
@@ -80,7 +81,7 @@ export function PriceListsTab({ items }: { items: ItemRow[] }) {
   return (
     <>
       <CrudTable
-        noun="Price list"
+        noun={t("Price list")}
         rows={lists.data.map((l) => ({
           ...l,
           when: l.auto_apply ? `${daysText(l.days_of_week)} · ${hoursText(l.time_from, l.time_to)}` : "Only where chosen",
@@ -89,7 +90,7 @@ export function PriceListsTab({ items }: { items: ItemRow[] }) {
         }))}
         canAdd={manage}
         canEdit={manage}
-        description="Automatic lists apply while their days, hours, channels and order types match; the highest priority wins. Items without a price on the list keep their Standard price."
+        description={t("Automatic lists apply while their days, hours, channels and order types match; the highest priority wins. Items without a price on the list keep their Standard price.")}
         onSave={(v, e) => {
           const body = {
             name: v.name,
@@ -107,24 +108,24 @@ export function PriceListsTab({ items }: { items: ItemRow[] }) {
           ).then(lists.reload)
         }}
         columns={[
-          { key: "name", header: "Price list", render: (l) => <span className="font-medium">{l.name}</span> },
-          { key: "code", header: "Code" },
-          { key: "when", header: "When" },
-          { key: "where", header: "Applies to" },
-          { key: "priority", header: "Priority", align: "right" },
-          { key: "status", header: "Status", render: (l) => <StatusBadge status={l.code === "STANDARD" ? "Base" : l.status} /> },
+          { key: "name", header: t("Price list"), render: (l) => <span className="font-medium">{l.name}</span> },
+          { key: "code", header: t("Code") },
+          { key: "when", header: t("When") },
+          { key: "where", header: t("Applies to") },
+          { key: "priority", header: t("Priority"), align: "right" },
+          { key: "status", header: t("Status"), render: (l) => <StatusBadge status={l.code === "STANDARD" ? "Base" : l.status} /> },
         ]}
         fields={[
-          { name: "name", label: "Name", required: true, half: true },
-          { name: "code", label: "Code (capitals, can't change later)", required: true, half: true, validate: (x) => (/^[A-Za-z0-9_]{2,30}$/.test(String(x)) ? undefined : "2–30 letters, digits or _") },
-          { name: "auto", label: "Apply automatically while the rules match", type: "switch", half: true },
-          { name: "priority", label: "Priority (higher wins)", type: "number", min: 1, max: 1000, half: true },
-          { name: "days", label: "Days (e.g. Mon Tue Fri; empty = every day)" },
-          { name: "time_from", label: "From", type: "time", half: true },
-          { name: "time_to", label: "To", type: "time", half: true, hint: "May pass midnight" },
-          { name: "channels", label: "Channels (POS, Online, QR, Platform; empty = all)", half: true },
-          { name: "types", label: "Order types (DineIn, Takeaway, Delivery; empty = all)", half: true },
-          { name: "active", label: "Active", type: "switch" },
+          { name: "name", label: t("Name"), required: true, half: true },
+          { name: "code", label: t("Code (capitals, can't change later)"), required: true, half: true, validate: (x) => (/^[A-Za-z0-9_]{2,30}$/.test(String(x)) ? undefined : "2–30 letters, digits or _") },
+          { name: "auto", label: t("Apply automatically while the rules match"), type: "switch", half: true },
+          { name: "priority", label: t("Priority (higher wins)"), type: "number", min: 1, max: 1000, half: true },
+          { name: "days", label: t("Days (e.g. Mon Tue Fri; empty = every day)") },
+          { name: "time_from", label: t("From"), type: "time", half: true },
+          { name: "time_to", label: t("To"), type: "time", half: true, hint: t("May pass midnight") },
+          { name: "channels", label: t("Channels (POS, Online, QR, Platform; empty = all)"), half: true },
+          { name: "types", label: t("Order types (DineIn, Takeaway, Delivery; empty = all)"), half: true },
+          { name: "active", label: t("Active"), type: "switch" },
         ]}
         toForm={(l) => ({
           name: l.name,
@@ -139,32 +140,32 @@ export function PriceListsTab({ items }: { items: ItemRow[] }) {
           active: l.is_active,
         })}
         extraActions={(l) => [
-          { label: "View prices", icon: Eye, onClick: () => setViewing(l) },
+          { label: t("View prices"), icon: Eye, onClick: () => setViewing(l) },
           ...(manage
             ? [
-                { label: "Set an item price", icon: Tag, onClick: () => setPriceFor(l) },
+                { label: t("Set an item price"), icon: Tag, onClick: () => setPriceFor(l) },
                 ...(l.code === "STANDARD"
                   ? []
                   : [
                       l.is_active
-                        ? { label: "Deactivate", icon: Ban, destructive: true, onClick: () => void act(() => api("PATCH", `/price-lists/${l.id}`, { body: { is_active: false } }), `${l.name} deactivated`, lists.reload) }
-                        : { label: "Activate", icon: Check, onClick: () => void act(() => api("PATCH", `/price-lists/${l.id}`, { body: { is_active: true } }), `${l.name} activated`, lists.reload) },
+                        ? { label: t("Deactivate"), icon: Ban, destructive: true, onClick: () => void act(() => api("PATCH", `/price-lists/${l.id}`, { body: { is_active: false } }), t("{0} deactivated", { 0: l.name }), lists.reload) }
+                        : { label: t("Activate"), icon: Check, onClick: () => void act(() => api("PATCH", `/price-lists/${l.id}`, { body: { is_active: true } }), t("{0} activated", { 0: l.name }), lists.reload) },
                     ]),
               ]
             : []),
         ]}
       />
       {viewing && (
-        <Panel title={`${viewing.name} prices`} description="Prices in effect now. Items not listed use their Standard price.">
+        <Panel title={t("{0} prices", { 0: viewing.name })} description={t("Prices in effect now. Items not listed use their Standard price.")}>
           <DataTable
             rows={prices.data.map((p) => ({ ...p, id: p.variant_id, label: p.variant === "Regular" ? p.item : `${p.item} (${p.variant})`, from: when(p.valid_from), to: when(p.valid_to) || "open" }))}
             exportName={`prices-${viewing.code}`}
-            emptyTitle="No prices on this list yet"
+            emptyTitle={t("No prices on this list yet")}
             columns={[
-              { key: "label", header: "Item" },
-              { key: "price", header: "Price", align: "right", render: (p) => usd(num(p.price)) },
-              { key: "from", header: "Since" },
-              { key: "to", header: "Until" },
+              { key: "label", header: t("Item") },
+              { key: "price", header: t("Price"), align: "right", render: (p) => usd(num(p.price)) },
+              { key: "from", header: t("Since") },
+              { key: "to", header: t("Until") },
             ]}
           />
         </Panel>
@@ -172,12 +173,12 @@ export function PriceListsTab({ items }: { items: ItemRow[] }) {
       <RecordDialog
         open={!!priceFor}
         onOpenChange={(o) => !o && setPriceFor(null)}
-        title={`Price on ${priceFor?.name ?? ""}`}
-        description="Takes effect from the time given. Earlier prices stay in the history; orders already placed keep their price."
+        title={t("Price on {0}", { 0: priceFor?.name ?? "" })}
+        description={t("Takes effect from the time given. Earlier prices stay in the history; orders already placed keep their price.")}
         fields={[
-          { name: "item", label: "Item", type: "select", options: variantOpts.map((x) => x.label), required: true },
-          { name: "price", label: "Price (USD)", type: "number", min: 0, required: true, half: true },
-          { name: "from", label: "From (empty = now)", type: "date", half: true },
+          { name: "item", label: t("Item"), type: "select", options: variantOpts.map((x) => x.label), required: true },
+          { name: "price", label: t("Price (USD)"), type: "number", min: 0, required: true, half: true },
+          { name: "from", label: t("From (empty = now)"), type: "date", half: true },
         ]}
         onSubmit={(v) => {
           const target = variantOpts.find((x) => x.label === v.item)!
@@ -213,7 +214,7 @@ export function SchedulesTab({ items }: { items: ItemRow[] }) {
   })
   return (
     <CrudTable
-      noun="Menu schedule"
+      noun={t("Menu schedule")}
       rows={list.data.map((s) => ({
         ...s,
         when: `${daysText(s.days_of_week)} · ${hoursText(s.time_from, s.time_to)}`,
@@ -223,24 +224,24 @@ export function SchedulesTab({ items }: { items: ItemRow[] }) {
       }))}
       canAdd={manage}
       canEdit={manage}
-      description="Items on a schedule can be ordered only while one of their schedules is in effect. Items on no schedule are always available."
+      description={t("Items on a schedule can be ordered only while one of their schedules is in effect. Items on no schedule are always available.")}
       onSave={(v, e) => save(() => (e ? api("PUT", `/menu-schedules/${e.id}`, { body: toBody(v) }) : api("POST", "/menu-schedules", { body: toBody(v) }))).then(list.reload)}
       columns={[
-        { key: "name", header: "Schedule", render: (s) => <span className="font-medium">{s.name}</span> },
-        { key: "when", header: "When" },
-        { key: "dates", header: "Dates" },
-        { key: "itemNames", header: "Items" },
-        { key: "status", header: "Status", render: (s) => <StatusBadge status={s.status} /> },
+        { key: "name", header: t("Schedule"), render: (s) => <span className="font-medium">{s.name}</span> },
+        { key: "when", header: t("When") },
+        { key: "dates", header: t("Dates") },
+        { key: "itemNames", header: t("Items") },
+        { key: "status", header: t("Status"), render: (s) => <StatusBadge status={s.status} /> },
       ]}
       fields={[
-        { name: "name", label: "Name", required: true },
-        { name: "days", label: "Days (e.g. Sat Sun; empty = every day)" },
-        { name: "time_from", label: "From", type: "time", half: true },
-        { name: "time_to", label: "To", type: "time", half: true },
-        { name: "date_from", label: "First day", type: "date", half: true },
-        { name: "date_to", label: "Last day", type: "date", half: true },
-        { name: "items", label: "Items, comma separated (names or codes)", type: "textarea", hint: items.slice(0, 6).map((i) => i.code).join(", ") + "…" },
-        { name: "active", label: "Active", type: "switch" },
+        { name: "name", label: t("Name"), required: true },
+        { name: "days", label: t("Days (e.g. Sat Sun; empty = every day)") },
+        { name: "time_from", label: t("From"), type: "time", half: true },
+        { name: "time_to", label: t("To"), type: "time", half: true },
+        { name: "date_from", label: t("First day"), type: "date", half: true },
+        { name: "date_to", label: t("Last day"), type: "date", half: true },
+        { name: "items", label: t("Items, comma separated (names or codes)"), type: "textarea", hint: items.slice(0, 6).map((i) => i.code).join(", ") + "…" },
+        { name: "active", label: t("Active"), type: "switch" },
       ]}
       toForm={(s) => ({
         name: s.name,

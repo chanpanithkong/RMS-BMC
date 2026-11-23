@@ -51,6 +51,9 @@ class BusinessRuleError(AppError):
 
 def _body(code: str, message: str, request: Request, details: list | None = None, **extra: Any) -> dict:
     cid = getattr(request.state, "correlation_id", None) or str(uuid.uuid4())
+    from app.i18n import translate
+
+    message = translate(message, request.headers.get("accept-language"))  # Khmer when the app asks for it
     return {"error": {"code": code, "message": message, "details": details or [], **extra, "correlation_id": cid}}
 
 

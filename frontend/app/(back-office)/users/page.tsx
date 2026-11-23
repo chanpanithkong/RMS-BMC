@@ -14,6 +14,7 @@ import { Notice, Page, PageHeader, PageTabs, Panel, StatusBadge, useTab } from "
 import { api } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { act, apiMessage, num, save, useApi, when } from "@/lib/api/use-api"
+import { t } from "@/lib/i18n"
 
 interface User {
   id: string
@@ -108,25 +109,25 @@ export default function UsersPage() {
 
   return (
     <Page>
-      <PageHeader title="Users & roles" description="Staff accounts, what each role may do, approval limits and sign-in activity." />
+      <PageHeader title={t("Users & roles")} description={t("Staff accounts, what each role may do, approval limits and sign-in activity.")} />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "users", label: "Users", count: rows.length },
-          { value: "roles", label: "Roles & permissions" },
-          { value: "auth", label: "Sign-in history" },
-          { value: "approvals", label: "Approvals log" },
-          { value: "review", label: "Access review" },
+          { value: "users", label: t("Users"), count: rows.length },
+          { value: "roles", label: t("Roles & permissions") },
+          { value: "auth", label: t("Sign-in history") },
+          { value: "approvals", label: t("Approvals log") },
+          { value: "review", label: t("Access review") },
         ]}
       />
       {tab === "users" && (
         <CrudTable
-          noun="User"
+          noun={t("User")}
           rows={rows}
           canAdd={manage}
           canEdit={manage}
-          description="New users must change the temporary password when they first sign in."
+          description={t("New users must change the temporary password when they first sign in.")}
           onSave={(v, e) => {
             const roleCodes = String(v.roles ?? "")
               .split(",")
@@ -148,25 +149,25 @@ export default function UsersPage() {
                 : api("POST", "/users", { body: { ...common, username: v.username, temporary_password: v.password, pin: String(v.pin ?? "") || undefined } })
             ).then(users.reload)
           }}
-          filters={[{ key: "status", label: "Status", options: ["Active", "Inactive", "Locked"] }]}
+          filters={[{ key: "status", label: t("Status"), options: ["Active", "Inactive", "Locked"] }]}
           columns={[
-            { key: "full_name", header: "Name", render: (u) => <span className="font-medium">{u.full_name}</span> },
-            { key: "username", header: "Username" },
-            { key: "roleNames", header: "Roles" },
-            { key: "branchNames", header: "Branches" },
-            { key: "last", header: "Last sign-in" },
-            { key: "status", header: "Status", render: (u) => <StatusBadge status={u.must_change_password && u.status === "Active" ? "Must change password" : u.status} /> },
+            { key: "full_name", header: t("Name"), render: (u) => <span className="font-medium">{u.full_name}</span> },
+            { key: "username", header: t("Username") },
+            { key: "roleNames", header: t("Roles") },
+            { key: "branchNames", header: t("Branches") },
+            { key: "last", header: t("Last sign-in") },
+            { key: "status", header: t("Status"), render: (u) => <StatusBadge status={u.must_change_password && u.status === "Active" ? "Must change password" : u.status} /> },
           ]}
           fields={[
-            { name: "name", label: "Full name", required: true, half: true },
-            { name: "username", label: "Username (can't change later)", required: true, half: true },
-            { name: "email", label: "Email", type: "email", half: true },
-            { name: "phone", label: "Phone", type: "tel", half: true },
-            { name: "roles", label: `Roles, comma separated (${roles.data.map((r) => r.name).join(", ")})`, required: true },
-            { name: "branches", label: `Branches, comma separated (${branchOpts.map((b) => b.name_en).join(", ")})`, required: true },
-            { name: "lang", label: "Language", type: "select", options: ["English", "Khmer"], half: true },
-            { name: "password", label: "Temporary password (new users, 10+ characters)", half: true },
-            { name: "pin", label: "PIN for shared terminals (4–6 digits, optional)", half: true },
+            { name: "name", label: t("Full name"), required: true, half: true },
+            { name: "username", label: t("Username (can't change later)"), required: true, half: true },
+            { name: "email", label: t("Email"), type: "email", half: true },
+            { name: "phone", label: t("Phone"), type: "tel", half: true },
+            { name: "roles", label: t("Roles, comma separated ({0})", { 0: roles.data.map((r) => r.name).join(", ") }), required: true },
+            { name: "branches", label: t("Branches, comma separated ({0})", { 0: branchOpts.map((b) => b.name_en).join(", ") }), required: true },
+            { name: "lang", label: t("Language"), type: "select", options: ["English", "Khmer"], half: true },
+            { name: "password", label: t("Temporary password (new users, 10+ characters)"), half: true },
+            { name: "pin", label: t("PIN for shared terminals (4–6 digits, optional)"), half: true },
           ]}
           toForm={(u) => ({
             name: u.full_name,
@@ -182,23 +183,23 @@ export default function UsersPage() {
           extraActions={(u) =>
             manage
               ? [
-                  { label: "Sessions", icon: MonitorSmartphone, onClick: () => setSessionsFor(u) },
-                  { label: "Reset password or PIN", icon: KeyRound, onClick: () => setResetFor(u) },
-                  { label: "Unlock", icon: Unlock, hidden: () => u.status !== "Locked", onClick: () => void act(() => api("POST", `/users/${u.id}/unlock`), `${u.full_name} unlocked`, users.reload) },
+                  { label: t("Sessions"), icon: MonitorSmartphone, onClick: () => setSessionsFor(u) },
+                  { label: t("Reset password or PIN"), icon: KeyRound, onClick: () => setResetFor(u) },
+                  { label: t("Unlock"), icon: Unlock, hidden: () => u.status !== "Locked", onClick: () => void act(() => api("POST", `/users/${u.id}/unlock`), t("{0} unlocked", { 0: u.full_name }), users.reload) },
                   u.status === "Inactive"
-                    ? { label: "Activate", icon: Check, onClick: () => void act(() => api("POST", `/users/${u.id}/activate`), `${u.full_name} activated`, users.reload) }
+                    ? { label: t("Activate"), icon: Check, onClick: () => void act(() => api("POST", `/users/${u.id}/activate`), t("{0} activated", { 0: u.full_name }), users.reload) }
                     : {
-                        label: "Deactivate",
+                        label: t("Deactivate"),
                         icon: Ban,
                         destructive: true,
                         hidden: () => u.id === me?.id,
                         onClick: () =>
                           confirmAction({
-                            title: `Deactivate ${u.full_name}?`,
-                            effect: "They are signed out everywhere and can't sign in. Their history stays.",
+                            title: t("Deactivate {0}?", { 0: u.full_name }),
+                            effect: t("They are signed out everywhere and can't sign in. Their history stays."),
                             destructive: true,
-                            confirmLabel: "Deactivate",
-                            onConfirm: () => void act(() => api("POST", `/users/${u.id}/deactivate`), `${u.full_name} deactivated`, users.reload),
+                            confirmLabel: t("Deactivate"),
+                            onConfirm: () => void act(() => api("POST", `/users/${u.id}/deactivate`), t("{0} deactivated", { 0: u.full_name }), users.reload),
                           }),
                       },
                 ]
@@ -208,7 +209,7 @@ export default function UsersPage() {
       )}
       {tab === "roles" && role && (
         <div className="grid items-start gap-4 lg:grid-cols-[260px_1fr]">
-          <Panel title="Roles">
+          <Panel title={t("Roles")}>
             <ul className="grid gap-1">
               {roles.data.map((r) => (
                 <li key={r.id}>
@@ -221,30 +222,29 @@ export default function UsersPage() {
                     }}
                   >
                     {r.name}
-                    <span className="block text-xs opacity-75">{r.permissions.length} permissions</span>
+                    <span className="block text-xs opacity-75">{r.permissions.length} {t("permissions")}</span>
                   </button>
                 </li>
               ))}
             </ul>
           </Panel>
           <div className="grid gap-4">
-            {role.code === "SYSADMIN" && <Notice tone="info">System administrator permissions are fixed.</Notice>}
+            {role.code === "SYSADMIN" && <Notice tone="info">{t("System administrator permissions are fixed.")}</Notice>}
             <Panel
-              title={`${role.name} permissions`}
+              title={t("{0} permissions", { 0: role.name })}
               description={role.description ?? undefined}
               actions={
                 can(me, "roles.manage") &&
                 draftPerms && (
                   <Button
                     onClick={() =>
-                      void act(() => api("PUT", `/roles/${role.id}/permissions`, { body: { permissions: draftPerms } }), "Permissions saved", () => {
+                      void act(() => api("PUT", `/roles/${role.id}/permissions`, { body: { permissions: draftPerms } }), t("Permissions saved"), () => {
                         setDraftPerms(null)
                         roles.reload()
                       })
                     }
                   >
-                    Save permissions
-                  </Button>
+                    {t("Save permissions")}</Button>
                 )
               }
             >
@@ -273,8 +273,8 @@ export default function UsersPage() {
               </div>
             </Panel>
             <Panel
-              title="Approval limits"
-              description="Above a limit, someone with a higher limit approves on the device. Empty means the role can't approve it."
+              title={t("Approval limits")}
+              description={t("Above a limit, someone with a higher limit approves on the device. Empty means the role can't approve it.")}
               actions={
                 can(me, "roles.manage") &&
                 draftLimits && (
@@ -285,7 +285,7 @@ export default function UsersPage() {
                           api("PUT", `/roles/${role.id}/limits`, {
                             body: { limits: Object.fromEntries(Object.entries(draftLimits).filter(([, v]) => v !== "").map(([k, v]) => [k, String(v)])) },
                           }),
-                        "Limits saved",
+                        t("Limits saved"),
                         () => {
                           setDraftLimits(null)
                           roles.reload()
@@ -293,8 +293,7 @@ export default function UsersPage() {
                       )
                     }
                   >
-                    Save limits
-                  </Button>
+                    {t("Save limits")}</Button>
                 )
               }
             >
@@ -319,14 +318,14 @@ export default function UsersPage() {
         <DataTable
           rows={authEvents.data.map((e) => ({ ...e, time: when(e.occurred_at), what: EVENTS[e.event] ?? e.event }))}
           exportName="sign-in-history"
-          emptyTitle="No sign-in events"
-          filters={[{ key: "what", label: "Event" }]}
+          emptyTitle={t("No sign-in events")}
+          filters={[{ key: "what", label: t("Event") }]}
           columns={[
-            { key: "time", header: "Time" },
-            { key: "username", header: "Username" },
-            { key: "what", header: "Event", render: (e) => <StatusBadge status={e.what} tone={/Fail|Lock/.test(e.event) ? "danger" : "neutral"} /> },
+            { key: "time", header: t("Time") },
+            { key: "username", header: t("Username") },
+            { key: "what", header: t("Event"), render: (e) => <StatusBadge status={e.what} tone={/Fail|Lock/.test(e.event) ? "danger" : "neutral"} /> },
             { key: "ip", header: "IP", render: (e) => e.ip ?? "—" },
-            { key: "device", header: "Device", render: (e) => e.device ?? "—" },
+            { key: "device", header: t("Device"), render: (e) => e.device ?? "—" },
           ]}
         />
       )}
@@ -342,31 +341,31 @@ export default function UsersPage() {
             reason: a.reason ?? "—",
           }))}
           exportName="approvals"
-          emptyTitle={can(me, "audit.view") ? "No approvals recorded" : "You can't view the audit trail"}
+          emptyTitle={can(me, "audit.view") ? t("No approvals recorded") : t("You can't view the audit trail")}
           columns={[
-            { key: "time", header: "Time" },
-            { key: "action", header: "Action" },
-            { key: "amount", header: "Amount", align: "right" },
-            { key: "requester", header: "Requested by" },
-            { key: "approver", header: "Approved by" },
-            { key: "reason", header: "Reason" },
+            { key: "time", header: t("Time") },
+            { key: "action", header: t("Action") },
+            { key: "amount", header: t("Amount"), align: "right" },
+            { key: "requester", header: t("Requested by") },
+            { key: "approver", header: t("Approved by") },
+            { key: "reason", header: t("Reason") },
           ]}
         />
       )}
       {tab === "review" && (
         <>
-          <Notice tone="info">Review who still needs access. Accounts unused for 90 days or more are flagged.</Notice>
+          <Notice tone="info">{t("Review who still needs access. Accounts unused for 90 days or more are flagged.")}</Notice>
           <DataTable
             rows={rows.filter((u) => u.status !== "Inactive").map((u) => ({ ...u, idle: daysSince(u.last_login_at) }))}
             exportName="access-review"
             columns={[
-              { key: "full_name", header: "Name" },
-              { key: "roleNames", header: "Roles" },
-              { key: "branchNames", header: "Branches" },
-              { key: "last", header: "Last sign-in" },
+              { key: "full_name", header: t("Name") },
+              { key: "roleNames", header: t("Roles") },
+              { key: "branchNames", header: t("Branches") },
+              { key: "last", header: t("Last sign-in") },
               {
                 key: "idle",
-                header: "Review",
+                header: t("Review"),
                 value: (u) => (u.idle === null || u.idle >= 90 ? "Unused" : "In use"),
                 render: (u) => <StatusBadge status={u.idle === null ? "Never signed in" : u.idle >= 90 ? `${u.idle} days idle` : "In use"} tone={u.idle === null || u.idle >= 90 ? "warning" : "success"} />,
               },
@@ -377,43 +376,43 @@ export default function UsersPage() {
       <RecordDialog
         open={!!resetFor}
         onOpenChange={(o) => !o && setResetFor(null)}
-        title={`Reset ${resetFor?.full_name ?? ""}'s credentials`}
-        description="They must change the password at their next sign-in. Fill in either or both."
+        title={t("Reset {0}'s credentials", { 0: resetFor?.full_name ?? "" })}
+        description={t("They must change the password at their next sign-in. Fill in either or both.")}
         fields={[
-          { name: "password", label: "Temporary password (10+ characters)", validate: (v) => (v && String(v).length < 10 ? "At least 10 characters" : undefined) },
-          { name: "pin", label: "New PIN (4–6 digits)", validate: (v) => (v && !/^\d{4,6}$/.test(String(v)) ? "4 to 6 digits" : undefined) },
+          { name: "password", label: t("Temporary password (10+ characters)"), validate: (v) => (v && String(v).length < 10 ? "At least 10 characters" : undefined) },
+          { name: "pin", label: t("New PIN (4–6 digits)"), validate: (v) => (v && !/^\d{4,6}$/.test(String(v)) ? "4 to 6 digits" : undefined) },
         ]}
         onSubmit={(v) => {
           if (!v.password && !v.pin) return Promise.reject(new Error("Enter a password, a PIN or both."))
           return save(() =>
             api("POST", `/users/${resetFor!.id}/reset-credentials`, { body: { temporary_password: String(v.password ?? "") || undefined, pin: String(v.pin ?? "") || undefined } })
-          ).then(() => toast.success("Credentials reset"))
+          ).then(() => toast.success(t("Credentials reset")))
         }}
       />
       <Dialog open={!!sessionsFor} onOpenChange={(o) => !o && setSessionsFor(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{sessionsFor?.full_name}&apos;s signed-in devices</DialogTitle>
+            <DialogTitle>{sessionsFor?.full_name}{t("'s signed-in devices")}</DialogTitle>
           </DialogHeader>
           <DataTable
             rows={sessions.data.filter((x) => !x.revoked_at)}
             exportName="sessions"
-            emptyTitle="No active sessions"
+            emptyTitle={t("No active sessions")}
             columns={[
-              { key: "created_at", header: "Signed in", render: (x) => when(x.created_at) },
-              { key: "last_used_at", header: "Last used", render: (x) => when(x.last_used_at) || "—" },
+              { key: "created_at", header: t("Signed in"), render: (x) => when(x.created_at) },
+              { key: "last_used_at", header: t("Last used"), render: (x) => when(x.last_used_at) || "—" },
               { key: "ip", header: "IP", render: (x) => x.ip ?? "—" },
-              { key: "user_agent", header: "Device", render: (x) => (x.user_agent ?? "").slice(0, 40) },
+              { key: "user_agent", header: t("Device"), render: (x) => (x.user_agent ?? "").slice(0, 40) },
             ]}
             rowActions={(x) => [
               {
-                label: "Sign out this device",
+                label: t("Sign out this device"),
                 icon: LogOut,
                 destructive: true,
                 onClick: () =>
                   api("DELETE", `/users/sessions/${x.id}`).then(
                     () => {
-                      toast.success("Session ended")
+                      toast.success(t("Session ended"))
                       sessions.reload()
                     },
                     (e) => toast.error(apiMessage(e))

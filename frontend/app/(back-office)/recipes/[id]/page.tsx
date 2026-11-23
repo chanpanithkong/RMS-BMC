@@ -12,6 +12,7 @@ import { listItems } from "@/lib/api/menu"
 import * as rcp from "@/lib/api/recipes"
 import { apiMessage, num, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 interface Line {
   key: string
@@ -38,8 +39,8 @@ async function loadEditor(id: string) {
 export default function RecipeEditorPage() {
   const { id } = useParams<{ id: string }>()
   const { data, loading, reload } = useApi(() => loadEditor(id), [id], null)
-  if (loading || !data) return <Page><PageHeader title="Recipe" description="Loading…" /></Page>
-  if (id !== "new" && !data.recipe) return <Page><PageHeader title="Recipe not found" /></Page>
+  if (loading || !data) return <Page><PageHeader title={t("Recipe")} description={t("Loading…")} /></Page>
+  if (id !== "new" && !data.recipe) return <Page><PageHeader title={t("Recipe not found")} /></Page>
   return <Editor key={`${data.version?.id ?? "new"}-${data.version?.status ?? ""}`} data={data} reload={reload} />
 }
 
@@ -127,27 +128,25 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
   return (
     <Page>
       <PageHeader
-        title={recipe ? `${recipe.name} recipe` : "New recipe"}
-        description={recipe ? `Version ${version?.version_no ?? "—"}` : "Choose the item, add ingredients, then save a draft to see the cost."}
+        title={recipe ? t("{0} recipe", { 0: recipe.name }) : t("New recipe")}
+        description={recipe ? t("Version {0}", { 0: version?.version_no ?? "—" }) : t("Choose the item, add ingredients, then save a draft to see the cost.")}
         actions={
           <>
             {version && <StatusBadge status={version.status} />}
             {locked ? (
               <Button disabled={busy} onClick={() => void newVersion()}>
-                New version
-              </Button>
+                {t("New version")}</Button>
             ) : (
               <>
                 <Button variant="outline" disabled={invalid || busy} onClick={() => void run(saveDraft, "Draft saved")}>
-                  Save draft
-                </Button>
+                  {t("Save draft")}</Button>
                 <Button
                   disabled={invalid || busy}
                   onClick={() =>
                     confirmAction({
-                      title: "Publish this version?",
-                      effect: "Published versions can't be edited. Sales will consume ingredients from this version from now on.",
-                      confirmLabel: "Publish",
+                      title: t("Publish this version?"),
+                      effect: t("Published versions can't be edited. Sales will consume ingredients from this version from now on."),
+                      confirmLabel: t("Publish"),
                       onConfirm: () =>
                         void run(async () => {
                           const vid = await saveDraft()
@@ -156,8 +155,7 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
                     })
                   }
                 >
-                  Publish
-                </Button>
+                  {t("Publish")}</Button>
               </>
             )}
           </>
@@ -166,7 +164,7 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
       {version && (
         <Notice tone={locked ? "info" : "warning"}>
           <span className="flex items-center gap-1.5">
-            {locked && <Lock className="size-3.5" />}Version {version.version_no} · {version.status}
+            {locked && <Lock className="size-3.5" />}{t("Version")}{" "}{version.version_no} · {version.status}
             {version.published_at && ` · published ${when(version.published_at)}`}
             {version.status === "Published" && version.id !== recipe?.active_version_id && version.effective_from &&
               ` · takes effect ${when(version.effective_from)}`}
@@ -175,25 +173,25 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
       )}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_300px]">
         <div className="grid gap-4">
-          <Panel title="Details">
+          <Panel title={t("Details")}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <FormRow label="Menu item" required>
+              <FormRow label={t("Menu item")} required>
                 <SimpleSelect
-                  aria-label="Menu item"
+                  aria-label={t("Menu item")}
                   value={variant}
                   onChange={setVariant}
                   disabled={!!recipe}
                   options={variantOpts}
-                  placeholder="Select…"
+                  placeholder={t("Select…")}
                 />
               </FormRow>
-              <FormRow label="Yield (portions)" required htmlFor="yield">
+              <FormRow label={t("Yield (portions)")} required htmlFor="yield">
                 <Input id="yield" disabled={locked} inputMode="decimal" value={yieldN} onChange={(e) => setYield(e.target.value)} />
               </FormRow>
             </div>
           </Panel>
           <Panel
-            title="Ingredients"
+            title={t("Ingredients")}
             actions={
               !locked && (
                 <Button
@@ -201,8 +199,7 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
                   onClick={() => setLines([...lines, { key: `n${Date.now()}`, ingredient: "", qty: "", unit: "", prep: "0", cook: "0" }])}
                 >
                   <Plus />
-                  Add line
-                </Button>
+                  {t("Add line")}</Button>
               )
             }
           >
@@ -210,11 +207,11 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
               <table className="w-full min-w-2xl text-sm">
                 <thead className="text-left text-muted-foreground">
                   <tr>
-                    <th className="p-1.5 font-medium">Ingredient</th>
-                    <th className="w-20 p-1.5 font-medium">Net qty</th>
-                    <th className="w-28 p-1.5 font-medium">Unit</th>
-                    <th className="w-16 p-1.5 font-medium">Prep %</th>
-                    <th className="w-16 p-1.5 font-medium">Cook %</th>
+                    <th className="p-1.5 font-medium">{t("Ingredient")}</th>
+                    <th className="w-20 p-1.5 font-medium">{t("Net qty")}</th>
+                    <th className="w-28 p-1.5 font-medium">{t("Unit")}</th>
+                    <th className="w-16 p-1.5 font-medium">{t("Prep %")}</th>
+                    <th className="w-16 p-1.5 font-medium">{t("Cook %")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -224,40 +221,40 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
                       <tr className="border-t">
                         <td className="p-1.5">
                           <SimpleSelect
-                            aria-label="Ingredient"
+                            aria-label={t("Ingredient")}
                             disabled={locked}
                             value={l.ingredient}
                             onChange={(v) => update(l.key, { ingredient: v, unit: l.unit || ingById[v]?.stock_uom_id || "" })}
                             options={ingredients.filter((i) => i.is_active || i.id === l.ingredient).map((i) => ({ value: i.id, label: i.name_en }))}
-                            placeholder="Search…"
+                            placeholder={t("Search…")}
                           />
                         </td>
                         <td className="p-1.5">
-                          <Input aria-label="Quantity" disabled={locked} inputMode="decimal" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} />
+                          <Input aria-label={t("Quantity")} disabled={locked} inputMode="decimal" value={l.qty} onChange={(e) => update(l.key, { qty: e.target.value })} />
                         </td>
                         <td className="p-1.5">
                           <SimpleSelect
-                            aria-label="Unit"
+                            aria-label={t("Unit")}
                             disabled={locked}
                             invalid={!l.compatible}
                             value={l.unit}
                             onChange={(v) => update(l.key, { unit: v })}
                             options={units.map((u) => ({ value: u.id, label: u.code }))}
-                            placeholder="Unit"
+                            placeholder={t("Unit")}
                           />
                         </td>
                         <td className="p-1.5">
-                          <Input aria-label="Preparation loss" disabled={locked} inputMode="decimal" value={l.prep} onChange={(e) => update(l.key, { prep: e.target.value })} />
+                          <Input aria-label={t("Preparation loss")} disabled={locked} inputMode="decimal" value={l.prep} onChange={(e) => update(l.key, { prep: e.target.value })} />
                         </td>
                         <td className="p-1.5">
-                          <Input aria-label="Cooking loss" disabled={locked} inputMode="decimal" value={l.cook} onChange={(e) => update(l.key, { cook: e.target.value })} />
+                          <Input aria-label={t("Cooking loss")} disabled={locked} inputMode="decimal" value={l.cook} onChange={(e) => update(l.key, { cook: e.target.value })} />
                         </td>
                         <td>
                           {!locked && (
                             <Button
                               variant="ghost"
                               size="icon-sm"
-                              aria-label="Remove line"
+                              aria-label={t("Remove line")}
                               disabled={lines.length === 1}
                               onClick={() => setLines(lines.filter((x) => x.key !== l.key))}
                             >
@@ -269,15 +266,13 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
                       {!l.compatible && (
                         <tr>
                           <td colSpan={6} className="px-1.5 pb-1.5 text-xs text-danger">
-                            {unitById[l.unit]?.code} can&apos;t be converted to {l.stockUnit}. Pick a compatible unit.
-                          </td>
+                            {unitById[l.unit]?.code} {t("can't be converted to")}{" "}{l.stockUnit}{t(". Pick a compatible unit.")}</td>
                         </tr>
                       )}
                       {l.lossErr && (
                         <tr>
                           <td colSpan={6} className="px-1.5 pb-1.5 text-xs text-danger">
-                            Total loss can&apos;t be more than 90%.
-                          </td>
+                            {t("Total loss can't be more than 90%.")}</td>
                         </tr>
                       )}
                     </React.Fragment>
@@ -286,18 +281,18 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
               </table>
             </div>
           </Panel>
-          <Panel title="Preparation method">
+          <Panel title={t("Preparation method")}>
             <textarea
-              aria-label="Preparation method"
+              aria-label={t("Preparation method")}
               disabled={locked}
               className="min-h-24 w-full rounded-lg border bg-transparent p-2 text-sm"
               value={method}
               onChange={(e) => setMethod(e.target.value)}
-              placeholder="Steps shown to kitchen staff"
+              placeholder={t("Steps shown to kitchen staff")}
             />
           </Panel>
         </div>
-        <Panel title="Cost per portion" className="lg:sticky lg:top-18">
+        <Panel title={t("Cost per portion")} className="lg:sticky lg:top-18">
           {cost ? (
             <>
               <p className="tabular text-3xl font-semibold">{usd(portion)}</p>
@@ -320,14 +315,14 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
                 ]}
               />
               {cost.incomplete && (
-                <p className="mt-2 text-xs text-warning">Some ingredients have no cost yet, so this is incomplete.</p>
+                <p className="mt-2 text-xs text-warning">{t("Some ingredients have no cost yet, so this is incomplete.")}</p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                Version {cost.version_no} at current weighted average costs.{price === null && " Food cost % shows once a version is in effect."}
+                {t("Version")}{" "}{cost.version_no} {t("at current weighted average costs.")}{price === null && " Food cost % shows once a version is in effect."}
               </p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Save a draft to see the cost.</p>
+            <p className="text-sm text-muted-foreground">{t("Save a draft to see the cost.")}</p>
           )}
         </Panel>
       </div>

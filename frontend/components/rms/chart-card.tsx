@@ -28,6 +28,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
+import { t } from "@/lib/i18n"
 
 export interface Series {
   key: string
@@ -118,7 +119,7 @@ export function ChartCard({
           aria-pressed={asTable}
           onClick={() => setAsTable(!asTable)}
         >
-          {asTable ? "Chart" : "Table"}
+          {asTable ? t("Chart") : t("Table")}
         </Button>
       </CardHeader>
       <CardContent>
@@ -131,7 +132,7 @@ export function ChartCard({
               <thead className="sticky top-0 bg-muted">
                 <tr>
                   <th className="p-2 text-left font-medium">
-                    {xKey === "label" ? "Period" : xKey}
+                    {xKey === "label" ? t("Period") : xKey}
                   </th>
                   {series.map((s) => (
                     <th key={s.key} className="p-2 text-right font-medium">

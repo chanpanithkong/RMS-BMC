@@ -199,7 +199,7 @@ export const navGroups: NavGroup[] = [
         icon: BadgePercent,
         en: "Promotions",
         km: "ការបញ្ចុះតម្លៃ",
-        roles: ["OWNER", "GM", "BRMGR", "SUPV", "CASHIER", "ACCT", "AUDITOR"],
+        roles: ["OWNER", "GM", "BRMGR", "SUPV", "CASHIER", "BAR", "ACCT", "AUDITOR"],
       },
       {
         key: "customers",
@@ -364,13 +364,13 @@ export const navGroups: NavGroup[] = [
         icon: ChartColumn,
         en: "Reports",
         km: "របាយការណ៍",
+        // Cashiers see their own shift report under Shifts & Cashiers, not the report catalogue.
         roles: [
           "SYSADMIN",
           "OWNER",
           "GM",
           "BRMGR",
           "SUPV",
-          "CASHIER",
           "KMGR",
           "INVOFF",
           "PUROFF",

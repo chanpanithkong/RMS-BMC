@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy import func, select
 
-from app.core.dependencies import Ctx, require
+from app.core.dependencies import Ctx, require, require_any
 from app.core.exceptions import BusinessRuleError, Conflict, NotFound
 from app.models import Branch, Ingredient, InventoryLocation, InventoryTransaction, StockBalance, StockDocument, UnitOfMeasure
 from app.schemas.common import ORM, Page, Strict
@@ -16,6 +16,8 @@ from app.services.platform import audit
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 View = Annotated[Ctx, Depends(require("inventory.view"))]
+# Master data and wastage documents are also open to roles that only record wastage (cooks, bartenders).
+ViewOrWaste = Annotated[Ctx, Depends(require_any("inventory.view", "inventory.wastage"))]
 Manage = Annotated[Ctx, Depends(require("inventory.manage"))]
 
 
@@ -151,17 +153,17 @@ class BalanceOut(ORM):
 
 
 @router.get("/units", response_model=list[UomOut])
-def units(ctx: View):
+def units(ctx: ViewOrWaste):
     return ctx.db.scalars(select(UnitOfMeasure).order_by(UnitOfMeasure.dimension, UnitOfMeasure.code)).all()
 
 
 @router.get("/locations", response_model=list[LocationOut])
-def locations(ctx: View):
+def locations(ctx: ViewOrWaste):
     return ctx.db.scalars(select(InventoryLocation).where(InventoryLocation.branch_id == ctx.branch_id).order_by(InventoryLocation.name)).all()
 
 
 @router.get("/items", response_model=list[IngredientOut])
-def list_items(ctx: View, search: str | None = None, active: bool | None = True):
+def list_items(ctx: ViewOrWaste, search: str | None = None, active: bool | None = True):
     stmt = select(Ingredient)
     if search:
         stmt = stmt.where(Ingredient.name_en.ilike(f"%{search}%") | Ingredient.code.ilike(f"%{search}%") | Ingredient.name_km.ilike(f"%{search}%"))
@@ -244,13 +246,15 @@ def reverse(txn_id: uuid.UUID, body: ReverseIn, ctx: Manage):
 
 
 @router.post("/documents", response_model=DocOut, status_code=201, summary="Draft a receipt (no PO), issue, adjustment, wastage or opening balance")
-def create_document(body: DocIn, ctx: View):
+def create_document(body: DocIn, ctx: ViewOrWaste):
     return svc.create_document(ctx, body.doc_type, body.location_id, [ln.model_dump() for ln in body.lines], body.reason)
 
 
 @router.get("/documents", response_model=list[DocOut], summary="Stock documents of this branch, newest first (adjustments, wastage, issues, receipts without PO)")
-def list_documents(ctx: View, doc_type: str | None = None, status: str | None = None, limit: int = Query(200, ge=1, le=500)):
+def list_documents(ctx: ViewOrWaste, doc_type: str | None = None, status: str | None = None, limit: int = Query(200, ge=1, le=500)):
     stmt = select(StockDocument).where(StockDocument.branch_id == ctx.branch_id)
+    if not ctx.can("inventory.view"):  # wastage-only roles see the wastage they recorded themselves
+        stmt = stmt.where(StockDocument.doc_type == "Wastage", StockDocument.created_by == ctx.user_id)
     if doc_type:
         stmt = stmt.where(StockDocument.doc_type == doc_type)
     if status:
@@ -259,13 +263,18 @@ def list_documents(ctx: View, doc_type: str | None = None, status: str | None = 
 
 
 @router.get("/documents/{doc_id}", response_model=DocOut)
-def get_document(doc_id: uuid.UUID, ctx: View):
-    return svc.get_document(ctx, doc_id)
+def get_document(doc_id: uuid.UUID, ctx: ViewOrWaste):
+    doc = svc.get_document(ctx, doc_id)
+    if not ctx.can("inventory.view") and (doc.doc_type != "Wastage" or doc.created_by != ctx.user_id):
+        raise NotFound("Document")
+    return doc
 
 
 @router.post("/documents/{doc_id}/post", response_model=DocOut, summary="Post exactly once; repeating returns the posted document (BR-018)")
-def post_document(doc_id: uuid.UUID, ctx: View):
+def post_document(doc_id: uuid.UUID, ctx: ViewOrWaste):
     doc = svc.get_document(ctx, doc_id, lock=True)
+    if not ctx.can("inventory.view") and doc.created_by != ctx.user_id:
+        raise NotFound("Document")
     if doc.doc_type == "Wastage":
         ctx.require("inventory.wastage")
     else:

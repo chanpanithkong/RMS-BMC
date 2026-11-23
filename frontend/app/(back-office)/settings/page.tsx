@@ -14,23 +14,24 @@ import { api, download, ApiError } from "@/lib/api/client"
 import { can, reloadMe, useSession } from "@/lib/api/session"
 import { act, apiMessage, num, save, useApi, when } from "@/lib/api/use-api"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 const groups = [
-  { id: "restaurant", label: "Restaurant" },
-  { id: "branch", label: "Branch details" },
-  { id: "features", label: "Features" },
-  { id: "currency", label: "Currency & rounding" },
-  { id: "taxes", label: "Tax & service charge" },
-  { id: "payments", label: "Payment methods" },
-  { id: "operations", label: "Orders & kitchen" },
-  { id: "stations", label: "Kitchen stations" },
-  { id: "cash", label: "Cash control" },
-  { id: "inventory", label: "Inventory & purchasing" },
-  { id: "reservations", label: "Reservations" },
-  { id: "messages", label: "Text messages" },
-  { id: "accounting", label: "Accounting export" },
-  { id: "dayend", label: "Day end" },
-  { id: "history", label: "Change history" },
+  { id: "restaurant", label: t("Restaurant") },
+  { id: "branch", label: t("Branch details") },
+  { id: "features", label: t("Features") },
+  { id: "currency", label: t("Currency & rounding") },
+  { id: "taxes", label: t("Tax & service charge") },
+  { id: "payments", label: t("Payment methods") },
+  { id: "operations", label: t("Orders & kitchen") },
+  { id: "stations", label: t("Kitchen stations") },
+  { id: "cash", label: t("Cash control") },
+  { id: "inventory", label: t("Inventory & purchasing") },
+  { id: "reservations", label: t("Reservations") },
+  { id: "messages", label: t("Text messages") },
+  { id: "accounting", label: t("Accounting export") },
+  { id: "dayend", label: t("Day end") },
+  { id: "history", label: t("Change history") },
 ]
 
 interface TaxProfile {
@@ -54,13 +55,17 @@ interface TaxProfile {
 
 export default function SettingsPage() {
   const { me } = useSession()
-  const [tab, setTab] = useTab("restaurant")
+  // Kitchen managers configure kitchen stations only (SRS §4.3 settings: KMGR V E stations)
+  const stationsOnly = !can(me, "settings.view") && can(me, "kitchen.manage")
+  const visible = stationsOnly ? groups.filter((g) => g.id === "stations") : groups
+  const [picked, setTab] = useTab(stationsOnly ? "stations" : "restaurant")
+  const tab = visible.some((g) => g.id === picked) ? picked : visible[0].id
   return (
     <Page>
-      <PageHeader title="Settings" description="Restaurant and branch configuration. Every change is recorded with its before and after values." />
+      <PageHeader title={t("Settings")} description={t("Restaurant and branch configuration. Every change is recorded with its before and after values.")} />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[210px_1fr]">
-        <nav aria-label="Settings groups" className="flex gap-1 overflow-x-auto lg:sticky lg:top-18 lg:flex-col">
-          {groups.map((g) => (
+        <nav aria-label={t("Settings groups")} className="flex gap-1 overflow-x-auto lg:sticky lg:top-18 lg:flex-col">
+          {visible.map((g) => (
             <button
               key={g.id}
               aria-current={tab === g.id ? "page" : undefined}
@@ -72,23 +77,23 @@ export default function SettingsPage() {
           ))}
         </nav>
         <div className="grid min-w-0 gap-4">
-          {!can(me, "settings.manage") && <Notice tone="info">You can view settings. Changing them needs the settings permission.</Notice>}
+          {!can(me, "settings.manage") && !stationsOnly && <Notice tone="info">{t("You can view settings. Changing them needs the settings permission.")}</Notice>}
           {tab === "restaurant" && <RestaurantProfile />}
           {tab === "branch" && <BranchDetails />}
           {tab === "features" && (
             <>
-              <SettingsForm group="online" title="Online ordering" fields={[{ name: "enabled", label: "Customers can order online", type: "switch" }, { name: "auto_accept", label: "Accept online orders automatically", type: "switch" }]} />
-              <SettingsForm group="qr" title="Table QR ordering" fields={[{ name: "enabled", label: "Guests can order from the table QR code", type: "switch" }, { name: "require_staff_confirmation", label: "Staff confirm QR orders before the kitchen sees them", type: "switch" }]} />
-              <SettingsForm group="loyalty" title="Loyalty" fields={[{ name: "enabled", label: "Customers earn and redeem points", type: "switch" }]} description="Rules are under Promotions → Loyalty." />
-              <SettingsForm group="credit" title="Customer credit accounts" fields={[{ name: "enabled", label: "Bills can be charged to credit accounts", type: "switch" }, { name: "default_terms_days", label: "Default payment terms (days)", type: "number", min: 0, asNumber: true }]} />
+              <SettingsForm group="online" title={t("Online ordering")} fields={[{ name: "enabled", label: t("Customers can order online"), type: "switch" }, { name: "auto_accept", label: t("Accept online orders automatically"), type: "switch" }]} />
+              <SettingsForm group="qr" title={t("Table QR ordering")} fields={[{ name: "enabled", label: t("Guests can order from the table QR code"), type: "switch" }, { name: "require_staff_confirmation", label: t("Staff confirm QR orders before the kitchen sees them"), type: "switch" }]} />
+              <SettingsForm group="loyalty" title={t("Loyalty")} fields={[{ name: "enabled", label: t("Customers earn and redeem points"), type: "switch" }]} description={t("Rules are under Promotions → Loyalty.")} />
+              <SettingsForm group="credit" title={t("Customer credit accounts")} fields={[{ name: "enabled", label: t("Bills can be charged to credit accounts"), type: "switch" }, { name: "default_terms_days", label: t("Default payment terms (days)"), type: "number", min: 0, asNumber: true }]} />
               <SettingsForm
                 group="grabfood"
-                title="GrabFood"
-                description="Orders arrive automatically once Grab gives partner access. The commission rate is only used for estimates before settlement."
+                title={t("GrabFood")}
+                description={t("Orders arrive automatically once Grab gives partner access. The commission rate is only used for estimates before settlement.")}
                 fields={[
-                  { name: "enabled", label: "Receive GrabFood orders", type: "switch" },
-                  { name: "merchant_id", label: "Grab merchant ID", half: true },
-                  { name: "commission_rate", label: "Commission rate (e.g. 0.25 = 25%)", type: "number", min: 0, max: 1, half: true },
+                  { name: "enabled", label: t("Receive GrabFood orders"), type: "switch" },
+                  { name: "merchant_id", label: t("Grab merchant ID"), half: true },
+                  { name: "commission_rate", label: t("Commission rate (e.g. 0.25 = 25%)"), type: "number", min: 0, max: 1, half: true },
                 ]}
               />
             </>
@@ -100,29 +105,29 @@ export default function SettingsPage() {
             <>
               <SettingsForm
                 group="orders"
-                title="Orders"
+                title={t("Orders")}
                 fields={[
-                  { name: "require_table_for_dine_in", label: "Dine-in orders need a table", type: "switch" },
-                  { name: "pay_first_order_types", label: "Pay before the kitchen starts (comma separated)", list: true, hint: "DineIn, Takeaway, Delivery" },
+                  { name: "require_table_for_dine_in", label: t("Dine-in orders need a table"), type: "switch" },
+                  { name: "pay_first_order_types", label: t("Pay before the kitchen starts (comma separated)"), list: true, hint: t("DineIn, Takeaway, Delivery") },
                 ]}
               />
               <SettingsForm
                 group="kitchen"
-                title="Kitchen"
+                title={t("Kitchen")}
                 fields={[
-                  { name: "late_ticket_minutes", label: "A ticket is late after (minutes)", type: "number", min: 1, asNumber: true, half: true },
-                  { name: "printer_fallback_seconds", label: "Print a backup ticket if the screen hasn't seen it within (seconds)", type: "number", min: 1, asNumber: true, half: true },
+                  { name: "late_ticket_minutes", label: t("A ticket is late after (minutes)"), type: "number", min: 1, asNumber: true, half: true },
+                  { name: "printer_fallback_seconds", label: t("Print a backup ticket if the screen hasn't seen it within (seconds)"), type: "number", min: 1, asNumber: true, half: true },
                 ]}
               />
-              <SettingsForm group="recipes" title="Food cost" fields={[{ name: "target_food_cost_pct", label: "Target food cost (%)", type: "number", min: 0, max: 100 }]} />
+              <SettingsForm group="recipes" title={t("Food cost")} fields={[{ name: "target_food_cost_pct", label: t("Target food cost (%)"), type: "number", min: 0, max: 100 }]} />
             </>
           )}
           {tab === "stations" && <Stations />}
           {tab === "cash" && (
             <SettingsForm
               group="cash"
-              title="Cash variance tolerance"
-              description="A closing count further from the expected amount than this needs a manager's approval. Financial setting: needs settings approval."
+              title={t("Cash variance tolerance")}
+              description={t("A closing count further from the expected amount than this needs a manager's approval. Financial setting: needs settings approval.")}
               fields={[
                 { name: "usd", path: "variance_tolerance.USD", label: "USD", type: "number", min: 0, half: true },
                 { name: "khr", path: "variance_tolerance.KHR", label: "KHR", type: "number", min: 0, half: true },
@@ -133,21 +138,21 @@ export default function SettingsPage() {
             <>
               <SettingsForm
                 group="inventory"
-                title="Inventory"
+                title={t("Inventory")}
                 fields={[
-                  { name: "consumption_point", label: "Ingredients are consumed when items are", type: "select", options: ["Send", "Ready", "Served"], half: true },
-                  { name: "expiry_warning_days", label: "Warn about expiry this many days ahead", type: "number", min: 0, asNumber: true, half: true },
-                  { name: "allow_negative_from_sales", label: "Sales may take stock below zero (flagged for review)", type: "switch" },
+                  { name: "consumption_point", label: t("Ingredients are consumed when items are"), type: "select", options: ["Send", "Ready", "Served"], half: true },
+                  { name: "expiry_warning_days", label: t("Warn about expiry this many days ahead"), type: "number", min: 0, asNumber: true, half: true },
+                  { name: "allow_negative_from_sales", label: t("Sales may take stock below zero (flagged for review)"), type: "switch" },
                 ]}
               />
               <SettingsForm
                 group="purchasing"
-                title="Purchasing"
+                title={t("Purchasing")}
                 fields={[
-                  { name: "receipt_tolerance_pct", label: "Over-receipt tolerance (%)", type: "number", min: 0, half: true },
-                  { name: "price_tolerance_pct", label: "Price difference tolerance (%)", type: "number", min: 0, half: true },
-                  { name: "invoice_tolerance", label: "Invoice matching tolerance (USD)", type: "number", min: 0, half: true },
-                  { name: "separate_receiver", label: "The person who orders can't receive the goods", type: "switch", half: true },
+                  { name: "receipt_tolerance_pct", label: t("Over-receipt tolerance (%)"), type: "number", min: 0, half: true },
+                  { name: "price_tolerance_pct", label: t("Price difference tolerance (%)"), type: "number", min: 0, half: true },
+                  { name: "invoice_tolerance", label: t("Invoice matching tolerance (USD)"), type: "number", min: 0, half: true },
+                  { name: "separate_receiver", label: t("The person who orders can't receive the goods"), type: "switch", half: true },
                 ]}
               />
             </>
@@ -155,7 +160,7 @@ export default function SettingsPage() {
           {tab === "reservations" && (
             <SettingsForm
               group="reservations"
-              title="Reservations"
+              title={t("Reservations")}
               fields={(
                 [
                   ["default_duration_minutes", "Default dining time (minutes)"],
@@ -171,14 +176,14 @@ export default function SettingsPage() {
           {tab === "messages" && (
             <SettingsForm
               group="sms"
-              title="Text messages (PlasGate)"
-              description="Messages are sent only after the provider account is configured on the server."
+              title={t("Text messages (PlasGate)")}
+              description={t("Messages are sent only after the provider account is configured on the server.")}
               fields={[
-                { name: "enabled", label: "Send text messages", type: "switch" },
-                { name: "order_updates", label: "Online order updates", type: "switch", half: true },
-                { name: "reservations", label: "Reservation confirmations and reminders", type: "switch", half: true },
-                { name: "reservation_reminder_minutes", label: "Reminder before the booking (minutes)", type: "number", min: 0, asNumber: true, half: true },
-                { name: "customer_session_days", label: "Customer sign-in lasts (days)", type: "number", min: 1, asNumber: true, half: true },
+                { name: "enabled", label: t("Send text messages"), type: "switch" },
+                { name: "order_updates", label: t("Online order updates"), type: "switch", half: true },
+                { name: "reservations", label: t("Reservation confirmations and reminders"), type: "switch", half: true },
+                { name: "reservation_reminder_minutes", label: t("Reminder before the booking (minutes)"), type: "number", min: 0, asNumber: true, half: true },
+                { name: "customer_session_days", label: t("Customer sign-in lasts (days)"), type: "number", min: 1, asNumber: true, half: true },
               ]}
             />
           )}
@@ -208,24 +213,22 @@ function RestaurantProfile() {
   const r = useApi(() => api<Restaurant>("GET", "/restaurant"), [], null)
   const [open, setOpen] = React.useState(false)
   const d = r.data
-  if (!d) return <Panel title="Restaurant">{r.loading ? "Loading…" : "Not available."}</Panel>
+  if (!d) return <Panel title={t("Restaurant")}>{r.loading ? t("Loading…") : t("Not available.")}</Panel>
   const placeholder = d.name_en === "RMS Demo Restaurant" || d.legal_name.startsWith("RMS Demo Restaurant")
   return (
     <Panel
-      title="Restaurant"
-      description="Shown at the top of every bill and receipt, for all branches."
+      title={t("Restaurant")}
+      description={t("Shown at the top of every bill and receipt, for all branches.")}
       actions={
         can(me, "branches.manage") && (
           <Button variant="outline" onClick={() => setOpen(true)}>
-            Edit
-          </Button>
+            {t("Edit")}</Button>
         )
       }
     >
       {placeholder && (
         <Notice tone="warning" className="mb-3">
-          These are the placeholder details from the first setup. Enter your restaurant&apos;s name, legal name and tax ID before printing bills for customers.
-        </Notice>
+          {t("These are the placeholder details from the first setup. Enter your restaurant's name, legal name and tax ID before printing bills for customers.")}</Notice>
       )}
       <KV
         items={[
@@ -241,15 +244,15 @@ function RestaurantProfile() {
       <RecordDialog
         open={open}
         onOpenChange={setOpen}
-        title="Edit restaurant"
-        description="Changes apply to bills and receipts printed from now on. The change is recorded in the audit trail."
+        title={t("Edit restaurant")}
+        description={t("Changes apply to bills and receipts printed from now on. The change is recorded in the audit trail.")}
         fields={[
-          { name: "name", label: "Name (English)", required: true, half: true },
-          { name: "km", label: "Name (Khmer)", half: true },
-          { name: "legal", label: "Legal name", required: true },
-          { name: "tax", label: "Tax ID", half: true, hint: "Leave empty if not registered" },
-          { name: "phone", label: "Phone", type: "tel", half: true },
-          { name: "address", label: "Registered address", type: "textarea" },
+          { name: "name", label: t("Name (English)"), required: true, half: true },
+          { name: "km", label: t("Name (Khmer)"), half: true },
+          { name: "legal", label: t("Legal name"), required: true },
+          { name: "tax", label: t("Tax ID"), half: true, hint: t("Leave empty if not registered") },
+          { name: "phone", label: t("Phone"), type: "tel", half: true },
+          { name: "address", label: t("Registered address"), type: "textarea" },
         ]}
         initial={{ name: d.name_en, km: d.name_km ?? "", legal: d.legal_name, tax: d.tax_id ?? "", phone: d.phone ?? "", address: d.address ?? "" }}
         onSubmit={(v) =>
@@ -282,12 +285,11 @@ function BranchDetails() {
   return (
     <Panel
       title={b.name_en}
-      description="This branch. Other branches are managed under Branches."
+      description={t("This branch. Other branches are managed under Branches.")}
       actions={
         can(me, "branches.manage") && (
           <Button variant="outline" onClick={() => setOpen(true)}>
-            Edit
-          </Button>
+            {t("Edit")}</Button>
         )
       }
     >
@@ -303,15 +305,15 @@ function BranchDetails() {
       <RecordDialog
         open={open}
         onOpenChange={setOpen}
-        title="Edit branch details"
-        description="Only the fields you fill in are changed."
+        title={t("Edit branch details")}
+        description={t("Only the fields you fill in are changed.")}
         fields={[
-          { name: "name", label: "English name", half: true },
-          { name: "km", label: "Khmer name", half: true },
-          { name: "address", label: "Address" },
-          { name: "phone", label: "Phone", type: "tel", half: true },
-          { name: "hours", label: "Opening hours", half: true },
-          { name: "dayEnd", label: "Business day ends at", type: "time", half: true },
+          { name: "name", label: t("English name"), half: true },
+          { name: "km", label: t("Khmer name"), half: true },
+          { name: "address", label: t("Address") },
+          { name: "phone", label: t("Phone"), type: "tel", half: true },
+          { name: "hours", label: t("Opening hours"), half: true },
+          { name: "dayEnd", label: t("Business day ends at"), type: "time", half: true },
         ]}
         initial={{ name: b.name_en, km: b.name_km ?? "", dayEnd }}
         onSubmit={(v) => {
@@ -336,45 +338,44 @@ function Currency() {
     <>
       <SettingsForm
         group="billing"
-        title="Rounding and bills"
-        description="Base currency is USD. Financial setting: needs settings approval."
+        title={t("Rounding and bills")}
+        description={t("Base currency is USD. Financial setting: needs settings approval.")}
         fields={[
-          { name: "khr_rounding_increment", label: "Round riel cash to the nearest", type: "number", min: 1, half: true, hint: "e.g. 100" },
-          { name: "partial_payments", label: "Allow paying a bill in several parts", type: "switch", half: true },
+          { name: "khr_rounding_increment", label: t("Round riel cash to the nearest"), type: "number", min: 1, half: true, hint: "e.g. 100" },
+          { name: "partial_payments", label: t("Allow paying a bill in several parts"), type: "switch", half: true },
         ]}
       />
       <Panel
-        title="Exchange rates (1 USD in riel)"
-        description="The rate in effect when a payment is taken is stored with the payment."
+        title={t("Exchange rates (1 USD in riel)")}
+        description={t("The rate in effect when a payment is taken is stored with the payment.")}
         actions={
           can(me, "exchange_rates.manage") && (
             <Button onClick={() => setAdd(true)}>
               <Plus />
-              New rate
-            </Button>
+              {t("New rate")}</Button>
           )
         }
       >
         <DataTable
           rows={rates.data.map((r) => ({ ...r, from: when(r.effective_from), value: num(r.rate) }))}
           exportName="exchange-rates"
-          emptyTitle="No rates entered"
+          emptyTitle={t("No rates entered")}
           columns={[
-            { key: "from", header: "Effective from" },
-            { key: "value", header: "Riel per USD", align: "right", render: (r) => r.value.toLocaleString() },
-            { key: "source", header: "Source" },
+            { key: "from", header: t("Effective from") },
+            { key: "value", header: t("Riel per USD"), align: "right", render: (r) => r.value.toLocaleString() },
+            { key: "source", header: t("Source") },
           ]}
         />
       </Panel>
       <RecordDialog
         open={add}
         onOpenChange={setAdd}
-        title="New exchange rate"
-        description="Effective now or later. Back-dated rates need settings approval."
+        title={t("New exchange rate")}
+        description={t("Effective now or later. Back-dated rates need settings approval.")}
         fields={[
-          { name: "rate", label: "Riel per 1 USD", type: "number", min: 1, required: true, half: true },
-          { name: "from", label: "Effective from", type: "date", required: true, half: true },
-          { name: "source", label: "Source", required: true, hint: "e.g. NBC official rate" },
+          { name: "rate", label: t("Riel per 1 USD"), type: "number", min: 1, required: true, half: true },
+          { name: "from", label: t("Effective from"), type: "date", required: true, half: true },
+          { name: "source", label: t("Source"), required: true, hint: t("e.g. NBC official rate") },
         ]}
         initial={{ from: new Date().toLocaleDateString("en-CA") }}
         onSubmit={(v) => {
@@ -393,7 +394,7 @@ function Taxes() {
   const [addFor, setAddFor] = React.useState<TaxProfile | null>(null)
   return (
     <>
-      <Notice tone="warning">Enter only verified tax and service-charge rates. Unverified rules are flagged until someone records the reference they were checked against.</Notice>
+      <Notice tone="warning">{t("Enter only verified tax and service-charge rates. Unverified rules are flagged until someone records the reference they were checked against.")}</Notice>
       {profiles.data.map((p) => (
         <Panel
           key={p.id}
@@ -403,8 +404,7 @@ function Taxes() {
             can(me, "settings.approve") && (
               <Button variant="outline" onClick={() => setAddFor(p)}>
                 <Plus />
-                Schedule a rule
-              </Button>
+                {t("Schedule a rule")}</Button>
             )
           }
         >
@@ -417,16 +417,16 @@ function Taxes() {
               base: r.base_rule === "DiscountedSubtotal" ? "Subtotal after discounts" : "Subtotal plus service charge",
             }))}
             exportName={`tax-${p.code}`}
-            emptyTitle="No rules"
+            emptyTitle={t("No rules")}
             columns={[
-              { key: "charge_kind", header: "Kind" },
-              { key: "name", header: "Name" },
-              { key: "pct", header: "Rate", align: "right" },
-              { key: "base", header: "Charged on" },
-              { key: "inclusive", header: "Included in price", render: (r) => (r.inclusive ? "Yes" : "No") },
-              { key: "types", header: "Order types" },
-              { key: "period", header: "In effect" },
-              { key: "verified", header: "Verified", render: (r) => <StatusBadge status={r.verified ? "Verified" : "Unverified"} tone={r.verified ? "success" : "warning"} /> },
+              { key: "charge_kind", header: t("Kind") },
+              { key: "name", header: t("Name") },
+              { key: "pct", header: t("Rate"), align: "right" },
+              { key: "base", header: t("Charged on") },
+              { key: "inclusive", header: t("Included in price"), render: (r) => (r.inclusive ? "Yes" : "No") },
+              { key: "types", header: t("Order types") },
+              { key: "period", header: t("In effect") },
+              { key: "verified", header: t("Verified"), render: (r) => <StatusBadge status={r.verified ? "Verified" : "Unverified"} tone={r.verified ? "success" : "warning"} /> },
             ]}
           />
         </Panel>
@@ -434,18 +434,18 @@ function Taxes() {
       <RecordDialog
         open={!!addFor}
         onOpenChange={(o) => !o && setAddFor(null)}
-        title={`New rule for ${addFor?.name ?? ""}`}
-        description="The current rule of the same kind ends when this one starts."
+        title={t("New rule for {0}", { 0: addFor?.name ?? "" })}
+        description={t("The current rule of the same kind ends when this one starts.")}
         fields={[
-          { name: "kind", label: "Kind", type: "select", options: ["Tax", "ServiceCharge"], required: true, half: true },
-          { name: "name", label: "Name", required: true, half: true },
-          { name: "pct", label: "Rate (%)", type: "number", min: 0, max: 99.99, required: true, half: true },
-          { name: "base", label: "Charged on", type: "select", options: ["Subtotal after discounts", "Subtotal plus service charge"], required: true, half: true },
-          { name: "types", label: "Order types (comma separated)", required: true, hint: "DineIn, Takeaway, Delivery" },
-          { name: "from", label: "Starts", type: "date", required: true, half: true },
-          { name: "inclusive", label: "Already included in menu prices", type: "switch", half: true },
-          { name: "verified", label: "I have verified this rate", type: "switch", half: true },
-          { name: "ref", label: "Verified against (document or reference)", half: true },
+          { name: "kind", label: t("Kind"), type: "select", options: ["Tax", "ServiceCharge"], required: true, half: true },
+          { name: "name", label: t("Name"), required: true, half: true },
+          { name: "pct", label: t("Rate (%)"), type: "number", min: 0, max: 99.99, required: true, half: true },
+          { name: "base", label: t("Charged on"), type: "select", options: ["Subtotal after discounts", "Subtotal plus service charge"], required: true, half: true },
+          { name: "types", label: t("Order types (comma separated)"), required: true, hint: t("DineIn, Takeaway, Delivery") },
+          { name: "from", label: t("Starts"), type: "date", required: true, half: true },
+          { name: "inclusive", label: t("Already included in menu prices"), type: "switch", half: true },
+          { name: "verified", label: t("I have verified this rate"), type: "switch", half: true },
+          { name: "ref", label: t("Verified against (document or reference)"), half: true },
         ]}
         initial={{ types: "DineIn, Takeaway, Delivery" }}
         onSubmit={(v) =>
@@ -479,33 +479,33 @@ function PaymentMethods() {
   )
   const approver = can(me, "settings.approve")
   return (
-    <Panel title="Payment methods" description="Turning a method off hides it at the till. Financial setting: needs settings approval.">
+    <Panel title={t("Payment methods")} description={t("Turning a method off hides it at the till. Financial setting: needs settings approval.")}>
       <DataTable
         rows={list.data}
         exportName="payment-methods"
         columns={[
-          { key: "name", header: "Method" },
-          { key: "code", header: "Code" },
-          { key: "currencies", header: "Currencies", render: (m) => m.currencies.join(", ") },
-          { key: "change_allowed", header: "Change given", render: (m) => (m.change_allowed ? "Yes" : "No") },
+          { key: "name", header: t("Method") },
+          { key: "code", header: t("Code") },
+          { key: "currencies", header: t("Currencies"), render: (m) => m.currencies.join(", ") },
+          { key: "change_allowed", header: t("Change given"), render: (m) => (m.change_allowed ? "Yes" : "No") },
           {
             key: "reference_required",
-            header: "Reference required",
+            header: t("Reference required"),
             render: (m) => (
               <Switch
-                aria-label={`${m.name} needs a reference`}
+                aria-label={t("{0} needs a reference", { 0: m.name })}
                 disabled={!approver}
                 checked={m.reference_required}
-                onCheckedChange={(c) => void act(() => api("PATCH", `/payment-methods/${m.id}`, { body: { reference_required: Boolean(c) } }), "Saved", list.reload)}
+                onCheckedChange={(c) => void act(() => api("PATCH", `/payment-methods/${m.id}`, { body: { reference_required: Boolean(c) } }), t("Saved"), list.reload)}
               />
             ),
           },
           {
             key: "is_active",
-            header: "On",
+            header: t("On"),
             render: (m) => (
               <Switch
-                aria-label={`${m.name} on`}
+                aria-label={t("{0} on", { 0: m.name })}
                 disabled={!approver}
                 checked={m.is_active}
                 onCheckedChange={(c) => void act(() => api("PATCH", `/payment-methods/${m.id}`, { body: { is_active: Boolean(c) } }), `${m.name} ${c ? "on" : "off"}`, list.reload)}
@@ -524,14 +524,13 @@ function Stations() {
   const [add, setAdd] = React.useState(false)
   return (
     <Panel
-      title="Kitchen stations"
-      description="Menu items are routed to a station. A station's screen turns tickets amber and red after these times."
+      title={t("Kitchen stations")}
+      description={t("Menu items are routed to a station. A station's screen turns tickets amber and red after these times.")}
       actions={
-        can(me, "settings.manage") && (
+        (can(me, "settings.manage") || can(me, "kitchen.manage")) && (
           <Button onClick={() => setAdd(true)}>
             <Plus />
-            Station
-          </Button>
+            {t("Station")}</Button>
         )
       }
     >
@@ -539,25 +538,25 @@ function Stations() {
         rows={list.data}
         exportName="stations"
         columns={[
-          { key: "code", header: "Code" },
-          { key: "name", header: "Name" },
-          { key: "warn_minutes", header: "Late after (min)", align: "right" },
-          { key: "critical_minutes", header: "Critical after (min)", align: "right" },
-          { key: "backup_printer", header: "Backup printer", render: (s) => s.backup_printer ?? "—" },
-          { key: "is_active", header: "Status", render: (s) => <StatusBadge status={s.is_active ? "Active" : "Inactive"} /> },
+          { key: "code", header: t("Code") },
+          { key: "name", header: t("Name") },
+          { key: "warn_minutes", header: t("Late after (min)"), align: "right" },
+          { key: "critical_minutes", header: t("Critical after (min)"), align: "right" },
+          { key: "backup_printer", header: t("Backup printer"), render: (s) => s.backup_printer ?? "—" },
+          { key: "is_active", header: t("Status"), render: (s) => <StatusBadge status={s.is_active ? "Active" : "Inactive"} /> },
         ]}
       />
       <RecordDialog
         open={add}
         onOpenChange={setAdd}
-        title="Configure a station"
-        description="Using an existing code updates that station."
+        title={t("Configure a station")}
+        description={t("Using an existing code updates that station.")}
         fields={[
-          { name: "code", label: "Code (capitals, e.g. GRILL)", required: true, half: true, validate: (v) => (/^[A-Z0-9_]{2,20}$/.test(String(v)) ? undefined : "2–20 capital letters, digits or _") },
-          { name: "name", label: "Name", required: true, half: true },
-          { name: "warn", label: "Late after (minutes)", type: "number", min: 1, required: true, half: true },
-          { name: "crit", label: "Critical after (minutes)", type: "number", min: 2, required: true, half: true },
-          { name: "printer", label: "Backup printer" },
+          { name: "code", label: t("Code (capitals, e.g. GRILL)"), required: true, half: true, validate: (v) => (/^[A-Z0-9_]{2,20}$/.test(String(v)) ? undefined : "2–20 capital letters, digits or _") },
+          { name: "name", label: t("Name"), required: true, half: true },
+          { name: "warn", label: t("Late after (minutes)"), type: "number", min: 1, required: true, half: true },
+          { name: "crit", label: t("Critical after (minutes)"), type: "number", min: 2, required: true, half: true },
+          { name: "printer", label: t("Backup printer") },
         ]}
         initial={{ warn: "10", crit: "20" }}
         onSubmit={(v) =>
@@ -594,24 +593,24 @@ function Accounting() {
     [from, to, allowed],
     null
   )
-  if (!allowed) return <Notice tone="info">The accounting export needs the accounting export permission.</Notice>
+  if (!allowed) return <Notice tone="info">{t("The accounting export needs the accounting export permission.")}</Notice>
   const m = mapping.data
   const accountFields: SettingField[] = m
     ? [
-        ...Object.entries(m.accounts).map(([k, a]): SettingField => ({ name: `a_${k}`, path: `accounts.${k}`, label: a.name, half: true, hint: a.placeholder ? `Placeholder ${a.code}` : undefined })),
-        ...Object.entries(m.method_accounts).map(([k, a]): SettingField => ({ name: `m_${k}`, path: `method_accounts.${k}`, label: `Payments: ${a.name}`, half: true, hint: a.placeholder ? `Placeholder ${a.code}` : undefined })),
-        { name: "tax_rate_name", label: "Xero tax rate name", half: true },
-        { name: "tracking_name", label: "Xero tracking category", half: true },
-        { name: "mapping_confirmed", label: "The accountant has confirmed these codes (export is allowed)", type: "switch" },
+        ...Object.entries(m.accounts).map(([k, a]): SettingField => ({ name: `a_${k}`, path: `accounts.${k}`, label: a.name, half: true, hint: a.placeholder ? t("Placeholder {0}", { 0: a.code }) : undefined })),
+        ...Object.entries(m.method_accounts).map(([k, a]): SettingField => ({ name: `m_${k}`, path: `method_accounts.${k}`, label: t("Payments: {0}", { 0: a.name }), half: true, hint: a.placeholder ? t("Placeholder {0}", { 0: a.code }) : undefined })),
+        { name: "tax_rate_name", label: t("Xero tax rate name"), half: true },
+        { name: "tracking_name", label: t("Xero tracking category"), half: true },
+        { name: "mapping_confirmed", label: t("The accountant has confirmed these codes (export is allowed)"), type: "switch" },
       ]
     : []
   return (
     <>
-      {m && !m.mapping_confirmed && <Notice tone="warning">The export is blocked until real Xero account codes replace the placeholders and the mapping is confirmed.</Notice>}
-      {m && <SettingsForm group="accounting" title="Xero account codes" description="One journal per business day. Empty fields use the placeholder code shown." fields={accountFields} allowRestaurantWide />}
+      {m && !m.mapping_confirmed && <Notice tone="warning">{t("The export is blocked until real Xero account codes replace the placeholders and the mapping is confirmed.")}</Notice>}
+      {m && <SettingsForm group="accounting" title={t("Xero account codes")} description={t("One journal per business day. Empty fields use the placeholder code shown.")} fields={accountFields} allowRestaurantWide />}
       <Panel
-        title="Daily journals"
-        description="Each journal balances to zero (debits positive, credits negative)."
+        title={t("Daily journals")}
+        description={t("Each journal balances to zero (debits positive, credits negative).")}
         actions={
           <Button
             variant="outline"
@@ -619,24 +618,22 @@ function Accounting() {
             onClick={() => void download("/accounting/journals/xero.csv", `xero-${from}-${to}.csv`, { date_from: from, date_to: to }).catch((e) => toast.error(apiMessage(e)))}
           >
             <Download />
-            Xero file
-          </Button>
+            {t("Xero file")}</Button>
         }
       >
         <div className="mb-2 flex items-center gap-2 text-sm">
-          <input type="date" aria-label="From" className="rounded-md border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} />
-          to
-          <input type="date" aria-label="To" className="rounded-md border px-2 py-1" value={to} onChange={(e) => setTo(e.target.value)} />
+          <input type="date" aria-label={t("From")} className="rounded-md border px-2 py-1" value={from} onChange={(e) => setFrom(e.target.value)} />
+          {t("to")}<input type="date" aria-label={t("To")} className="rounded-md border px-2 py-1" value={to} onChange={(e) => setTo(e.target.value)} />
         </div>
         <DataTable
           rows={(journals.data?.journals ?? []).flatMap((j) => j.lines.map((l, i) => ({ id: `${j.date}-${i}`, date: i === 0 ? String(j.date) : "", ...l, amt: num(l.amount) })))}
           exportName="journals"
-          emptyTitle="No journals in this period"
+          emptyTitle={t("No journals in this period")}
           columns={[
-            { key: "date", header: "Date" },
-            { key: "description", header: "Line" },
-            { key: "account_code", header: "Account" },
-            { key: "amt", header: "Amount", align: "right", render: (l) => l.amt.toFixed(2) },
+            { key: "date", header: t("Date") },
+            { key: "description", header: t("Line") },
+            { key: "account_code", header: t("Account") },
+            { key: "amt", header: t("Amount"), align: "right", render: (l) => l.amt.toFixed(2) },
           ]}
         />
       </Panel>
@@ -651,23 +648,23 @@ function DayEnd() {
     api<Record<string, unknown>>("POST", "/day-end/close", { body: { acknowledge_open_items: acknowledge, reason } }).then(
       (r) => {
         setLast(r)
-        toast.success(`Business day ${String(r.business_date)} closed`)
+        toast.success(t("Business day {0} closed", { 0: String(r.business_date) }))
       },
       (e) => {
         if (e instanceof ApiError && e.code === "DAY_END_BLOCKED")
           confirmAction({
-            title: "There are open items",
-            effect: `${e.body.open_orders} open orders, ${e.body.open_sessions} open cashier sessions and ${e.body.pending_payments} pending payments. Close the day anyway?`,
+            title: t("There are open items"),
+            effect: t("{0} open orders, {1} open cashier sessions and {2} pending payments. Close the day anyway?", { 0: e.body.open_orders, 1: e.body.open_sessions, 2: e.body.pending_payments }),
             requireReason: true,
             destructive: true,
-            confirmLabel: "Close with open items",
+            confirmLabel: t("Close with open items"),
             onConfirm: (r) => void close(true, r),
           })
         else toast.error(apiMessage(e))
       }
     )
   return (
-    <Panel title="Close the business day" description={`Business day ${me?.business_date}. Closing checks open orders, cashier sessions and pending payments, then finalises the day's summaries.`} className="max-w-xl">
+    <Panel title={t("Close the business day")} description={t("Business day {0}. Closing checks open orders, cashier sessions and pending payments, then finalises the day's summaries.", { 0: me?.business_date })} className="max-w-xl">
       {last && (
         <KV
           className="mb-3"
@@ -683,16 +680,15 @@ function DayEnd() {
         disabled={!can(me, "settings.manage")}
         onClick={() =>
           confirmAction({
-            title: `Close business day ${me?.business_date}?`,
-            effect: "Day-end summaries are finalised. This is recorded in the audit trail.",
-            confirmLabel: "Close day",
+            title: t("Close business day {0}?", { 0: me?.business_date }),
+            effect: t("Day-end summaries are finalised. This is recorded in the audit trail."),
+            confirmLabel: t("Close day"),
             onConfirm: () => void close(false),
           })
         }
       >
         <Check />
-        Close day
-      </Button>
+        {t("Close day")}</Button>
     </Panel>
   )
 }
@@ -711,11 +707,11 @@ function History() {
     <DataTable
       rows={log.data.map((e) => ({ ...e, id: String(e.id), time: when(e.occurred_at), change: JSON.stringify(e.after_data).slice(0, 120) }))}
       exportName="settings-history"
-      emptyTitle={can(me, "audit.view") ? "No settings changes recorded" : "You can't view the audit trail"}
+      emptyTitle={can(me, "audit.view") ? t("No settings changes recorded") : t("You can't view the audit trail")}
       columns={[
-        { key: "time", header: "Time" },
-        { key: "action", header: "Change" },
-        { key: "change", header: "New value" },
+        { key: "time", header: t("Time") },
+        { key: "action", header: t("Change") },
+        { key: "change", header: t("New value") },
       ]}
     />
   )

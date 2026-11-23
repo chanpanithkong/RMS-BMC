@@ -4,6 +4,7 @@ import Script from "next/script"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 import { ThemeProvider } from "@/components/theme-provider"
+import { LangRoot } from "@/components/lang-root"
 import { DialogHost } from "@/components/rms/dialog-host"
 import { APPEARANCE_BOOT } from "@/lib/rms/appearance"
 import { cn } from "@/lib/utils"
@@ -47,7 +48,7 @@ export default function RootLayout({
         </Script>
         <TooltipProvider>
           <ThemeProvider>
-            {children}
+            <LangRoot>{children}</LangRoot>
             <DialogHost />
             <Toaster richColors position="top-right" />
           </ThemeProvider>

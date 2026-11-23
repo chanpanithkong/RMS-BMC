@@ -12,6 +12,7 @@ import * as pur from "@/lib/api/purchasing"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const LABEL: Record<string, string> = { PendingApproval: "Pending Approval", PartiallyReceived: "Partially Received", PartiallyPaid: "Partially Paid", ForReview: "For Review", LowStock: "Low stock" }
 const label = (s: string) => LABEL[s] ?? s
@@ -69,10 +70,10 @@ export default function PurchasingPage() {
   if (d?.kind === "request") {
     title = "New purchase request"
     fields = [
-      { name: "ingredient", label: "Ingredient", type: "select", options: ingOpts, required: true },
-      { name: "qty", label: "Quantity", type: "number", min: 0.001, required: true, half: true },
-      { name: "unit", label: "Unit", type: "select", options: units.map((u) => u.code), half: true, hint: "Default: stock unit" },
-      { name: "note", label: "Note" },
+      { name: "ingredient", label: t("Ingredient"), type: "select", options: ingOpts, required: true },
+      { name: "qty", label: t("Quantity"), type: "number", min: 0.001, required: true, half: true },
+      { name: "unit", label: t("Unit"), type: "select", options: units.map((u) => u.code), half: true, hint: t("Default: stock unit") },
+      { name: "note", label: t("Note") },
     ]
     onSubmit = (v) =>
       save(() =>
@@ -86,22 +87,22 @@ export default function PurchasingPage() {
     title = d.request ? `Purchase order from ${d.request.request_no}` : "New purchase order"
     description = "Enter the agreed unit price for each line. The order then goes for approval."
     fields = [
-      { name: "supplier", label: "Supplier", type: "select", options: activeSup, required: true, half: true },
-      { name: "location", label: "Deliver to", type: "select", options: locOpts, required: true, half: true },
-      { name: "date", label: "Delivery date", type: "date", half: true },
+      { name: "supplier", label: t("Supplier"), type: "select", options: activeSup, required: true, half: true },
+      { name: "location", label: t("Deliver to"), type: "select", options: locOpts, required: true, half: true },
+      { name: "date", label: t("Delivery date"), type: "date", half: true },
       ...(lines
         ? lines.map((l, i) => ({
             name: `price${i}`,
-            label: `${ingName(l.ingredient_id)}: ${inv.qty(l.quantity, unitCode(l.uom_id))}, unit price (USD per ${unitCode(l.uom_id)})`,
+            label: t("{0}: {1}, unit price (USD per {2})", { 0: ingName(l.ingredient_id), 1: inv.qty(l.quantity, unitCode(l.uom_id)), 2: unitCode(l.uom_id) }),
             type: "number" as const,
             min: 0,
             required: true,
           }))
         : ([
-            { name: "ingredient", label: "Ingredient", type: "select", options: ingOpts, required: true },
-            { name: "qty", label: "Quantity", type: "number", min: 0.001, required: true, half: true },
-            { name: "unit", label: "Unit", type: "select", options: units.map((u) => u.code), half: true },
-            { name: "price", label: "Unit price (USD)", type: "number", min: 0, required: true, half: true },
+            { name: "ingredient", label: t("Ingredient"), type: "select", options: ingOpts, required: true },
+            { name: "qty", label: t("Quantity"), type: "number", min: 0.001, required: true, half: true },
+            { name: "unit", label: t("Unit"), type: "select", options: units.map((u) => u.code), half: true },
+            { name: "price", label: t("Unit price (USD)"), type: "number", min: 0, required: true, half: true },
           ] as Field[])),
     ]
     onSubmit = (v) =>
@@ -131,7 +132,7 @@ export default function PurchasingPage() {
     description = "Enter what arrived. Quantities beyond the receiving tolerance need a manager's approval before they are added to stock."
     fields = d.po.lines.map((l) => ({
       name: l.id,
-      label: `${ingName(l.ingredient_id)}: ordered ${inv.qty(l.qty_ordered)}, received so far ${inv.qty(l.qty_received)} ${unitCode(l.uom_id)}`,
+      label: t("{0}: ordered {1}, received so far {2} {3}", { 0: ingName(l.ingredient_id), 1: inv.qty(l.qty_ordered), 2: inv.qty(l.qty_received), 3: unitCode(l.uom_id) }),
       type: "number" as const,
       min: 0,
     }))
@@ -145,11 +146,11 @@ export default function PurchasingPage() {
     fields = [
       ...d.gr.lines.map((l) => ({
         name: l.id,
-        label: `${ingName(l.ingredient_id)}: received ${inv.qty(l.qty_received, unitCode(l.uom_id))}`,
+        label: t("{0}: received {1}", { 0: ingName(l.ingredient_id), 1: inv.qty(l.qty_received, unitCode(l.uom_id)) }),
         type: "number" as const,
         min: 0,
       })),
-      { name: "reason", label: "Reason", required: true },
+      { name: "reason", label: t("Reason"), required: true },
     ]
     onSubmit = (v) =>
       save(() =>
@@ -167,12 +168,12 @@ export default function PurchasingPage() {
     title = "Record supplier invoice"
     description = "The invoice is matched against the posted receipt (less returns)."
     fields = [
-      { name: "supplier", label: "Supplier", type: "select", options: activeSup, required: true, half: true },
-      { name: "no", label: "Invoice number", required: true, half: true },
-      { name: "date", label: "Invoice date", type: "date", required: true, half: true },
-      { name: "due", label: "Due date", type: "date", required: true, half: true },
-      { name: "amount", label: "Amount (USD)", type: "number", min: 0.01, required: true, half: true },
-      { name: "gr", label: "Goods receipt", type: "select", options: posted.map((g) => `${g.gr_no} · ${supName(g.supplier_id)} · ${usd(num(g.total_value))}`), half: true },
+      { name: "supplier", label: t("Supplier"), type: "select", options: activeSup, required: true, half: true },
+      { name: "no", label: t("Invoice number"), required: true, half: true },
+      { name: "date", label: t("Invoice date"), type: "date", required: true, half: true },
+      { name: "due", label: t("Due date"), type: "date", required: true, half: true },
+      { name: "amount", label: t("Amount (USD)"), type: "number", min: 0.01, required: true, half: true },
+      { name: "gr", label: t("Goods receipt"), type: "select", options: posted.map((g) => `${g.gr_no} · ${supName(g.supplier_id)} · ${usd(num(g.total_value))}`), half: true },
     ]
     onSubmit = (v) =>
       save(() =>
@@ -189,9 +190,9 @@ export default function PurchasingPage() {
     title = `Pay ${d.invoice.invoice_no}`
     description = `${supName(d.invoice.supplier_id)}. Outstanding ${usd(num(d.invoice.amount) - num(d.invoice.paid_amount))}.`
     fields = [
-      { name: "amount", label: "Amount (USD)", type: "number", min: 0.01, required: true, half: true },
-      { name: "method", label: "Method", type: "select", options: ["BANK_TRANSFER", "CASH", "KHQR", "CHEQUE"], required: true, half: true },
-      { name: "ref", label: "Reference" },
+      { name: "amount", label: t("Amount (USD)"), type: "number", min: 0.01, required: true, half: true },
+      { name: "method", label: t("Method"), type: "select", options: ["BANK_TRANSFER", "CASH", "KHQR", "CHEQUE"], required: true, half: true },
+      { name: "ref", label: t("Reference") },
     ]
     onSubmit = (v) => save(() => pur.payInvoice(d.invoice.id, { amount: String(v.amount), method: String(v.method), reference: String(v.ref ?? "") || undefined })).then(reload)
   }
@@ -199,21 +200,19 @@ export default function PurchasingPage() {
   return (
     <Page>
       <PageHeader
-        title="Purchasing"
-        description="Requests become purchase orders; receipts add stock exactly once; invoices are matched against what was received."
+        title={t("Purchasing")}
+        description={t("Requests become purchase orders; receipts add stock exactly once; invoices are matched against what was received.")}
         actions={
           <>
             {can(me, "purchases.request") && (
               <Button variant="outline" onClick={() => setDialog({ kind: "request" })}>
                 <Plus />
-                Request
-              </Button>
+                {t("Request")}</Button>
             )}
             {can(me, "purchases.create") && (
               <Button onClick={() => setDialog({ kind: "po" })}>
                 <Plus />
-                Purchase order
-              </Button>
+                {t("Purchase order")}</Button>
             )}
           </>
         }
@@ -222,28 +221,28 @@ export default function PurchasingPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "requests", label: "Requests", count: reqs.data.filter((r) => r.status === "Submitted").length || undefined },
-          { value: "orders", label: "Purchase orders", count: pos.data.length },
-          { value: "receipts", label: "Goods receipts", count: grs.data.filter((g) => g.status === "PendingApproval").length || undefined },
-          { value: "returns", label: "Returns" },
-          { value: "invoices", label: "Invoices", count: invs.data.filter((i) => i.status !== "Paid").length || undefined },
+          { value: "requests", label: t("Requests"), count: reqs.data.filter((r) => r.status === "Submitted").length || undefined },
+          { value: "orders", label: t("Purchase orders"), count: pos.data.length },
+          { value: "receipts", label: t("Goods receipts"), count: grs.data.filter((g) => g.status === "PendingApproval").length || undefined },
+          { value: "returns", label: t("Returns") },
+          { value: "invoices", label: t("Invoices"), count: invs.data.filter((i) => i.status !== "Paid").length || undefined },
         ]}
       />
       {tab === "requests" && (
         <DataTable
           rows={reqs.data.map((r) => ({ ...r, items: items(r.lines, (l: pur.Line) => l.quantity), state: label(r.status), from: label(r.source) }))}
           exportName="purchase-requests"
-          emptyTitle="No purchase requests"
+          emptyTitle={t("No purchase requests")}
           columns={[
-            { key: "request_no", header: "Request" },
-            { key: "from", header: "Source" },
-            { key: "items", header: "Items" },
-            { key: "state", header: "Status", render: (r) => <StatusBadge status={r.state} /> },
+            { key: "request_no", header: t("Request") },
+            { key: "from", header: t("Source") },
+            { key: "items", header: t("Items") },
+            { key: "state", header: t("Status"), render: (r) => <StatusBadge status={r.state} /> },
           ]}
           rowActions={(r) => [
-            { label: "Approve", icon: Check, hidden: () => r.status !== "Submitted" || !can(me, "purchases.approve"), onClick: () => run(() => pur.decideRequest(r.id, true), `${r.request_no} approved`) },
-            { label: "Reject", icon: X, destructive: true, hidden: () => r.status !== "Submitted" || !can(me, "purchases.approve"), onClick: () => run(() => pur.decideRequest(r.id, false), `${r.request_no} rejected`) },
-            { label: "Create purchase order", icon: FileText, hidden: () => r.status !== "Approved" || !can(me, "purchases.create"), onClick: () => setDialog({ kind: "po", request: r }) },
+            { label: t("Approve"), icon: Check, hidden: () => r.status !== "Submitted" || !can(me, "purchases.approve"), onClick: () => run(() => pur.decideRequest(r.id, true), `${r.request_no} approved`) },
+            { label: t("Reject"), icon: X, destructive: true, hidden: () => r.status !== "Submitted" || !can(me, "purchases.approve"), onClick: () => run(() => pur.decideRequest(r.id, false), `${r.request_no} rejected`) },
+            { label: t("Create purchase order"), icon: FileText, hidden: () => r.status !== "Approved" || !can(me, "purchases.create"), onClick: () => setDialog({ kind: "po", request: r }) },
           ]}
         />
       )}
@@ -258,39 +257,39 @@ export default function PurchasingPage() {
             state: label(p.status),
           }))}
           exportName="purchase-orders"
-          emptyTitle="No purchase orders"
-          filters={[{ key: "state", label: "Status" }, { key: "supplier", label: "Supplier" }]}
+          emptyTitle={t("No purchase orders")}
+          filters={[{ key: "state", label: t("Status") }, { key: "supplier", label: t("Supplier") }]}
           columns={[
             { key: "po_no", header: "PO" },
-            { key: "supplier", header: "Supplier" },
-            { key: "location", header: "Deliver to" },
-            { key: "delivery_date", header: "Delivery", render: (p) => p.delivery_date ?? "—" },
-            { key: "items", header: "Items" },
-            { key: "amount", header: "Total", align: "right", render: (p) => usd(p.amount) },
-            { key: "state", header: "Status", render: (p) => <StatusBadge status={p.state} /> },
+            { key: "supplier", header: t("Supplier") },
+            { key: "location", header: t("Deliver to") },
+            { key: "delivery_date", header: t("Delivery"), render: (p) => p.delivery_date ?? "—" },
+            { key: "items", header: t("Items") },
+            { key: "amount", header: t("Total"), align: "right", render: (p) => usd(p.amount) },
+            { key: "state", header: t("Status"), render: (p) => <StatusBadge status={p.state} /> },
           ]}
           rowActions={(p) => [
-            { label: "Submit for approval", icon: Send, hidden: () => p.status !== "Draft", onClick: () => run(() => pur.poAction(p.id, "submit"), `${p.po_no} submitted`) },
-            { label: "Approve", icon: ShieldCheck, hidden: () => p.status !== "Submitted" || !can(me, "purchases.approve"), onClick: () => run(() => pur.poAction(p.id, "approve"), `${p.po_no} approved`) },
-            { label: "Mark sent to supplier", icon: Truck, hidden: () => p.status !== "Approved", onClick: () => run(() => pur.poAction(p.id, "send"), `${p.po_no} sent`) },
+            { label: t("Submit for approval"), icon: Send, hidden: () => p.status !== "Draft", onClick: () => run(() => pur.poAction(p.id, "submit"), `${p.po_no} submitted`) },
+            { label: t("Approve"), icon: ShieldCheck, hidden: () => p.status !== "Submitted" || !can(me, "purchases.approve"), onClick: () => run(() => pur.poAction(p.id, "approve"), `${p.po_no} approved`) },
+            { label: t("Mark sent to supplier"), icon: Truck, hidden: () => p.status !== "Approved", onClick: () => run(() => pur.poAction(p.id, "send"), `${p.po_no} sent`) },
             {
-              label: "Receive goods",
+              label: t("Receive goods"),
               icon: PackageCheck,
               hidden: () => !["Approved", "Sent", "PartiallyReceived"].includes(p.status) || !can(me, "goods_receipts.post"),
               onClick: () => setDialog({ kind: "receive", po: p }),
             },
             {
-              label: "Cancel",
+              label: t("Cancel"),
               icon: Ban,
               destructive: true,
               hidden: () => !["Draft", "Submitted", "Approved", "Sent"].includes(p.status),
               onClick: () =>
                 confirmAction({
-                  title: `Cancel ${p.po_no}?`,
-                  effect: "The supplier should be told separately. Cancelled orders stay on record.",
+                  title: t("Cancel {0}?", { 0: p.po_no }),
+                  effect: t("The supplier should be told separately. Cancelled orders stay on record."),
                   requireReason: true,
                   destructive: true,
-                  confirmLabel: "Cancel order",
+                  confirmLabel: t("Cancel order"),
                   onConfirm: (reason) => run(() => pur.cancelPO(p.id, reason), `${p.po_no} cancelled`),
                 }),
             },
@@ -309,21 +308,21 @@ export default function PurchasingPage() {
             state: label(g.status),
           }))}
           exportName="goods-receipts"
-          emptyTitle="No goods receipts"
+          emptyTitle={t("No goods receipts")}
           columns={[
-            { key: "gr_no", header: "Receipt" },
+            { key: "gr_no", header: t("Receipt") },
             { key: "po", header: "PO" },
-            { key: "supplier", header: "Supplier" },
-            { key: "items", header: "Items" },
-            { key: "value", header: "Value", align: "right", render: (g) => usd(g.value) },
-            { key: "posted", header: "Posted" },
-            { key: "exception_note", header: "Exception", render: (g) => g.exception_note ?? "—" },
-            { key: "state", header: "Status", render: (g) => <StatusBadge status={g.state} /> },
+            { key: "supplier", header: t("Supplier") },
+            { key: "items", header: t("Items") },
+            { key: "value", header: t("Value"), align: "right", render: (g) => usd(g.value) },
+            { key: "posted", header: t("Posted") },
+            { key: "exception_note", header: t("Exception"), render: (g) => g.exception_note ?? "—" },
+            { key: "state", header: t("Status"), render: (g) => <StatusBadge status={g.state} /> },
           ]}
           rowActions={(g) => [
-            { label: "Post to stock", icon: PackageCheck, hidden: () => g.status !== "Draft", onClick: () => run(() => pur.postGR(g.id), `${g.gr_no} posted`) },
-            { label: "Approve and post", icon: ShieldCheck, hidden: () => g.status !== "PendingApproval", onClick: () => run(() => pur.approveGR(g.id), `${g.gr_no} posted`) },
-            { label: "Return goods", icon: Undo2, hidden: () => g.status !== "Posted" || !can(me, "goods_receipts.post"), onClick: () => setDialog({ kind: "return", gr: g }) },
+            { label: t("Post to stock"), icon: PackageCheck, hidden: () => g.status !== "Draft", onClick: () => run(() => pur.postGR(g.id), `${g.gr_no} posted`) },
+            { label: t("Approve and post"), icon: ShieldCheck, hidden: () => g.status !== "PendingApproval", onClick: () => run(() => pur.approveGR(g.id), `${g.gr_no} posted`) },
+            { label: t("Return goods"), icon: Undo2, hidden: () => g.status !== "Posted" || !can(me, "goods_receipts.post"), onClick: () => setDialog({ kind: "return", gr: g }) },
           ]}
         />
       )}
@@ -331,14 +330,14 @@ export default function PurchasingPage() {
         <DataTable
           rows={rets.data.map((r) => ({ ...r, supplier: supName(r.supplier_id), date: when(r.created_at), value: num(r.total_value) }))}
           exportName="purchase-returns"
-          emptyTitle="No returns"
+          emptyTitle={t("No returns")}
           columns={[
-            { key: "return_no", header: "Return" },
-            { key: "date", header: "Date" },
-            { key: "gr_no", header: "From receipt" },
-            { key: "supplier", header: "Supplier" },
-            { key: "reason", header: "Reason" },
-            { key: "value", header: "Value", align: "right", render: (r) => usd(r.value) },
+            { key: "return_no", header: t("Return") },
+            { key: "date", header: t("Date") },
+            { key: "gr_no", header: t("From receipt") },
+            { key: "supplier", header: t("Supplier") },
+            { key: "reason", header: t("Reason") },
+            { key: "value", header: t("Value"), align: "right", render: (r) => usd(r.value) },
           ]}
         />
       )}
@@ -354,21 +353,21 @@ export default function PurchasingPage() {
             state: label(i.status),
           }))}
           exportName="supplier-invoices"
-          emptyTitle="No supplier invoices"
-          toolbar={can(me, "supplier_payments.create") && <Button onClick={() => setDialog({ kind: "invoice" })}>Record invoice</Button>}
+          emptyTitle={t("No supplier invoices")}
+          toolbar={can(me, "supplier_payments.create") && <Button onClick={() => setDialog({ kind: "invoice" })}>{t("Record invoice")}</Button>}
           columns={[
-            { key: "invoice_no", header: "Invoice" },
-            { key: "supplier", header: "Supplier" },
-            { key: "invoice_date", header: "Date" },
-            { key: "due_date", header: "Due" },
-            { key: "amt", header: "Amount", align: "right", render: (i) => usd(i.amt) },
-            { key: "matched", header: "Received value", align: "right", render: (i) => (i.matched === null ? "—" : usd(i.matched)) },
-            { key: "match", header: "Match", render: (i) => <StatusBadge status={i.match} tone={i.match === "Matched" ? "success" : "warning"} /> },
-            { key: "outstanding", header: "Outstanding", align: "right", render: (i) => usd(i.outstanding) },
-            { key: "state", header: "Status", render: (i) => <StatusBadge status={i.state} /> },
+            { key: "invoice_no", header: t("Invoice") },
+            { key: "supplier", header: t("Supplier") },
+            { key: "invoice_date", header: t("Date") },
+            { key: "due_date", header: t("Due") },
+            { key: "amt", header: t("Amount"), align: "right", render: (i) => usd(i.amt) },
+            { key: "matched", header: t("Received value"), align: "right", render: (i) => (i.matched === null ? "—" : usd(i.matched)) },
+            { key: "match", header: t("Match"), render: (i) => <StatusBadge status={i.match} tone={i.match === "Matched" ? "success" : "warning"} /> },
+            { key: "outstanding", header: t("Outstanding"), align: "right", render: (i) => usd(i.outstanding) },
+            { key: "state", header: t("Status"), render: (i) => <StatusBadge status={i.state} /> },
           ]}
           rowActions={(i) => [
-            { label: "Record payment", icon: CircleDollarSign, hidden: () => i.status === "Paid" || !can(me, "supplier_payments.create"), onClick: () => setDialog({ kind: "pay", invoice: i }) },
+            { label: t("Record payment"), icon: CircleDollarSign, hidden: () => i.status === "Paid" || !can(me, "supplier_payments.create"), onClick: () => setDialog({ kind: "pay", invoice: i }) },
           ]}
         />
       )}

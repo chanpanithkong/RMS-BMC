@@ -7,6 +7,7 @@
  * never do arithmetic on them in the browser (the backend is authoritative, SRS C-02).
  */
 import type { components, paths } from "./schema"
+import { getLang } from "@/lib/rms/store"
 
 export type Schemas = components["schemas"]
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "")
@@ -74,6 +75,7 @@ export async function api<T = unknown>(method: Method, path: keyof paths | strin
   if (opts.body !== undefined && !isForm) headers["Content-Type"] = "application/json"
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   if (branchId) headers["X-Branch-Id"] = branchId
+  headers["Accept-Language"] = getLang() === "km" ? "km" : "en" // server messages in the interface language
   if (opts.idempotent) headers["Idempotency-Key"] = typeof opts.idempotent === "string" ? opts.idempotent : newIdempotencyKey()
   if (opts.ifMatch !== undefined) headers["If-Match"] = String(opts.ifMatch)
   for (const [k, v] of Object.entries(opts.headers ?? {})) if (v) headers[k] = v

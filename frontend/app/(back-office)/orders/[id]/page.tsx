@@ -12,6 +12,7 @@ import { refreshOrder, serveAll } from "@/lib/api/pos"
 import { act, apiMessage, num, useApi, when } from "@/lib/api/use-api"
 import { calcBill, khr, kitchenStatus, lineGross, paymentStatus, toKhr, usd } from "@/lib/rms/billing"
 import { useRms } from "@/lib/rms/store"
+import { t } from "@/lib/i18n"
 
 const EVENT: Record<string, string> = {
   created: "Order created",
@@ -64,62 +65,59 @@ export default function OrderDetailPage() {
   const [pay, setPay] = React.useState(false)
   const { data, loading, reload } = useApi(() => load(id).catch(() => null), [id], null)
   const o = orders.find((x) => x.id === id)
-  if (loading) return <Page><PageHeader title="Order" description="Loading…" /></Page>
+  if (loading) return <Page><PageHeader title={t("Order")} description={t("Loading…")} /></Page>
   if (!o || !data)
     return (
       <Page>
-        <EmptyState title="Order not found" description="It may belong to another branch." action={<LinkButton href="/orders">Back to orders</LinkButton>} />
+        <EmptyState title={t("Order not found")} description={t("It may belong to another branch.")} action={<LinkButton href="/orders">{t("Back to orders")}</LinkButton>} />
       </Page>
     )
-  const t = calcBill(o)
+  const tk = calcBill(o)
   const closed = o.status === "Completed" || o.status === "Cancelled"
   return (
     <Page>
       <PageHeader
-        title={`Order ${o.no}`}
+        title={t("Order {0}", { 0: o.no })}
         description={`${o.type.replace("_", " ").toLowerCase()} · ${o.channel} · ${o.table ? `Table ${o.table}` : (o.pickup ?? o.customer ?? "")}${o.guests ? ` · ${o.guests} guest(s)` : ""} · ${o.business}`}
         actions={
           <>
             {!closed && (
               <LinkButton href={`/pos?order=${o.id}`} variant="outline">
                 <Monitor />
-                Open in POS
-              </LinkButton>
+                {t("Open in POS")}</LinkButton>
             )}
             {!closed && o.lines.some((l) => l.status === "Ready") && (
-              <Button variant="outline" onClick={() => void act(() => serveAll(o.id), "Ready items handed over", reload)}>
+              <Button variant="outline" onClick={() => void act(() => serveAll(o.id), t("Ready items handed over"), reload)}>
                 <BellRing />
-                Mark {o.type === "DINE_IN" ? "served" : "collected"}
+                {t("Mark")}{" "}{o.type === "DINE_IN" ? t("served") : t("collected")}
               </Button>
             )}
-            {!closed && t.balance > 0 && (
+            {!closed && tk.balance > 0 && (
               <Button onClick={() => setPay(true)}>
                 <CircleDollarSign />
-                Take payment
-              </Button>
+                {t("Take payment")}</Button>
             )}
-            {t.paid > 0 && (
+            {tk.paid > 0 && (
               <LinkButton href="/billing?tab=payments" variant="outline">
                 <Undo2 />
-                Refund from payments
-              </LinkButton>
+                {t("Refund from payments")}</LinkButton>
             )}
           </>
         }
       />
       <div className="flex flex-wrap gap-2 text-sm">
         <span className="flex items-center gap-1.5">
-          Order <StatusBadge status={o.held ? "Held" : o.status} />
+          {t("Order")}{" "}<StatusBadge status={o.held ? "Held" : o.status} />
         </span>
         <span className="flex items-center gap-1.5">
-          Kitchen <StatusBadge status={kitchenStatus(o)} tone={kitchenStatus(o) === "In Progress" ? "info" : kitchenStatus(o) === "Not Sent" ? "neutral" : "success"} />
+          {t("Kitchen")}{" "}<StatusBadge status={kitchenStatus(o)} tone={kitchenStatus(o) === "In Progress" ? "info" : kitchenStatus(o) === "Not Sent" ? "neutral" : "success"} />
         </span>
         <span className="flex items-center gap-1.5">
-          Payment <StatusBadge status={paymentStatus(o)} />
+          {t("Payment")}{" "}<StatusBadge status={paymentStatus(o)} />
         </span>
       </div>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-        <Panel title="Items" className="lg:col-span-2">
+        <Panel title={t("Items")} className="lg:col-span-2">
           <ul className="divide-y">
             {o.lines.map((l) => (
               <li key={l.id} className="flex items-start justify-between gap-3 py-2 text-sm">
@@ -137,7 +135,7 @@ export default function OrderDetailPage() {
                       {l.voidType}: {l.voidReason}
                     </p>
                   )}
-                  <p className="text-xs text-muted-foreground">{l.station === "None" ? "No kitchen routing" : `${l.station} station`}</p>
+                  <p className="text-xs text-muted-foreground">{l.station === "None" ? t("No kitchen routing") : t("{0} station", { 0: l.station })}</p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span className="tabular font-medium">{usd(lineGross(l))}</span>
@@ -148,33 +146,33 @@ export default function OrderDetailPage() {
           </ul>
         </Panel>
         <div className="grid gap-4">
-          <Panel title="Totals">
+          <Panel title={t("Totals")}>
             <KV
               className="tabular"
               items={[
-                ["Gross", usd(t.gross)],
-                ["Discounts", `−${usd(t.itemDiscounts + t.orderDiscount)}`],
-                ["Subtotal", usd(t.subtotal)],
-                ["Service charge", usd(t.service)],
-                ["Tax", usd(t.tax)],
-                ...(t.deliveryFee ? [["Delivery fee", usd(t.deliveryFee)] as [string, string]] : []),
-                ["Total", <MoneyText key="t" value={t.total} className="font-bold" />],
-                ["Total KHR", khr(toKhr(t.total))],
-                ["Paid", usd(t.paid)],
-                ["Balance", <span key="b" className="font-bold">{usd(t.balance)}</span>],
+                ["Gross", usd(tk.gross)],
+                ["Discounts", `−${usd(tk.itemDiscounts + tk.orderDiscount)}`],
+                ["Subtotal", usd(tk.subtotal)],
+                ["Service charge", usd(tk.service)],
+                ["Tax", usd(tk.tax)],
+                ...(tk.deliveryFee ? [["Delivery fee", usd(tk.deliveryFee)] as [string, string]] : []),
+                ["Total", <MoneyText key="t" value={tk.total} className="font-bold" />],
+                ["Total KHR", khr(toKhr(tk.total))],
+                ["Paid", usd(tk.paid)],
+                ["Balance", <span key="b" className="font-bold">{usd(tk.balance)}</span>],
               ]}
             />
-            <p className="mt-2 text-xs text-muted-foreground">Calculated by the server from the configured tax and service rules.</p>
+            <p className="mt-2 text-xs text-muted-foreground">{t("Calculated by the server from the configured tax and service rules.")}</p>
           </Panel>
           {data.bills.length > 0 && (
-            <Panel title="Bills">
+            <Panel title={t("Bills")}>
               <ul className="divide-y text-sm">
                 {data.bills.map((b) => (
                   <li key={b.id} className="flex items-center justify-between gap-2 py-1.5">
                     <span>
                       {b.bill_no}
                       {b.split_count > 1 && ` (${b.split_index}/${b.split_count})`}
-                      {b.receipt_no && <span className="block text-xs text-muted-foreground">Receipt {b.receipt_no}</span>}
+                      {b.receipt_no && <span className="block text-xs text-muted-foreground">{t("Receipt")}{" "}{b.receipt_no}</span>}
                     </span>
                     <span className="flex items-center gap-2">
                       <MoneyText value={num(b.total)} />
@@ -183,10 +181,10 @@ export default function OrderDetailPage() {
                         <Button
                           size="icon-sm"
                           variant="ghost"
-                          aria-label={`Reprint ${b.receipt_no}`}
+                          aria-label={t("Reprint {0}", { 0: b.receipt_no })}
                           onClick={() =>
                             api<{ receipt_no: string; label: string }>("POST", `/bills/${b.id}/receipt/reprint`).then(
-                              (r) => toast.success(`${r.receipt_no} reprint queued, marked ${r.label}`),
+                              (r) => toast.success(t("{0} reprint queued, marked {1}", { 0: r.receipt_no, 1: r.label })),
                               (e) => toast.error(apiMessage(e))
                             )
                           }
@@ -200,9 +198,9 @@ export default function OrderDetailPage() {
               </ul>
             </Panel>
           )}
-          <Panel title="Timeline">
+          <Panel title={t("Timeline")}>
             {data.events.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No events recorded.</p>
+              <p className="text-sm text-muted-foreground">{t("No events recorded.")}</p>
             ) : (
               <ol className="relative space-y-3 border-l pl-4 text-sm">
                 {[...data.events].reverse().map((e) => (

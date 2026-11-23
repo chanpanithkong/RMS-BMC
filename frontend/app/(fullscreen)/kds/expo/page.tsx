@@ -8,6 +8,7 @@ import { kitchenStatus } from "@/lib/rms/billing"
 import { minLabel, useClock, useRms } from "@/lib/rms/store"
 import type { Order, Station } from "@/lib/rms/types"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 const stations: Station[] = ["Hot", "Cold", "Beverage", "Dessert", "Bar"]
 
@@ -43,27 +44,26 @@ export default function ExpoPage() {
           href="/kds"
           variant="outline"
           size="icon-lg"
-          aria-label="Back to stations"
+          aria-label={t("Back to stations")}
         >
           <MenuIcon />
         </LinkButton>
-        <h1 className="text-xl font-bold">Expo</h1>
+        <h1 className="text-xl font-bold">{t("Expo")}</h1>
         <span className="text-sm text-zinc-400">
-          {rows.length} active orders
-        </span>
+          {rows.length} {t("active orders")}</span>
       </header>
       <main className="overflow-x-auto p-3">
         <table className="w-full min-w-3xl border-separate border-spacing-y-1.5 text-left">
           <thead className="text-sm text-zinc-400">
             <tr>
-              <th className="px-3 py-1 font-medium">Order</th>
-              <th className="font-medium">Where</th>
+              <th className="px-3 py-1 font-medium">{t("Order")}</th>
+              <th className="font-medium">{t("Where")}</th>
               {stations.map((s) => (
                 <th key={s} className="text-center font-medium">
                   {s}
                 </th>
               ))}
-              <th className="text-right font-medium">Age</th>
+              <th className="text-right font-medium">{t("Age")}</th>
               <th />
             </tr>
           </thead>
@@ -80,7 +80,7 @@ export default function ExpoPage() {
                 >
                   <td className="rounded-l-lg px-3 py-3 font-bold">{o.no}</td>
                   <td>
-                    {o.table ? `Table ${o.table}` : (o.pickup ?? "Delivery")}
+                    {o.table ? t("Table {0}", { 0: o.table }) : (o.pickup ?? "Delivery")}
                   </td>
                   {stations.map((s) => {
                     const c = cell(o, s)
@@ -121,11 +121,11 @@ export default function ExpoPage() {
                     <button
                       disabled={!o.lines.some((l) => l.status === "Ready")}
                       onClick={() =>
-                        pos.serveAll(o.id).then(() => toast.success(`${o.no} handed over`), pos.report)
+                        pos.serveAll(o.id).then(() => toast.success(t("{0} handed over", { 0: o.no })), pos.report)
                       }
                       className="touch-target rounded-lg bg-zinc-100 px-4 text-base font-bold text-zinc-950 disabled:opacity-30"
                     >
-                      {o.type === "DINE_IN" ? "Served" : "Collected"}
+                      {o.type === "DINE_IN" ? t("Served") : t("Collected")}
                     </button>
                   </td>
                 </tr>
@@ -135,8 +135,7 @@ export default function ExpoPage() {
         </table>
         {rows.length === 0 && (
           <p className="p-20 text-center text-2xl font-semibold text-zinc-500">
-            No orders in progress.
-          </p>
+            {t("No orders in progress.")}</p>
         )}
       </main>
     </div>

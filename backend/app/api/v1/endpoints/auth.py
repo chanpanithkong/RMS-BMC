@@ -1,4 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Literal
+
+from pydantic import BaseModel
 
 from fastapi import APIRouter, Cookie, Request, Response
 from sqlalchemy import select
@@ -73,6 +75,20 @@ def _restaurant_names(ctx) -> dict:
 
     r = ctx.db.get(Restaurant, ctx.branch.restaurant_id)
     return {"name_en": r.name_en, "name_km": r.name_km} if r else {}
+
+
+class LanguageIn(BaseModel):
+    preferred_language: Literal["en", "km"]
+
+
+@router.put("/me/language", response_model=Message, summary="Save my interface language (English or Khmer)")
+def set_my_language(body: LanguageIn, ctx: CurrentCtx):
+    from app.services.platform import audit
+
+    before = ctx.user.preferred_language
+    ctx.user.preferred_language = body.preferred_language
+    audit(ctx.db, ctx, "user.language", "User", ctx.user_id, before={"preferred_language": before}, after={"preferred_language": body.preferred_language})
+    return {"message": "Saved."}
 
 
 @router.post("/password/change", response_model=Message)

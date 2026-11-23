@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { FormRow, Keypad } from "@/components/rms/kit"
 import { pinSignIn, signInMessage } from "@/lib/api/session"
+import { t } from "@/lib/i18n"
 
 /**
  * The device token identifies this shared terminal. It is issued once under Branches → Devices and kept on the
@@ -57,11 +58,11 @@ export default function LockScreenPage() {
     return (
       <Card>
         <CardHeader className="text-center">
-          <CardTitle>Register this terminal</CardTitle>
-          <CardDescription>PIN sign-in works only on registered devices. A manager registers the device under Branches → Devices and enters the token here once.</CardDescription>
+          <CardTitle>{t("Register this terminal")}</CardTitle>
+          <CardDescription>{t("PIN sign-in works only on registered devices. A manager registers the device under Branches → Devices and enters the token here once.")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
-          <FormRow label="Device token" htmlFor="dt">
+          <FormRow label={t("Device token")} htmlFor="dt">
             <Input id="dt" autoComplete="off" value={draft} onChange={(e) => setDraft(e.target.value)} />
           </FormRow>
           <Button
@@ -76,16 +77,14 @@ export default function LockScreenPage() {
               setDevice(draft.trim())
             }}
           >
-            Save
-          </Button>
+            {t("Save")}</Button>
           {error && (
             <p role="alert" className="text-center text-sm text-danger">
               {error}
             </p>
           )}
           <Link href="/login" className="text-center text-sm underline-offset-4 hover:underline">
-            Sign in with password
-          </Link>
+            {t("Sign in with password")}</Link>
         </CardContent>
       </Card>
     )
@@ -93,14 +92,14 @@ export default function LockScreenPage() {
   return (
     <Card>
       <CardHeader className="text-center">
-        <CardTitle>Enter PIN</CardTitle>
-        <CardDescription>Switch user on this terminal</CardDescription>
+        <CardTitle>{t("Enter PIN")}</CardTitle>
+        <CardDescription>{t("Switch user on this terminal")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
-        <FormRow label="Username" htmlFor="u">
+        <FormRow label={t("Username")} htmlFor="u">
           <Input id="u" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
         </FormRow>
-        <div className="flex h-10 items-center justify-center gap-2" aria-live="polite" aria-label={`${pin.length} digits entered`}>
+        <div className="flex h-10 items-center justify-center gap-2" aria-live="polite" aria-label={t("{0} digits entered", { 0: pin.length })}>
           {Array.from({ length: 6 }, (_, i) => (
             <span key={i} className={`size-3 rounded-full border ${i < pin.length ? "bg-primary" : ""}`} />
           ))}
@@ -119,12 +118,11 @@ export default function LockScreenPage() {
           decimals={false}
         />
         <Button className="h-12" disabled={busy} onClick={() => void unlock()}>
-          {busy ? "Checking…" : "Unlock"}
+          {busy ? t("Checking…") : t("Unlock")}
         </Button>
         <div className="flex justify-between text-sm">
           <Link href="/login" className="underline-offset-4 hover:underline">
-            Sign in with password
-          </Link>
+            {t("Sign in with password")}</Link>
           <button
             className="text-muted-foreground underline-offset-4 hover:underline"
             onClick={() => {
@@ -136,8 +134,7 @@ export default function LockScreenPage() {
               setDevice("")
             }}
           >
-            Forget this device
-          </button>
+            {t("Forget this device")}</button>
         </div>
       </CardContent>
     </Card>

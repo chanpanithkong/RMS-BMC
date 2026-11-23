@@ -11,6 +11,7 @@ import { KV, Notice, Page, PageHeader } from "@/components/rms/kit"
 import { api, download } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { apiMessage, useApi, when } from "@/lib/api/use-api"
+import { t } from "@/lib/i18n"
 
 interface Entry {
   id: number
@@ -57,8 +58,8 @@ export default function AuditPage() {
   return (
     <Page>
       <PageHeader
-        title="Audit trail"
-        description="An append-only record of user and system actions. Entries can't be edited or deleted."
+        title={t("Audit trail")}
+        description={t("An append-only record of user and system actions. Entries can't be edited or deleted.")}
         actions={
           can(me, "audit.export") && (
             <Button
@@ -68,8 +69,7 @@ export default function AuditPage() {
               }
             >
               <Download />
-              Export CSV
-            </Button>
+              {t("Export CSV")}</Button>
           )
         }
       />
@@ -78,51 +78,45 @@ export default function AuditPage() {
           <Notice tone="success">
             <span className="flex items-center gap-1.5">
               <ShieldCheck className="size-4" />
-              Hash chain verified just now: {chain.data.checked.toLocaleString()} entries, no breaks.
-            </span>
+              {t("Hash chain verified just now:")}{" "}{chain.data.checked.toLocaleString()} {t("entries, no breaks.")}</span>
           </Notice>
         ) : (
           <Notice tone="danger">
             <span className="flex items-center gap-1.5">
               <ShieldAlert className="size-4" />
-              The hash chain is broken at entry {chain.data.broken_at_id}. Records after it may have been changed outside the system.
-            </span>
+              {t("The hash chain is broken at entry")}{" "}{chain.data.broken_at_id}{t(". Records after it may have been changed outside the system.")}</span>
           </Notice>
         ))}
       <div className="flex flex-wrap items-end gap-2 text-sm">
         <label className="grid gap-1">
-          From
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-40" />
+          {t("From")}<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 w-40" />
         </label>
         <label className="grid gap-1">
-          To
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" />
+          {t("To")}<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" />
         </label>
         <label className="grid gap-1">
-          Action
-          <Input placeholder="e.g. order.cancel" value={action} onChange={(e) => setAction(e.target.value)} className="h-9 w-44" />
+          {t("Action")}<Input placeholder={t("e.g. order.cancel")} value={action} onChange={(e) => setAction(e.target.value)} className="h-9 w-44" />
         </label>
         <label className="grid gap-1">
-          Entity
-          <Input placeholder="e.g. Order" value={entity} onChange={(e) => setEntity(e.target.value)} className="h-9 w-36" />
+          {t("Entity")}<Input placeholder={t("e.g. Order")} value={entity} onChange={(e) => setEntity(e.target.value)} className="h-9 w-36" />
         </label>
         <span className="pb-2 text-muted-foreground">
-          {log.data.total > rows.length ? `Showing the newest ${rows.length} of ${log.data.total.toLocaleString()}` : `${rows.length} entries`}
+          {log.data.total > rows.length ? t("Showing the newest {0} of {1}", { 0: rows.length, 1: log.data.total.toLocaleString() }) : t("{0} entries", { 0: rows.length })}
         </span>
       </div>
       <DataTable
         rows={rows.map((r) => ({ ...r, id: String(r.id) }))}
         pageSize={14}
         exportName="audit-log"
-        emptyTitle={log.loading ? "Loading…" : "No entries"}
+        emptyTitle={log.loading ? t("Loading…") : t("No entries")}
         onRowClick={(r) => setOpen(log.data.data.find((e) => String(e.id) === r.id) ?? null)}
-        filters={[{ key: "actor", label: "User" }, { key: "entity_type", label: "Entity" }]}
+        filters={[{ key: "actor", label: t("User") }, { key: "entity_type", label: t("Entity") }]}
         columns={[
-          { key: "time", header: "Time" },
-          { key: "actor", header: "User" },
-          { key: "action", header: "Action", render: (r) => <code className="text-xs">{r.action}</code> },
-          { key: "target", header: "Record" },
-          { key: "reason", header: "Reason", render: (r) => r.reason ?? "—" },
+          { key: "time", header: t("Time") },
+          { key: "actor", header: t("User") },
+          { key: "action", header: t("Action"), render: (r) => <code className="text-xs">{r.action}</code> },
+          { key: "target", header: t("Record") },
+          { key: "reason", header: t("Reason"), render: (r) => r.reason ?? "—" },
           { key: "ip", header: "IP", render: (r) => r.ip ?? "—" },
         ]}
       />
@@ -147,11 +141,11 @@ export default function AuditPage() {
               />
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">Before</p>
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">{t("Before")}</p>
                   <pre className="max-h-64 overflow-auto rounded-md bg-muted p-2 text-xs">{json(open.before_data)}</pre>
                 </div>
                 <div>
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">After</p>
+                  <p className="mb-1 text-xs font-medium text-muted-foreground">{t("After")}</p>
                   <pre className="max-h-64 overflow-auto rounded-md bg-muted p-2 text-xs">{json(open.after_data)}</pre>
                 </div>
               </div>

@@ -157,6 +157,10 @@ for _r, _p in {"OWNER": ["credit.manage", "credit.charge", "credit.settle", "cre
                "SUPV": ["credit.view", "credit.charge", "credit.settle"], "CASHIER": ["credit.view", "credit.charge", "credit.settle"]}.items():
     PHASE2_GRANTS.setdefault(_r, []).extend(_p)
 PHASE2_GRANTS["ACCT"].append("accounting.export")
+# Role review against SRS §4.3: the kitchen manager views suppliers (purchasing and suppliers: V C request);
+# the accountant views employees (employees and shifts: V).
+for _r, _p in {"KMGR": ["suppliers.view"], "ACCT": ["employees.view"]}.items():
+    PHASE2_GRANTS.setdefault(_r, []).extend(_p)
 # Phase 4: the accountant reconciles (FR-BILL-018); managers can too. Delivery log for managers and administrators.
 for _r, _p in {"OWNER": ["payments.reconcile"], "GM": ["payments.reconcile", "messages.view", "messages.retry"], "ACCT": ["payments.reconcile"],
                "BRMGR": ["payments.reconcile", "messages.view", "messages.retry"], "SYSADMIN": ["messages.view", "messages.retry"]}.items():

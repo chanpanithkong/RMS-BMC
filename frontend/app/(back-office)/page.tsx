@@ -12,6 +12,7 @@ import { METHOD_LABEL } from "@/lib/api/billing"
 import { can, useSession } from "@/lib/api/session"
 import { num, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 interface Dashboard {
   business_date: string
@@ -93,23 +94,22 @@ export default function DashboardPage() {
   return (
     <Page>
       <PageHeader
-        title="Dashboard"
+        title={t("Dashboard")}
         description={`${me?.current_branch.name_en ?? ""} · ${r.from === r.to ? r.from : `${r.from} – ${r.to}`}${dash.data ? ` · calculated ${when(dash.data.calculated_at).slice(11)}` : ""}`}
         actions={
           <>
-            <SimpleSelect aria-label="Period" className="w-40" value={period} onChange={setPeriod} options={RANGES.map((x) => ({ value: x, label: x }))} />
+            <SimpleSelect aria-label={t("Period")} className="w-40" value={period} onChange={setPeriod} options={RANGES.map((x) => ({ value: x, label: x }))} />
             <Button variant="outline" onClick={() => [dash, trend, compare].forEach((x) => x.reload())}>
               <RefreshCw />
-              Refresh
-            </Button>
+              {t("Refresh")}</Button>
           </>
         }
       />
       {crossBranch && (
         <PageTabs
           tabs={[
-            { value: "overview", label: "Overview" },
-            { value: "branches", label: "Branch comparison" },
+            { value: "overview", label: t("Overview") },
+            { value: "branches", label: t("Branch comparison") },
           ]}
           value={tab}
           onChange={setTab}
@@ -118,24 +118,24 @@ export default function DashboardPage() {
       {tab === "branches" && crossBranch ? (
         <div className="grid gap-4">
           <ChartCard
-            title="Net sales by branch"
+            title={t("Net sales by branch")}
             data={(compare.data?.rows ?? []).map((x) => ({ branch: x.name, net: num(x.net_sales) }))}
             xKey="branch"
-            series={[{ key: "net", label: "Net sales" }]}
+            series={[{ key: "net", label: t("Net sales") }]}
             format={(v) => `$${v.toLocaleString()}`}
           />
-          <Panel title="Branch comparison">
+          <Panel title={t("Branch comparison")}>
             <DataTable
               rows={(compare.data?.rows ?? []).map((x) => ({ ...x, id: x.branch_id }))}
               exportName="branch-comparison"
               columns={[
-                { key: "name", header: "Branch" },
-                { key: "net_sales", header: "Net sales", align: "right", render: (x) => usd(num(x.net_sales)) },
-                { key: "orders", header: "Orders", align: "right" },
+                { key: "name", header: t("Branch") },
+                { key: "net_sales", header: t("Net sales"), align: "right", render: (x) => usd(num(x.net_sales)) },
+                { key: "orders", header: t("Orders"), align: "right" },
                 { key: "average_order_value", header: "AOV", align: "right", render: (x) => usd(num(x.average_order_value)) },
-                { key: "food_cost_percent", header: "Food cost %", align: "right", render: (x) => `${num(x.food_cost_percent)}%` },
-                { key: "labour_hours", header: "Labour hours", align: "right", render: (x) => num(x.labour_hours).toFixed(1) },
-                { key: "approved_expenses", header: "Expenses", align: "right", render: (x) => usd(num(x.approved_expenses)) },
+                { key: "food_cost_percent", header: t("Food cost %"), align: "right", render: (x) => `${num(x.food_cost_percent)}%` },
+                { key: "labour_hours", header: t("Labour hours"), align: "right", render: (x) => num(x.labour_hours).toFixed(1) },
+                { key: "approved_expenses", header: t("Expenses"), align: "right", render: (x) => usd(num(x.approved_expenses)) },
               ]}
             />
           </Panel>
@@ -143,34 +143,34 @@ export default function DashboardPage() {
       ) : (
         <>
           {w.sales && (
-            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Sales">
-              <Stat label="Gross sales" value={usd(w.sales.gross_sales)} icon={Banknote} href="/reports/RPT-01" hint="Before discounts" />
-              <Stat label="Discounts" value={usd(w.sales.discounts)} icon={Percent} href="/reports/RPT-13" />
-              <Stat label="Refunds" value={usd(w.sales.refunds)} icon={Undo2} href="/reports/RPT-12" />
-              <Stat label="Net sales" value={usd(w.sales.net_sales)} icon={TrendingUp} href="/reports/RPT-01" hint="Gross − discounts − refunds" />
-              <Stat label="Service charges" value={usd(w.sales.service_charges)} href="/reports/RPT-14" hint="Not part of net sales" />
-              <Stat label="Taxes" value={usd(w.sales.taxes)} href="/reports/RPT-14" hint="Not part of net sales" />
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={t("Sales")}>
+              <Stat label={t("Gross sales")} value={usd(w.sales.gross_sales)} icon={Banknote} href="/reports/RPT-01" hint={t("Before discounts")} />
+              <Stat label={t("Discounts")} value={usd(w.sales.discounts)} icon={Percent} href="/reports/RPT-13" />
+              <Stat label={t("Refunds")} value={usd(w.sales.refunds)} icon={Undo2} href="/reports/RPT-12" />
+              <Stat label={t("Net sales")} value={usd(w.sales.net_sales)} icon={TrendingUp} href="/reports/RPT-01" hint={t("Gross − discounts − refunds")} />
+              <Stat label={t("Service charges")} value={usd(w.sales.service_charges)} href="/reports/RPT-14" hint={t("Not part of net sales")} />
+              <Stat label={t("Taxes")} value={usd(w.sales.taxes)} href="/reports/RPT-14" hint={t("Not part of net sales")} />
               <Stat
-                label="Payments collected"
+                label={t("Payments collected")}
                 value={usd((w.payments_by_method ?? []).reduce((s, p) => s + num(p.net_collected_base), 0))}
                 href="/billing?tab=payments"
-                hint="Collections, separate from sales"
+                hint={t("Collections, separate from sales")}
               />
-              <Stat label="Average order value" value={usd(num(w.orders?.average_order_value))} href="/reports/RPT-08" />
+              <Stat label={t("Average order value")} value={usd(num(w.orders?.average_order_value))} href="/reports/RPT-08" />
             </section>
           )}
           {w.orders && (
-            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Orders">
-              <Stat label="Orders received" value={w.orders.received} icon={ClipboardList} href="/orders" hint={`${w.orders.open} still open`} />
-              <Stat label="Orders completed" value={w.orders.completed} icon={ClipboardCheck} href="/orders" />
-              <Stat label="Orders cancelled" value={w.orders.cancelled} icon={XCircle} href="/reports/RPT-11" />
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label={t("Orders")}>
+              <Stat label={t("Orders received")} value={w.orders.received} icon={ClipboardList} href="/orders" hint={t("{0} still open", { 0: w.orders.open })} />
+              <Stat label={t("Orders completed")} value={w.orders.completed} icon={ClipboardCheck} href="/orders" />
+              <Stat label={t("Orders cancelled")} value={w.orders.cancelled} icon={XCircle} href="/reports/RPT-11" />
               {w.table_occupancy && (
                 <Stat
-                  label="Table occupancy"
+                  label={t("Table occupancy")}
                   value={`${Math.round(num(w.table_occupancy.percent))}%`}
                   icon={Armchair}
                   href="/tables"
-                  hint={`${w.table_occupancy.occupied} of ${w.table_occupancy.active} tables, now`}
+                  hint={t("{0} of {1} tables, now", { 0: w.table_occupancy.occupied, 1: w.table_occupancy.active })}
                 />
               )}
             </section>
@@ -178,15 +178,14 @@ export default function DashboardPage() {
           <div className="grid gap-4 xl:grid-cols-3">
             {w.kitchen && (
               <Panel
-                title="Pending kitchen tickets"
-                description="Right now"
+                title={t("Pending kitchen tickets")}
+                description={t("Right now")}
                 actions={
                   <Link href="/kds" className="text-sm text-primary hover:underline">
-                    Open KDS
-                  </Link>
+                    {t("Open KDS")}</Link>
                 }
               >
-                {w.kitchen.length === 0 && <p className="text-sm text-muted-foreground">All stations are clear.</p>}
+                {w.kitchen.length === 0 && <p className="text-sm text-muted-foreground">{t("All stations are clear.")}</p>}
                 <ul className="divide-y text-sm">
                   {w.kitchen.map((s) => (
                     <li key={s.station_code} className="flex items-center justify-between py-1.5">
@@ -195,7 +194,7 @@ export default function DashboardPage() {
                         {s.station_code}
                       </span>
                       <span className="flex items-center gap-3">
-                        <span className="tabular text-xs text-muted-foreground">oldest {s.oldest_age_minutes} min</span>
+                        <span className="tabular text-xs text-muted-foreground">{t("oldest")}{" "}{s.oldest_age_minutes} {t("min")}</span>
                         {s.oldest_age_minutes >= 20 ? <StatusBadge status={`${s.pending_tickets} late`} tone="danger" /> : <span className="tabular w-8 text-right font-semibold">{s.pending_tickets}</span>}
                       </span>
                     </li>
@@ -205,20 +204,19 @@ export default function DashboardPage() {
             )}
             {w.stock && (
               <Panel
-                title="Stock"
+                title={t("Stock")}
                 actions={
                   <Link href="/inventory" className="text-sm text-primary hover:underline">
-                    Inventory
-                  </Link>
+                    {t("Inventory")}</Link>
                 }
               >
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <p className="text-xs text-muted-foreground">Low-stock items</p>
+                    <p className="text-xs text-muted-foreground">{t("Low-stock items")}</p>
                     <p className="tabular text-2xl font-semibold">{w.stock.low_stock_count}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Valuation</p>
+                    <p className="text-xs text-muted-foreground">{t("Valuation")}</p>
                     <p className="tabular text-2xl font-semibold">{usd(w.stock.valuation)}</p>
                   </div>
                 </div>
@@ -226,25 +224,20 @@ export default function DashboardPage() {
             )}
             {w.cashier_sessions && (
               <Panel
-                title="Cashier sessions"
+                title={t("Cashier sessions")}
                 actions={
                   <Link href="/shifts" className="text-sm text-primary hover:underline">
-                    Shifts
-                  </Link>
+                    {t("Shifts")}</Link>
                 }
               >
-                {w.cashier_sessions.length === 0 && <p className="text-sm text-muted-foreground">No sessions yet.</p>}
+                {w.cashier_sessions.length === 0 && <p className="text-sm text-muted-foreground">{t("No sessions yet.")}</p>}
                 <ul className="divide-y text-sm">
                   {w.cashier_sessions.slice(0, 5).map((s) => (
                     <li key={s.session_id} className="flex items-center justify-between gap-2 py-1.5">
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{users.data.find((u) => u.id === s.user_id)?.full_name ?? "Cashier"}</span>
                         <span className="tabular text-xs text-muted-foreground">
-                          {s.status === "Open"
-                            ? s.expected
-                              ? `Expected ${usd(num(s.expected.USD))}`
-                              : "Open"
-                            : `Variance ${usd(num(s.results?.find((x) => x.currency === "USD")?.variance))}`}
+                          {s.status === "Open" ? s.expected ? t("Expected {0}", { 0: usd(num(s.expected.USD)) }) : t("Open") : t("Variance {0}", { 0: usd(num(s.results?.find((x) => x.currency === "USD")?.variance)) })}
                         </span>
                       </span>
                       <StatusBadge status={s.status === "ClosingPendingApproval" ? "Pending Approval" : s.status} />
@@ -254,17 +247,15 @@ export default function DashboardPage() {
               </Panel>
             )}
             {w.my_session !== undefined && (
-              <Panel title="My cashier session">
+              <Panel title={t("My cashier session")}>
                 {w.my_session ? (
-                  <p className="text-sm">Open since {when(w.my_session.opened_at).slice(11)}.</p>
+                  <p className="text-sm">{t("Open since")}{" "}{when(w.my_session.opened_at).slice(11)}.</p>
                 ) : (
                   <p className="text-sm">
-                    No session open.{" "}
+                    {t("No session open.")}{" "}
                     <Link className="underline" href="/shifts">
-                      Open one
-                    </Link>{" "}
-                    before taking cash.
-                  </p>
+                      {t("Open one")}</Link>{" "}
+                    {t("before taking cash.")}</p>
                 )}
               </Panel>
             )}
@@ -273,36 +264,36 @@ export default function DashboardPage() {
             <>
               <div className="grid gap-4 xl:grid-cols-2">
                 <ChartCard
-                  title="Net sales trend"
-                  description="Last 7 business days"
+                  title={t("Net sales trend")}
+                  description={t("Last 7 business days")}
                   type="line"
-                  data={trend.data.map((t) => ({ label: t.period_start.slice(5), sales: num(t.net_sales) }))}
+                  data={trend.data.map((tk) => ({ label: tk.period_start.slice(5), sales: num(tk.net_sales) }))}
                   xKey="label"
-                  series={[{ key: "sales", label: "Net sales" }]}
+                  series={[{ key: "sales", label: t("Net sales") }]}
                   format={(v) => `$${v.toLocaleString()}`}
                 />
                 <ChartCard
-                  title="Orders trend"
-                  description="Last 7 business days"
-                  data={trend.data.map((t) => ({ label: t.period_start.slice(5), orders: t.orders }))}
+                  title={t("Orders trend")}
+                  description={t("Last 7 business days")}
+                  data={trend.data.map((tk) => ({ label: tk.period_start.slice(5), orders: tk.orders }))}
                   xKey="label"
-                  series={[{ key: "orders", label: "Orders" }]}
+                  series={[{ key: "orders", label: t("Orders") }]}
                 />
                 <ChartCard
-                  title="Top 10 items by quantity"
+                  title={t("Top 10 items by quantity")}
                   horizontal
                   height={300}
-                  data={(w.top_items?.by_quantity ?? []).map((t) => ({ item: t.item, qty: num(t.quantity) }))}
+                  data={(w.top_items?.by_quantity ?? []).map((tk) => ({ item: tk.item, qty: num(tk.quantity) }))}
                   xKey="item"
-                  series={[{ key: "qty", label: "Quantity" }]}
+                  series={[{ key: "qty", label: t("Quantity") }]}
                 />
-                <Panel title="Payments by method">
-                  {(w.payments_by_method ?? []).length === 0 && <p className="text-sm text-muted-foreground">No payments in this period.</p>}
+                <Panel title={t("Payments by method")}>
+                  {(w.payments_by_method ?? []).length === 0 && <p className="text-sm text-muted-foreground">{t("No payments in this period.")}</p>}
                   <ul className="divide-y text-sm">
                     {(w.payments_by_method ?? []).map((p) => (
                       <li key={`${p.method}-${p.currency}`} className="flex justify-between py-1.5">
                         <span>
-                          {METHOD_LABEL[p.method] ?? p.method} <span className="text-xs text-muted-foreground">{p.count} payments</span>
+                          {METHOD_LABEL[p.method] ?? p.method} <span className="text-xs text-muted-foreground">{p.count} {t("payments")}</span>
                         </span>
                         <MoneyText value={num(p.net_collected_base)} />
                       </li>
@@ -312,27 +303,27 @@ export default function DashboardPage() {
               </div>
               <div className="grid gap-4 xl:grid-cols-2">
                 {w.costs && (
-                  <Panel title="Cost indicators">
+                  <Panel title={t("Cost indicators")}>
                     <ul className="divide-y text-sm">
                       <li className="flex justify-between py-1.5">
-                        <span>Theoretical food cost</span>
+                        <span>{t("Theoretical food cost")}</span>
                         <span className="tabular font-medium">
                           {usd(w.costs.theoretical_food_cost)} ({num(w.costs.theoretical_food_cost_percent)}%)
                         </span>
                       </li>
                       <li className="flex justify-between py-1.5">
-                        <span>Approved expenses</span>
+                        <span>{t("Approved expenses")}</span>
                         <MoneyText value={w.costs.approved_expenses} />
                       </li>
                       <li className="flex justify-between py-1.5">
-                        <span>Platform commissions</span>
+                        <span>{t("Platform commissions")}</span>
                         <MoneyText value={w.costs.platform_commissions} />
                       </li>
                     </ul>
                   </Panel>
                 )}
                 {w.indicative_operating_result && (
-                  <Panel title="Indicative operating result">
+                  <Panel title={t("Indicative operating result")}>
                     <p className="tabular text-3xl font-semibold">{usd(w.indicative_operating_result.value)}</p>
                     <Notice tone="neutral" className="mt-2">
                       {w.indicative_operating_result.label}
@@ -342,7 +333,7 @@ export default function DashboardPage() {
               </div>
             </>
           )}
-          {nothing && <Notice tone="info">Your role has no dashboard widgets. Use the menu to open your screens.</Notice>}
+          {nothing && <Notice tone="info">{t("Your role has no dashboard widgets. Use the menu to open your screens.")}</Notice>}
         </>
       )}
     </Page>

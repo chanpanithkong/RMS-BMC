@@ -20,6 +20,7 @@ import { can, useSession } from "@/lib/api/session"
 import { act, save, useApi } from "@/lib/api/use-api"
 import { rms, useRms } from "@/lib/rms/store"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 export default function FloorEditorPage() {
   const { tables } = useRms()
@@ -39,23 +40,23 @@ export default function FloorEditorPage() {
   )
   const canvas = React.useRef<HTMLDivElement>(null)
   const drag = React.useRef<{ id: string; dx: number; dy: number; moved?: boolean } | null>(null)
-  const sel = tables.find((t) => t.id === selId)
+  const sel = tables.find((tk) => tk.id === selId)
   const fields: Field[] = [
     {
       name: "code",
-      label: "Table code",
+      label: t("Table code"),
       required: true,
       half: true,
       validate: (v) =>
         tables.some(
-          (t) => t.code === v && t.id !== (dialog === "edit" ? selId : "")
+          (tk) => tk.code === v && tk.id !== (dialog === "edit" ? selId : "")
         )
           ? "This code already exists in this branch"
           : undefined,
     },
     {
       name: "capacity",
-      label: "Capacity",
+      label: t("Capacity"),
       type: "number",
       required: true,
       half: true,
@@ -64,7 +65,7 @@ export default function FloorEditorPage() {
     },
     {
       name: "shape",
-      label: "Shape",
+      label: t("Shape"),
       type: "select",
       options: ["square", "round", "rect"],
       required: true,
@@ -72,7 +73,7 @@ export default function FloorEditorPage() {
     },
     {
       name: "area",
-      label: "Dining area",
+      label: t("Dining area"),
       type: "select",
       options: allAreas,
       required: true,
@@ -90,8 +91,8 @@ export default function FloorEditorPage() {
       0,
       Math.min(80, ((e.clientY - r.top - drag.current.dy) / r.height) * 100)
     )
-    const t = tables.find((f) => f.id === drag.current!.id)
-    if (t) rms.saveTable({ ...t, x: Math.round(x), y: Math.round(y) })
+    const tk = tables.find((f) => f.id === drag.current!.id)
+    if (tk) rms.saveTable({ ...tk, x: Math.round(x), y: Math.round(y) })
     drag.current.moved = true
   }
   /** Save the new position once; a stale version (someone else edited) shows the server's message. */
@@ -99,27 +100,24 @@ export default function FloorEditorPage() {
     const d = drag.current
     drag.current = null
     if (!d?.moved) return
-    const t = tables.find((f) => f.id === d.id)
-    if (t) void act(() => api("PATCH", `/tables/${t.id}`, { body: { layout_x: String(t.x), layout_y: String(t.y), version: t.version } }), undefined, reloadTables)
+    const tk = tables.find((f) => f.id === d.id)
+    if (tk) void act(() => api("PATCH", `/tables/${tk.id}`, { body: { layout_x: String(tk.x), layout_y: String(tk.y), version: tk.version } }), undefined, reloadTables)
   }
   return (
     <Page>
       <PageHeader
-        title="Area editor"
-        description="Drag tables to arrange the floor. Codes must be unique per branch."
+        title={t("Area editor")}
+        description={t("Drag tables to arrange the floor. Codes must be unique per branch.")}
         actions={
           <>
             <LinkButton href="/tables" variant="outline">
-              Done
-            </LinkButton>
+              {t("Done")}</LinkButton>
             <Button variant="outline" disabled={!manage} onClick={() => setDialog("area")}>
               <Plus />
-              New area
-            </Button>
+              {t("New area")}</Button>
             <Button disabled={!manage || !allAreas.length} onClick={() => setDialog("table")}>
               <Plus />
-              New table
-            </Button>
+              {t("New table")}</Button>
           </>
         }
       />
@@ -146,17 +144,17 @@ export default function FloorEditorPage() {
             className="relative h-[520px] min-w-[780px] touch-none bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:20px_20px]"
           >
             {tables
-              .filter((t) => t.area === area)
-              .map((t) => (
+              .filter((tk) => tk.area === area)
+              .map((tk) => (
                 <button
-                  key={t.id}
-                  style={{ left: `${t.x}%`, top: `${t.y}%` }}
+                  key={tk.id}
+                  style={{ left: `${tk.x}%`, top: `${tk.y}%` }}
                   onPointerDown={(e) => {
-                    setSelId(t.id)
+                    setSelId(tk.id)
                     if (!manage) return
                     const r = e.currentTarget.getBoundingClientRect()
                     drag.current = {
-                      id: t.id,
+                      id: tk.id,
                       dx: e.clientX - r.left,
                       dy: e.clientY - r.top,
                     }
@@ -164,25 +162,24 @@ export default function FloorEditorPage() {
                   }}
                   className={cn(
                     "absolute flex cursor-grab flex-col items-center justify-center border-2 bg-background font-bold active:cursor-grabbing",
-                    t.id === selId
+                    tk.id === selId
                       ? "border-primary ring-3 ring-primary/30"
                       : "border-border",
-                    t.shape === "round"
+                    tk.shape === "round"
                       ? "size-24 rounded-full"
-                      : t.shape === "rect"
+                      : tk.shape === "rect"
                         ? "h-24 w-44 rounded-xl"
                         : "h-24 w-28 rounded-xl"
                   )}
                 >
-                  {t.code}
+                  {tk.code}
                   <span className="text-xs font-normal text-muted-foreground">
-                    {t.capacity} seats
-                  </span>
+                    {tk.capacity} {t("seats")}</span>
                 </button>
               ))}
           </div>
         </div>
-        <Panel title={sel ? `Table ${sel.code}` : "Selected table"}>
+        <Panel title={sel ? t("Table {0}", { 0: sel.code }) : t("Selected table")}>
           {sel ? (
             <>
               <KV
@@ -200,21 +197,20 @@ export default function FloorEditorPage() {
                   disabled={!manage}
                   onClick={() => setDialog("edit")}
                 >
-                  Edit
-                </Button>
+                  {t("Edit")}</Button>
                 <Button
                   variant="destructive"
                   disabled={!manage}
-                  aria-label="Deactivate table"
+                  aria-label={t("Deactivate table")}
                   onClick={() =>
                     confirmAction({
-                      title: `Deactivate ${sel.code}?`,
+                      title: t("Deactivate {0}?", { 0: sel.code }),
                       effect:
-                        "It disappears from the floor plan. History is kept.",
+                        t("It disappears from the floor plan. History is kept."),
                       destructive: true,
-                      confirmLabel: "Deactivate",
+                      confirmLabel: t("Deactivate"),
                       onConfirm: () =>
-                        void act(() => api("PATCH", `/tables/${sel.id}`, { body: { is_active: false, version: sel.version } }), `${sel.code} deactivated`, () => {
+                        void act(() => api("PATCH", `/tables/${sel.id}`, { body: { is_active: false, version: sel.version } }), t("{0} deactivated", { 0: sel.code }), () => {
                           setSelId(null)
                           reloadTables()
                         }),
@@ -227,8 +223,8 @@ export default function FloorEditorPage() {
             </>
           ) : (
             <EmptyState
-              title="Select a table"
-              description="Click a table to see and change its details."
+              title={t("Select a table")}
+              description={t("Click a table to see and change its details.")}
             />
           )}
         </Panel>
@@ -236,7 +232,7 @@ export default function FloorEditorPage() {
       <RecordDialog
         open={dialog === "table" || dialog === "edit"}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={dialog === "edit" ? "Edit table" : "New table"}
+        title={dialog === "edit" ? t("Edit table") : t("New table")}
         fields={fields}
         initial={
           dialog === "edit" && sel
@@ -255,7 +251,7 @@ export default function FloorEditorPage() {
               ? api("PATCH", `/tables/${sel.id}`, { body: { ...body, version: sel.version } })
               : api("POST", "/tables", { body: { ...body, layout_x: "40", layout_y: "40" } })
           ).then(() => {
-            toast.success("Table saved")
+            toast.success(t("Table saved"))
             reloadTables()
           })
         }}
@@ -263,8 +259,8 @@ export default function FloorEditorPage() {
       <RecordDialog
         open={dialog === "area"}
         onOpenChange={(o) => !o && setDialog(null)}
-        title="New dining area"
-        fields={[{ name: "name", label: "Area name", required: true }]}
+        title={t("New dining area")}
+        fields={[{ name: "name", label: t("Area name"), required: true }]}
         onSubmit={(v) =>
           save(() => api("POST", "/dining-areas", { body: { name: String(v.name), sort_order: areaList.data.length + 1 } })).then(() => {
             areaList.reload()

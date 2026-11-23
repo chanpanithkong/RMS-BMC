@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import * as pub from "@/lib/api/public"
 import { apiMessage } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const left = (iso: string | null, now: number) => (iso ? Math.max(0, Math.floor((new Date(iso).getTime() - now) / 1000)) : 0)
 
@@ -52,7 +53,7 @@ export function KhqrPanel({ token, onPaid }: { token: string; onPaid: () => void
   }, [state?.qr])
 
   if (!state) return error ? <p className="mt-4 text-sm text-danger">{error}</p> : null
-  if (state.payment_status === "Paid") return <p className="mt-4 rounded-lg bg-success-soft p-3 text-sm text-success">Payment received. Thank you.</p>
+  if (state.payment_status === "Paid") return <p className="mt-4 rounded-lg bg-success-soft p-3 text-sm text-success">{t("Payment received. Thank you.")}</p>
   if (state.payment_status !== "Pending") return null
 
   const secs = left(state.expires_at, now)
@@ -70,29 +71,29 @@ export function KhqrPanel({ token, onPaid }: { token: string; onPaid: () => void
   }
   return (
     <section className="mt-4 rounded-xl border p-4 text-center" aria-live="polite">
-      <h2 className="text-sm font-semibold">Pay with KHQR</h2>
+      <h2 className="text-sm font-semibold">{t("Pay with KHQR")}</h2>
       <p className="text-xs text-muted-foreground">
-        Scan with any Cambodian banking app · {state.currency === "KHR" ? `៛${Math.round(Number(state.amount)).toLocaleString()}` : usd(Number(state.amount))}
+        {t("Scan with any Cambodian banking app ·")}{" "}{state.currency === "KHR" ? `៛${Math.round(Number(state.amount)).toLocaleString()}` : usd(Number(state.amount))}
       </p>
       {expired ? (
         <div className="py-6">
-          <p className="text-sm">This code has expired.</p>
+          <p className="text-sm">{t("This code has expired.")}</p>
           <Button className="mt-3" onClick={() => void renew()} disabled={busy}>
-            {busy ? "Getting a new code…" : "Get a new code"}
+            {busy ? t("Getting a new code…") : t("Get a new code")}
           </Button>
         </div>
       ) : (
         <>
           {img ? (
             // eslint-disable-next-line @next/next/no-img-element -- a generated data: URL, nothing to optimise
-            <img src={img} alt="KHQR payment code" width={240} height={240} className="mx-auto my-3 rounded-lg bg-white p-2" />
+            <img src={img} alt={t("KHQR payment code")} width={240} height={240} className="mx-auto my-3 rounded-lg bg-white p-2" />
           ) : (
             <div className="mx-auto my-3 size-60 animate-pulse rounded-lg bg-muted" />
           )}
           <p className="tabular text-sm">
-            Expires in {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+            {t("Expires in")}{" "}{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">This page updates by itself once the bank confirms the payment.</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("This page updates by itself once the bank confirms the payment.")}</p>
         </>
       )}
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}

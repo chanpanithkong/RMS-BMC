@@ -23,9 +23,10 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { EmptyState, SimpleSelect, opts } from "@/components/rms/kit"
+import { EmptyState, SimpleSelect } from "@/components/rms/kit"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { t, tv } from "@/lib/i18n"
 
 export interface Column<T> {
   key: string
@@ -153,7 +154,7 @@ export function DataTable<T extends { id: string }>({
     })
     a.click()
     URL.revokeObjectURL(url)
-    toast.success(`Exported ${filtered.length} rows`)
+    toast.success(t("Exported {0} rows", { 0: filtered.length }))
   }
 
   const options = (f: Filter<T>) =>
@@ -179,7 +180,7 @@ export function DataTable<T extends { id: string }>({
             aria-hidden
           />
           <Input
-            aria-label="Search table"
+            aria-label={t("Search table")}
             value={q}
             onChange={(e) => {
               setQ(e.target.value)
@@ -200,22 +201,22 @@ export function DataTable<T extends { id: string }>({
               setPage(0)
             }}
             options={[
-              { value: "All", label: `All ${f.label.toLowerCase()}` },
-              ...opts(...options(f)),
+              { value: "All", label: t("All {0}", { 0: f.label.toLowerCase() }) },
+              ...options(f).map((o) => ({ value: o, label: tv(o) })),
             ]}
           />
         ))}
         <div className="ml-auto flex items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="outline" aria-label="Choose columns" />}
+              render={<Button variant="outline" aria-label={t("Choose columns")} />}
             >
               <Columns3 />
-              <span className="hidden sm:inline">Columns</span>
+              <span className="hidden sm:inline">{t("Columns")}</span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Visible columns</DropdownMenuLabel>
+                <DropdownMenuLabel>{t("Visible columns")}</DropdownMenuLabel>
                 {columns.map((c) => (
                   <DropdownMenuCheckboxItem
                     key={c.key}
@@ -237,7 +238,7 @@ export function DataTable<T extends { id: string }>({
           </DropdownMenu>
           <Button variant="outline" onClick={exportCsv}>
             <Download />
-            <span className="hidden sm:inline">Export</span>
+            <span className="hidden sm:inline">{t("Export")}</span>
           </Button>
           {toolbar}
         </div>
@@ -247,7 +248,7 @@ export function DataTable<T extends { id: string }>({
         <EmptyState
           title={emptyTitle}
           description={
-            emptyDescription ?? "Try a different search or clear the filters."
+            emptyDescription ?? t("Try a different search or clear the filters.")
           }
         />
       ) : (
@@ -303,7 +304,7 @@ export function DataTable<T extends { id: string }>({
                 ))}
                 {rowActions && (
                   <th className="w-10">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t("Actions")}</span>
                   </th>
                 )}
               </tr>
@@ -350,7 +351,7 @@ export function DataTable<T extends { id: string }>({
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
-                                  aria-label="Row actions"
+                                  aria-label={t("Row actions")}
                                 />
                               }
                             >
@@ -385,16 +386,16 @@ export function DataTable<T extends { id: string }>({
       {filtered.length > 0 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span className="tabular">
-            {filtered.length} {filtered.length === 1 ? "record" : "records"}
+            {filtered.length} {filtered.length === 1 ? t("record") : t("records")}
           </span>
           <div className="flex items-center gap-1">
             <span className="tabular mr-1">
-              Page {current + 1} of {pages}
+              {t("Page")}{" "}{current + 1} {t("of")}{" "}{pages}
             </span>
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label="Previous page"
+              aria-label={t("Previous page")}
               disabled={current === 0}
               onClick={() => setPage(current - 1)}
             >
@@ -403,7 +404,7 @@ export function DataTable<T extends { id: string }>({
             <Button
               variant="outline"
               size="icon-sm"
-              aria-label="Next page"
+              aria-label={t("Next page")}
               disabled={current >= pages - 1}
               onClick={() => setPage(current + 1)}
             >

@@ -15,6 +15,7 @@ import { usd } from "@/lib/rms/billing"
 import { categories } from "@/lib/rms/store"
 import type { ComboPick, LineModifier, MenuItem } from "@/lib/rms/types"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 interface CartLine {
   key: string
@@ -102,7 +103,7 @@ function OnlineOrdering() {
   React.useEffect(() => {
     if (!code || cart.length === 0 || (mode === "Delivery" && !zone)) return
     let live = true
-    const t = setTimeout(() => {
+    const tk = setTimeout(() => {
       pub.quote(code, cartBody()).then(
         (q) => {
           if (!live) return
@@ -114,7 +115,7 @@ function OnlineOrdering() {
     }, 300)
     return () => {
       live = false
-      clearTimeout(t)
+      clearTimeout(tk)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, cartKey])
@@ -155,7 +156,7 @@ function OnlineOrdering() {
   if (!code)
     return (
       <main className="flex min-h-svh items-center justify-center p-6 text-center">
-        <p className="max-w-sm text-muted-foreground">Open the ordering link from the restaurant. It tells us which branch you are ordering from.</p>
+        <p className="max-w-sm text-muted-foreground">{t("Open the ordering link from the restaurant. It tells us which branch you are ordering from.")}</p>
       </main>
     )
   if (loadError)
@@ -180,17 +181,15 @@ function OnlineOrdering() {
           </p>
         </div>
         <Link href={`/signup?branch=${code}`} className="ml-auto text-sm text-primary hover:underline">
-          Account
-        </Link>
+          {t("Account")}</Link>
       </header>
       {closed && (
         <Notice className="rounded-none" tone="warning">
-          We&apos;re closed right now. You can order for later today.
-        </Notice>
+          {t("We're closed right now. You can order for later today.")}</Notice>
       )}
       <div className="mx-auto grid max-w-6xl grid-cols-1 items-start gap-4 p-4 lg:grid-cols-[1fr_360px]">
         <main className="min-w-0">
-          <nav className="mb-3 flex gap-1.5 overflow-x-auto pb-1" aria-label="Menu categories">
+          <nav className="mb-3 flex gap-1.5 overflow-x-auto pb-1" aria-label={t("Menu categories")}>
             {categories.map((c) => (
               <button
                 key={c.id}
@@ -202,7 +201,7 @@ function OnlineOrdering() {
               </button>
             ))}
           </nav>
-          {!menu && <p className="text-sm text-muted-foreground">Loading the menu…</p>}
+          {!menu && <p className="text-sm text-muted-foreground">{t("Loading the menu…")}</p>}
           <ul className="grid gap-2 sm:grid-cols-2">
             {shown.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
@@ -212,7 +211,7 @@ function OnlineOrdering() {
                   {m.desc && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{m.desc}</p>}
                   <p className="tabular mt-1 text-sm font-semibold">{usd(m.price)}</p>
                 </div>
-                <Button size="icon-lg" aria-label={`Add ${m.name}`} onClick={() => add(m)}>
+                <Button size="icon-lg" aria-label={t("Add {0}", { 0: m.name })} onClick={() => add(m)}>
                   <Plus />
                 </Button>
               </li>
@@ -222,10 +221,9 @@ function OnlineOrdering() {
         <aside className="rounded-xl border bg-card p-4 lg:sticky lg:top-20">
           <h2 className="flex items-center gap-2 font-semibold">
             <ShoppingBag className="size-4" />
-            Your order
-          </h2>
+            {t("Your order")}</h2>
           {cart.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">Your cart is empty.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("Your cart is empty.")}</p>
           ) : (
             <ul className="my-2 divide-y">
               {cart.map((l) => (
@@ -241,7 +239,7 @@ function OnlineOrdering() {
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      aria-label="Decrease"
+                      aria-label={t("Decrease")}
                       onClick={() => setCart((c) => c.flatMap((x) => (x.key === l.key ? (x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []) : [x])))}
                     >
                       <Minus />
@@ -250,7 +248,7 @@ function OnlineOrdering() {
                     <Button
                       variant="outline"
                       size="icon-sm"
-                      aria-label="Increase"
+                      aria-label={t("Increase")}
                       disabled={!!menu?.max_qty_per_line && l.qty >= menu.max_qty_per_line}
                       onClick={() => setCart((c) => c.map((x) => (x.key === l.key ? { ...x, qty: x.qty + 1 } : x)))}
                     >
@@ -263,70 +261,70 @@ function OnlineOrdering() {
           )}
           <div className="grid gap-2">
             <div className="grid grid-cols-2 gap-2">
-              <FormRow label="Order type">
-                <SimpleSelect aria-label="Order type" value={mode} onChange={(v) => setMode(v as "Pickup" | "Delivery")} options={opts("Pickup", ...(zones.length ? ["Delivery"] : []))} />
+              <FormRow label={t("Order type")}>
+                <SimpleSelect aria-label={t("Order type")} value={mode} onChange={(v) => setMode(v as "Pickup" | "Delivery")} options={opts("Pickup", ...(zones.length ? ["Delivery"] : []))} />
               </FormRow>
-              <FormRow label="When">
-                <SimpleSelect aria-label="When" value={when} onChange={setWhen} options={opts(...Object.keys(WHEN))} />
+              <FormRow label={t("When")}>
+                <SimpleSelect aria-label={t("When")} value={when} onChange={setWhen} options={opts(...Object.keys(WHEN))} />
               </FormRow>
             </div>
-            <FormRow label="Name" required error={errors.name} htmlFor="on-n">
+            <FormRow label={t("Name")} required error={errors.name} htmlFor="on-n">
               <Input id="on-n" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </FormRow>
-            <FormRow label="Phone" required error={errors.phone} htmlFor="on-p">
+            <FormRow label={t("Phone")} required error={errors.phone} htmlFor="on-p">
               <Input id="on-p" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="012 345 678" />
             </FormRow>
             {mode === "Delivery" && (
               <>
-                <FormRow label="Area" required error={errors.zone}>
+                <FormRow label={t("Area")} required error={errors.zone}>
                   <SimpleSelect
-                    aria-label="Delivery area"
+                    aria-label={t("Delivery area")}
                     value={zone}
                     onChange={setZone}
                     options={zones.map((z) => ({ value: z.name, label: `${z.name} · ${usd(Number(z.fee))}${z.free_over ? ` (free over ${usd(Number(z.free_over))})` : ""}` }))}
-                    placeholder="Choose your area"
+                    placeholder={t("Choose your area")}
                   />
                 </FormRow>
-                <FormRow label="Delivery address" required error={errors.address} htmlFor="on-a">
+                <FormRow label={t("Delivery address")} required error={errors.address} htmlFor="on-a">
                   <Input id="on-a" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="street-address" />
                 </FormRow>
               </>
             )}
-            <FormRow label="Promotion code" htmlFor="on-c">
+            <FormRow label={t("Promotion code")} htmlFor="on-c">
               <Input id="on-c" value={promo} onChange={(e) => setPromo(e.target.value)} />
             </FormRow>
           </div>
           <dl className="tabular mt-3 space-y-0.5 border-t pt-2 text-sm">
             <div className="flex justify-between">
-              <dt>Subtotal</dt>
+              <dt>{t("Subtotal")}</dt>
               <dd>{usd(priced ? Number(priced.subtotal) : sub)}</dd>
             </div>
             {priced && Number(priced.discount_total) > 0 && (
               <div className="flex justify-between text-success">
-                <dt>Promotions</dt>
+                <dt>{t("Promotions")}</dt>
                 <dd>−{usd(Number(priced.discount_total))}</dd>
               </div>
             )}
             {priced && Number(priced.service_charge) > 0 && (
               <div className="flex justify-between">
-                <dt>Service charge</dt>
+                <dt>{t("Service charge")}</dt>
                 <dd>{usd(Number(priced.service_charge))}</dd>
               </div>
             )}
             {priced && (
               <div className="flex justify-between">
-                <dt>Tax</dt>
+                <dt>{t("Tax")}</dt>
                 <dd>{usd(Number(priced.tax))}</dd>
               </div>
             )}
             {priced && Number(priced.delivery_fee) > 0 && (
               <div className="flex justify-between">
-                <dt>Delivery</dt>
+                <dt>{t("Delivery")}</dt>
                 <dd>{usd(Number(priced.delivery_fee))}</dd>
               </div>
             )}
             <div className="flex justify-between text-base font-bold">
-              <dt>Total</dt>
+              <dt>{t("Total")}</dt>
               <dd>{priced ? usd(Number(priced.total)) : "—"}</dd>
             </div>
           </dl>
@@ -337,10 +335,10 @@ function OnlineOrdering() {
           )}
           {khqr && payLater && (
             <fieldset className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">Payment</legend>
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">{t("Payment")}</legend>
               {[
-                { on: true, label: "Pay now (KHQR)" },
-                { on: false, label: mode === "Delivery" ? "Pay on delivery" : "Pay at pickup" },
+                { on: true, label: t("Pay now (KHQR)") },
+                { on: false, label: mode === "Delivery" ? t("Pay on delivery") : t("Pay at pickup") },
               ].map((o) => (
                 <button
                   key={o.label}
@@ -355,10 +353,10 @@ function OnlineOrdering() {
             </fieldset>
           )}
           <Button className="mt-3 h-11 w-full" disabled={busy || !priced} onClick={() => void place()}>
-            {busy ? "Placing order…" : online ? "Place order and pay" : "Place order"}
+            {busy ? t("Placing order…") : online ? t("Place order and pay") : t("Place order")}
           </Button>
           <p className="mt-2 text-center text-xs text-muted-foreground">
-            {online ? "Scan the KHQR code on the next page with your banking app." : "Pay when you collect or when it is delivered."}
+            {online ? t("Scan the KHQR code on the next page with your banking app.") : t("Pay when you collect or when it is delivered.")}
           </p>
         </aside>
       </div>

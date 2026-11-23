@@ -20,14 +20,15 @@ import { api } from "@/lib/api/client"
 import { can, useSession } from "@/lib/api/session"
 import { act, apiMessage, save, useApi } from "@/lib/api/use-api"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 const OPEN = 11,
   CLOSE = 22
 const slots = Array.from({ length: (CLOSE - OPEN) * 2 }, (_, i) => OPEN + i / 2)
 const fmt = (h: number) =>
   `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`
-const parse = (t: string) => {
-  const [h, m] = t.split(":").map(Number)
+const parse = (tk: string) => {
+  const [h, m] = tk.split(":").map(Number)
   return h + (m >= 30 ? 0.5 : 0)
 }
 interface Reservation {
@@ -83,7 +84,7 @@ async function loadDay(day: string) {
       query: { include_closed: true },
     }),
   ])
-  const code = Object.fromEntries(tables.map((t) => [t.id, t.table_code]))
+  const code = Object.fromEntries(tables.map((tk) => [tk.id, tk.table_code]))
   const reservations: Reservation[] = rs.map((r) => {
     const d = new Date(r.reserved_at)
     return {
@@ -94,7 +95,7 @@ async function loadDay(day: string) {
       date: d.toLocaleDateString("en-CA"),
       start: d.getHours() + d.getMinutes() / 60,
       duration: r.duration_minutes / 60,
-      table: r.table_ids.map((t) => code[t]).filter(Boolean).join("+") || undefined,
+      table: r.table_ids.map((tk) => code[tk]).filter(Boolean).join("+") || undefined,
       tableIds: r.table_ids,
       status: (r.status === "NoShow" ? "No-show" : r.status) as Reservation["status"],
       notes: r.notes ?? "",
@@ -130,7 +131,7 @@ export default function ReservationsPage() {
   const shownDay = day || me?.business_date || new Date().toLocaleDateString("en-CA")
   const { data, reload } = useApi(() => loadDay(shownDay), [shownDay], { reservations: [] as Reservation[], waitlist: [] as Wait[], tables: [] as Table[] })
   const { reservations, waitlist } = data
-  const tables = data.tables.map((t) => ({ id: t.id, code: t.table_code, capacity: t.capacity, outOfService: t.is_out_of_service }))
+  const tables = data.tables.map((tk) => ({ id: tk.id, code: tk.table_code, capacity: tk.capacity, outOfService: tk.is_out_of_service }))
   const [tab, setTab] = useTab("timeline")
   const [edit, setEdit] = React.useState<Reservation | null>(null)
   const [open, setOpen] = React.useState(false)
@@ -139,7 +140,7 @@ export default function ReservationsPage() {
     code: string
     start: number
   } | null>(null)
-  const list = tables.filter((t) => !t.outOfService)
+  const list = tables.filter((tk) => !tk.outOfService)
 
   const conflict = (
     table: string,
@@ -156,11 +157,11 @@ export default function ReservationsPage() {
         r.start < start + duration
     )
   const fields: Field[] = [
-    { name: "name", label: "Customer name", required: true, half: true },
-    { name: "phone", label: "Phone", type: "tel", half: true },
+    { name: "name", label: t("Customer name"), required: true, half: true },
+    { name: "phone", label: t("Phone"), type: "tel", half: true },
     {
       name: "party",
-      label: "Party size",
+      label: t("Party size"),
       type: "number",
       required: true,
       min: 1,
@@ -168,7 +169,7 @@ export default function ReservationsPage() {
     },
     {
       name: "time",
-      label: "Time",
+      label: t("Time"),
       type: "time",
       required: true,
       half: true,
@@ -181,7 +182,7 @@ export default function ReservationsPage() {
     },
     {
       name: "duration",
-      label: "Dining duration (hours)",
+      label: t("Dining duration (hours)"),
       type: "select",
       options: ["1", "1.5", "2", "2.5", "3"],
       required: true,
@@ -189,9 +190,9 @@ export default function ReservationsPage() {
     },
     {
       name: "table",
-      label: "Table (optional)",
+      label: t("Table (optional)"),
       type: "select",
-      options: list.map((t) => t.code),
+      options: list.map((tk) => tk.code),
       half: true,
       validate: (v, all) => {
         if (!v) return undefined
@@ -202,13 +203,13 @@ export default function ReservationsPage() {
           edit?.id
         )
         if (c) return `Conflicts with ${c.name} at ${fmt(c.start)}`
-        const t = tables.find((x) => x.code === v)
-        return t && Number(all.party) > t.capacity
-          ? `Seats only ${t.capacity}`
+        const tk = tables.find((x) => x.code === v)
+        return tk && Number(all.party) > tk.capacity
+          ? `Seats only ${tk.capacity}`
           : undefined
       },
     },
-    { name: "notes", label: "Special requests", type: "textarea" },
+    { name: "notes", label: t("Special requests"), type: "textarea" },
   ]
   // The server checks capacity, table-time conflicts and status rules; its message is shown if it refuses.
   const seat = (r: Reservation) =>
@@ -217,27 +218,27 @@ export default function ReservationsPage() {
         const out = await api<{ order_id: string }>("POST", `/reservations/${r.id}/seat`)
         router.push(`/pos?order=${out.order_id}`)
       },
-      `${r.name} seated`,
+      t("{0} seated", { 0: r.name }),
       reload
     )
   const cancel = (r: Reservation) =>
     confirmAction({
-      title: `Cancel ${r.name}'s reservation?`,
-      effect: "The table hold is released.",
+      title: t("Cancel {0}'s reservation?", { 0: r.name }),
+      effect: t("The table hold is released."),
       reasons: ["Customer request", "Duplicate", "Restaurant closed"],
       destructive: true,
-      confirmLabel: "Cancel reservation",
-      onConfirm: (reason) => void act(() => api("POST", `/reservations/${r.id}/cancel`, { body: { reason } }), "Reservation cancelled", reload),
+      confirmLabel: t("Cancel reservation"),
+      onConfirm: (reason) => void act(() => api("POST", `/reservations/${r.id}/cancel`, { body: { reason } }), t("Reservation cancelled"), reload),
     })
   const actions = (r: Reservation) => [
     {
-      label: "Seat now",
+      label: t("Seat now"),
       icon: UserRoundCheck,
       onClick: () => seat(r),
       hidden: () => !manage || !["Confirmed", "Requested"].includes(r.status),
     },
     {
-      label: "Edit",
+      label: t("Edit"),
       icon: Pencil,
       onClick: (x: Reservation) => {
         setEdit(x)
@@ -246,13 +247,13 @@ export default function ReservationsPage() {
       hidden: () => !manage || !["Confirmed", "Requested"].includes(r.status),
     },
     {
-      label: "Mark no-show",
+      label: t("Mark no-show"),
       icon: UserX,
-      onClick: () => void act(() => api("POST", `/reservations/${r.id}/no-show`), `${r.name} marked as no-show`, reload),
+      onClick: () => void act(() => api("POST", `/reservations/${r.id}/no-show`), t("{0} marked as no-show", { 0: r.name }), reload),
       hidden: () => !manage || !["Confirmed", "Requested"].includes(r.status),
     },
     {
-      label: "Cancel",
+      label: t("Cancel"),
       icon: Ban,
       destructive: true,
       onClick: cancel,
@@ -270,21 +271,20 @@ export default function ReservationsPage() {
   return (
     <Page>
       <PageHeader
-        title="Reservations"
-        description="Each table can hold only one reservation per time window."
+        title={t("Reservations")}
+        description={t("Each table can hold only one reservation per time window.")}
         actions={
           <>
             <input
               type="date"
-              aria-label="Day"
+              aria-label={t("Day")}
               className="h-9 rounded-md border bg-transparent px-2 text-sm"
               value={shownDay}
               onChange={(e) => setDay(e.target.value)}
             />
             <Button variant="outline" disabled={!manage} onClick={() => setWaitOpen(true)}>
               <Plus />
-              Add to waiting list
-            </Button>
+              {t("Add to waiting list")}</Button>
             <Button
               disabled={!manage}
               onClick={() => {
@@ -294,8 +294,7 @@ export default function ReservationsPage() {
               }}
             >
               <Plus />
-              New reservation
-            </Button>
+              {t("New reservation")}</Button>
           </>
         }
       />
@@ -303,9 +302,9 @@ export default function ReservationsPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "timeline", label: "Timeline" },
-          { value: "list", label: "List", count: reservations.length },
-          { value: "waiting", label: "Waiting list", count: waiting.length },
+          { value: "timeline", label: t("Timeline") },
+          { value: "list", label: t("List"), count: reservations.length },
+          { value: "waiting", label: t("Waiting list"), count: waiting.length },
         ]}
       />
       {tab === "timeline" && (
@@ -318,43 +317,43 @@ export default function ReservationsPage() {
                   gridTemplateColumns: `72px repeat(${slots.length}, 1fr)`,
                 }}
               >
-                <div className="p-2">Table</div>
+                <div className="p-2">{t("Table")}</div>
                 {slots.map((s) => (
                   <div key={s} className="tabular border-l p-2 text-center">
                     {s % 1 ? "" : fmt(s)}
                   </div>
                 ))}
               </div>
-              {list.map((t) => (
+              {list.map((tk) => (
                 <div
-                  key={t.id}
+                  key={tk.id}
                   className="relative grid h-11 border-b last:border-0"
                   style={{
                     gridTemplateColumns: `72px repeat(${slots.length}, 1fr)`,
                   }}
                 >
                   <div className="flex items-center gap-1 p-2 text-sm font-medium">
-                    {t.code}
+                    {tk.code}
                     <span className="tabular text-xs font-normal text-muted-foreground">
-                      {t.capacity}
+                      {tk.capacity}
                     </span>
                   </div>
                   {slots.map((s) => (
                     <button
                       key={s}
-                      aria-label={`Reserve ${t.code} at ${fmt(s)}`}
+                      aria-label={t("Reserve {0} at {1}", { 0: tk.code, 1: fmt(s) })}
                       className="border-l hover:bg-accent/40"
                       onClick={() => {
                         if (!manage) return
                         setEdit(null)
-                        setTablePick({ code: t.code, start: s })
+                        setTablePick({ code: tk.code, start: s })
                         setOpen(true)
                       }}
                     />
                   ))}
                   {reservations
                     .filter(
-                      (r) => r.tableIds.includes(t.id) && r.status !== "Cancelled"
+                      (r) => r.tableIds.includes(tk.id) && r.status !== "Cancelled"
                     )
                     .map((r) => {
                       const cell = `((100% - 72px) / ${slots.length})`
@@ -365,7 +364,7 @@ export default function ReservationsPage() {
                             setEdit(r)
                             setOpen(true)
                           }}
-                          title={`${r.name} · ${r.party} pax · ${r.status}`}
+                          title={t("{0} · {1} pax · {2}", { 0: r.name, 1: r.party, 2: r.status })}
                           className={cn(
                             "absolute top-1 bottom-1 truncate rounded-md border px-1.5 text-left text-xs font-medium",
                             barTone[r.status]
@@ -384,14 +383,13 @@ export default function ReservationsPage() {
             </div>
           </div>
           <Panel
-            title="Waiting list"
-            description="Estimated from current table turn times"
+            title={t("Waiting list")}
+            description={t("Estimated from current table turn times")}
           >
             <ul className="divide-y text-sm">
               {waiting.length === 0 && (
                 <li className="py-3 text-muted-foreground">
-                  Nobody is waiting.
-                </li>
+                  {t("Nobody is waiting.")}</li>
               )}
               {waiting.map((w) => (
                 <li
@@ -401,18 +399,16 @@ export default function ReservationsPage() {
                   <span>
                     <span className="font-medium">{w.name}</span>{" "}
                     <span className="text-muted-foreground">
-                      · {w.party} pax
-                    </span>
+                      · {w.party} {t("pax")}</span>
                     <span className="tabular block text-xs text-muted-foreground">
-                      Added {w.added} · quoted {w.quoted} min
-                    </span>
+                      {t("Added")}{" "}{w.added} {t("· quoted")}{" "}{w.quoted} {t("min")}</span>
                   </span>
                   <span className="flex gap-1">
                     {w.status === "Waiting" ? (
                       <Button
                         size="icon-sm"
                         variant="outline"
-                        aria-label={`Notify ${w.name}`}
+                        aria-label={t("Notify {0}", { 0: w.name })}
                         onClick={() => waitAction(w, "notify", `${w.name} notified`)}
                       >
                         <BellRing />
@@ -420,7 +416,7 @@ export default function ReservationsPage() {
                     ) : (
                       <Button
                         size="icon-sm"
-                        aria-label={`Seat ${w.name}`}
+                        aria-label={t("Seat {0}", { 0: w.name })}
                         onClick={() => waitAction(w, "seat", `${w.name} seated`)}
                       >
                         <UserRoundCheck />
@@ -441,7 +437,7 @@ export default function ReservationsPage() {
           filters={[
             {
               key: "status",
-              label: "Status",
+              label: t("Status"),
               options: [
                 "Requested",
                 "Confirmed",
@@ -453,21 +449,21 @@ export default function ReservationsPage() {
             },
           ]}
           columns={[
-            { key: "name", header: "Customer" },
-            { key: "phone", header: "Phone" },
-            { key: "date", header: "Date" },
+            { key: "name", header: t("Customer") },
+            { key: "phone", header: t("Phone") },
+            { key: "date", header: t("Date") },
             {
               key: "start",
-              header: "Time",
+              header: t("Time"),
               align: "right",
               render: (r) => fmt(r.start),
             },
-            { key: "party", header: "Party", align: "right" },
-            { key: "table", header: "Table" },
-            { key: "notes", header: "Requests" },
+            { key: "party", header: t("Party"), align: "right" },
+            { key: "table", header: t("Table") },
+            { key: "notes", header: t("Requests") },
             {
               key: "status",
-              header: "Status",
+              header: t("Status"),
               render: (r) => <StatusBadge status={r.status} />,
             },
           ]}
@@ -479,19 +475,19 @@ export default function ReservationsPage() {
           exportName="waiting-list"
           rowActions={(w) => [
             {
-              label: "Notify",
+              label: t("Notify"),
               icon: BellRing,
               onClick: () => waitAction(w, "notify", `${w.name} notified`),
               hidden: () => !manage || w.status !== "Waiting",
             },
             {
-              label: "Seat",
+              label: t("Seat"),
               icon: UserRoundCheck,
               onClick: () => waitAction(w, "seat", `${w.name} seated`),
               hidden: () => !manage || w.status === "Seated" || w.status === "Left",
             },
             {
-              label: "Mark left",
+              label: t("Mark left"),
               icon: UserX,
               destructive: true,
               onClick: () => waitAction(w, "left", `${w.name} marked as left`),
@@ -499,14 +495,14 @@ export default function ReservationsPage() {
             },
           ]}
           columns={[
-            { key: "name", header: "Party" },
-            { key: "party", header: "Size", align: "right" },
-            { key: "phone", header: "Phone" },
-            { key: "added", header: "Added" },
-            { key: "quoted", header: "Quoted (min)", align: "right" },
+            { key: "name", header: t("Party") },
+            { key: "party", header: t("Size"), align: "right" },
+            { key: "phone", header: t("Phone") },
+            { key: "added", header: t("Added") },
+            { key: "quoted", header: t("Quoted (min)"), align: "right" },
             {
               key: "status",
-              header: "Status",
+              header: t("Status"),
               render: (r) => <StatusBadge status={r.status} />,
             },
           ]}
@@ -515,7 +511,7 @@ export default function ReservationsPage() {
       <RecordDialog
         open={open}
         onOpenChange={setOpen}
-        title={edit ? `Reservation · ${edit.name}` : "New reservation"}
+        title={edit ? t("Reservation · {0}", { 0: edit.name }) : t("New reservation")}
         fields={fields}
         wide
         initial={
@@ -537,7 +533,7 @@ export default function ReservationsPage() {
               }
         }
         onSubmit={async (v) => {
-          const table = tables.find((t) => t.code === v.table)
+          const table = tables.find((tk) => tk.code === v.table)
           const body = {
             guest_name: String(v.name),
             guest_phone: String(v.phone ?? "") || null,
@@ -553,31 +549,31 @@ export default function ReservationsPage() {
           } catch (e) {
             throw new Error(apiMessage(e))
           }
-          toast.success("Reservation saved")
+          toast.success(t("Reservation saved"))
           reload()
         }}
       />
       <RecordDialog
         open={waitOpen}
         onOpenChange={setWaitOpen}
-        title="Add to waiting list"
+        title={t("Add to waiting list")}
         fields={[
-          { name: "name", label: "Party name", required: true, half: true },
+          { name: "name", label: t("Party name"), required: true, half: true },
           {
             name: "party",
-            label: "Party size",
+            label: t("Party size"),
             type: "number",
             required: true,
             min: 1,
             half: true,
           },
-          { name: "phone", label: "Phone", type: "tel", half: true },
+          { name: "phone", label: t("Phone"), type: "tel", half: true },
           {
             name: "quoted",
-            label: "Quoted wait (min)",
+            label: t("Quoted wait (min)"),
             type: "number",
             half: true,
-            hint: "Leave empty to estimate from current table turn times",
+            hint: t("Leave empty to estimate from current table turn times"),
           },
         ]}
         initial={{}}
@@ -587,7 +583,7 @@ export default function ReservationsPage() {
               body: { party_name: String(v.name), party_size: Number(v.party), phone: String(v.phone ?? "") || undefined, quoted_minutes: v.quoted ? Number(v.quoted) : undefined },
             })
           ).then(() => {
-            toast.success("Added to waiting list")
+            toast.success(t("Added to waiting list"))
             reload()
           })
         }

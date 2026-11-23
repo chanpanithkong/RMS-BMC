@@ -1,4 +1,7 @@
+"use client"
+
 import { UtensilsCrossed } from "lucide-react"
+import { t } from "@/lib/i18n"
 
 export default function AuthLayout({
   children,
@@ -11,8 +14,7 @@ export default function AuthLayout({
         <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
           <UtensilsCrossed className="size-4" />
         </span>
-        Restaurant Management System
-      </div>
+        {t("Restaurant Management System")}</div>
       <div className="w-full max-w-sm">{children}</div>
     </div>
   )

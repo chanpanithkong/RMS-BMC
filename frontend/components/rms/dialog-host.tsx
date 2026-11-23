@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { FormRow, KV, SimpleSelect, opts } from "@/components/rms/kit"
+import { t } from "@/lib/i18n"
 
 interface ConfirmOptions {
   title: string
@@ -81,19 +82,19 @@ export function DialogHost() {
             <DialogDescription>{o.effect}</DialogDescription>
           </DialogHeader>
           {needs && (
-            <FormRow label="Reason" required error={error}>
+            <FormRow label={t("Reason")} required error={error}>
               {o.reasons ? (
                 <SimpleSelect
-                  aria-label="Reason"
+                  aria-label={t("Reason")}
                   value={reason}
                   onChange={setReason}
                   options={opts(...o.reasons)}
-                  placeholder="Select a reason…"
+                  placeholder={t("Select a reason…")}
                   invalid={!!error}
                 />
               ) : (
                 <Textarea
-                  aria-label="Reason"
+                  aria-label={t("Reason")}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   aria-invalid={!!error || undefined}
@@ -103,8 +104,7 @@ export function DialogHost() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={close}>
-              Keep as is
-            </Button>
+              {t("Keep as is")}</Button>
             <Button
               variant={o.destructive ? "destructive" : "default"}
               onClick={() => {
@@ -162,15 +162,13 @@ export function DialogHost() {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <ShieldCheck className="size-4 text-primary" />
-                Manager approval needed
-              </DialogTitle>
+                {t("Manager approval needed")}</DialogTitle>
               <DialogDescription>
-                The approver must be a different user from the requester.
-              </DialogDescription>
+                {t("The approver must be a different user from the requester.")}</DialogDescription>
             </DialogHeader>
             <KV items={rows} />
             {o.verify && (
-              <FormRow label="Approver username" required htmlFor="approver-user">
+              <FormRow label={t("Approver username")} required htmlFor="approver-user">
                 <Input
                   id="approver-user"
                   autoFocus
@@ -181,7 +179,7 @@ export function DialogHost() {
               </FormRow>
             )}
             <FormRow
-              label={o.verify ? "Approver PIN or password" : "Approver PIN"}
+              label={o.verify ? t("Approver PIN or password") : t("Approver PIN")}
               required
               error={error}
               htmlFor="approver-pin"
@@ -204,15 +202,14 @@ export function DialogHost() {
                   variant="outline"
                   onClick={() => {
                     close()
-                    toast.info("Approval request sent to managers")
+                    toast.info(t("Approval request sent to managers"))
                     o.onDeclined?.()
                   }}
                 >
-                  Send remote request
-                </Button>
+                  {t("Send remote request")}</Button>
               )}
               <Button type="submit" disabled={checking}>
-                {checking ? "Checking…" : "Approve"}
+                {checking ? t("Checking…") : t("Approve")}
               </Button>
             </DialogFooter>
           </form>

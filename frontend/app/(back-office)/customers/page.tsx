@@ -13,6 +13,7 @@ import * as cus from "@/lib/api/customers"
 import { can, useSession } from "@/lib/api/session"
 import { act, num, save, useApi } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
+import { t } from "@/lib/i18n"
 
 const LANG: Record<string, string> = { km: "Khmer", en: "English" }
 
@@ -34,26 +35,26 @@ export default function CustomersPage() {
 
   return (
     <Page>
-      <PageHeader title="Customers" description="Customer profiles, preferences and allergies, loyalty points and credit accounts." />
+      <PageHeader title={t("Customers")} description={t("Customer profiles, preferences and allergies, loyalty points and credit accounts.")} />
       <PageTabs
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: "customers", label: "Customers", count: rows.length },
-          { value: "credit", label: "Credit accounts", count: accts.data.length },
-          { value: "duplicates", label: "Possible duplicates", count: dupes.length || undefined },
+          { value: "customers", label: t("Customers"), count: rows.length },
+          { value: "credit", label: t("Credit accounts"), count: accts.data.length },
+          { value: "duplicates", label: t("Possible duplicates"), count: dupes.length || undefined },
         ]}
       />
       {tab === "customers" && (
         <>
-          {rows.some((c) => c.contact_masked) && <Notice tone="info">Phone numbers and emails are partly hidden for your role.</Notice>}
+          {rows.some((c) => c.contact_masked) && <Notice tone="info">{t("Phone numbers and emails are partly hidden for your role.")}</Notice>}
           <CrudTable
-            noun="Customer"
+            noun={t("Customer")}
             rows={rows}
             canAdd={manage}
             canEdit={manage}
             onRowClick={(c) => router.push(`/customers/${c.id}`)}
-            searchPlaceholder="Name, code or phone…"
+            searchPlaceholder={t("Name, code or phone…")}
             onSave={async (v, e) => {
               const body = {
                 name: v.name,
@@ -78,25 +79,25 @@ export default function CustomersPage() {
               }
               list.reload()
             }}
-            filters={[{ key: "classification", label: "Type", options: ["Regular", "VIP", "Corporate"] }]}
+            filters={[{ key: "classification", label: t("Type"), options: ["Regular", "VIP", "Corporate"] }]}
             columns={[
-              { key: "code", header: "Code" },
-              { key: "name", header: "Name", render: (c) => <span className="font-medium">{c.name}</span> },
-              { key: "phone", header: "Phone", render: (c) => c.phone ?? "—" },
-              { key: "classification", header: "Type", render: (c) => <StatusBadge status={c.classification} tone="neutral" /> },
-              { key: "loyalty_points", header: "Points", align: "right" },
-              { key: "allergy_notes", header: "Allergies", render: (c) => (c.allergy_notes ? <span className="text-danger">{c.allergy_notes}</span> : "—") },
-              { key: "no_show_count", header: "No-shows", align: "right" },
+              { key: "code", header: t("Code") },
+              { key: "name", header: t("Name"), render: (c) => <span className="font-medium">{c.name}</span> },
+              { key: "phone", header: t("Phone"), render: (c) => c.phone ?? "—" },
+              { key: "classification", header: t("Type"), render: (c) => <StatusBadge status={c.classification} tone="neutral" /> },
+              { key: "loyalty_points", header: t("Points"), align: "right" },
+              { key: "allergy_notes", header: t("Allergies"), render: (c) => (c.allergy_notes ? <span className="text-danger">{c.allergy_notes}</span> : "—") },
+              { key: "no_show_count", header: t("No-shows"), align: "right" },
             ]}
             fields={[
-              { name: "name", label: "Name", required: true },
-              { name: "phone", label: "Phone", type: "tel", half: true },
-              { name: "email", label: "Email", type: "email", half: true },
-              { name: "lang", label: "Language", type: "select", options: ["Khmer", "English"], half: true },
-              { name: "classification", label: "Type", type: "select", options: ["Regular", "VIP", "Corporate"], half: true },
-              { name: "preferences", label: "Preferences" },
-              { name: "allergy", label: "Allergies", hint: "Shown on the POS when the customer is attached" },
-              { name: "consent", label: "Agrees to marketing messages", type: "switch" },
+              { name: "name", label: t("Name"), required: true },
+              { name: "phone", label: t("Phone"), type: "tel", half: true },
+              { name: "email", label: t("Email"), type: "email", half: true },
+              { name: "lang", label: t("Language"), type: "select", options: ["Khmer", "English"], half: true },
+              { name: "classification", label: t("Type"), type: "select", options: ["Regular", "VIP", "Corporate"], half: true },
+              { name: "preferences", label: t("Preferences") },
+              { name: "allergy", label: t("Allergies"), hint: t("Shown on the POS when the customer is attached") },
+              { name: "consent", label: t("Agrees to marketing messages"), type: "switch" },
             ]}
             toForm={(c) => ({
               name: c.name,
@@ -108,7 +109,7 @@ export default function CustomersPage() {
               allergy: c.allergy_notes ?? "",
               consent: c.consent_marketing,
             })}
-            extraActions={(c) => [{ label: "Open", icon: Eye, onClick: () => router.push(`/customers/${c.id}`) }]}
+            extraActions={(c) => [{ label: t("Open"), icon: Eye, onClick: () => router.push(`/customers/${c.id}`) }]}
           />
         </>
       )}
@@ -116,73 +117,72 @@ export default function CustomersPage() {
         <DataTable
           rows={accts.data.map((a) => ({ ...a, limit: num(a.credit_limit), bal: num(a.balance), avail: num(a.available), over: num(a.overdue) }))}
           exportName="credit-accounts"
-          emptyTitle="No credit accounts"
+          emptyTitle={t("No credit accounts")}
           toolbar={
             can(me, "credit.manage") && (
               <button className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground" onClick={() => setOpenAcct(true)}>
-                Open account
-              </button>
+                {t("Open account")}</button>
             )
           }
           columns={[
-            { key: "account_no", header: "Account" },
-            { key: "customer_name", header: "Customer" },
-            { key: "company_name", header: "Company", render: (a) => a.company_name ?? "—" },
-            { key: "limit", header: "Limit", align: "right", render: (a) => usd(a.limit) },
-            { key: "bal", header: "Balance", align: "right", render: (a) => usd(a.bal) },
-            { key: "avail", header: "Available", align: "right", render: (a) => usd(a.avail) },
-            { key: "over", header: "Overdue", align: "right", render: (a) => <span className={a.over > 0 ? "text-danger" : ""}>{usd(a.over)}</span> },
-            { key: "terms_days", header: "Terms", render: (a) => `${a.terms_days} days` },
-            { key: "status", header: "Status", render: (a) => <StatusBadge status={a.status} /> },
+            { key: "account_no", header: t("Account") },
+            { key: "customer_name", header: t("Customer") },
+            { key: "company_name", header: t("Company"), render: (a) => a.company_name ?? "—" },
+            { key: "limit", header: t("Limit"), align: "right", render: (a) => usd(a.limit) },
+            { key: "bal", header: t("Balance"), align: "right", render: (a) => usd(a.bal) },
+            { key: "avail", header: t("Available"), align: "right", render: (a) => usd(a.avail) },
+            { key: "over", header: t("Overdue"), align: "right", render: (a) => <span className={a.over > 0 ? "text-danger" : ""}>{usd(a.over)}</span> },
+            { key: "terms_days", header: t("Terms"), render: (a) => `${a.terms_days} days` },
+            { key: "status", header: t("Status"), render: (a) => <StatusBadge status={a.status} /> },
           ]}
           rowActions={(a) => [
-            { label: "Record payment", icon: CircleDollarSign, hidden: () => !can(me, "credit.settle") || num(a.balance) <= 0, onClick: () => setSettleFor(a) },
+            { label: t("Record payment"), icon: CircleDollarSign, hidden: () => !can(me, "credit.settle") || num(a.balance) <= 0, onClick: () => setSettleFor(a) },
             a.status === "Active"
               ? {
-                  label: "Suspend",
+                  label: t("Suspend"),
                   icon: Ban,
                   destructive: true,
                   hidden: () => !can(me, "credit.manage"),
-                  onClick: () => void act(() => cus.updateAccount(a.id, { status: "Suspended" }), `${a.account_no} suspended`, accts.reload),
+                  onClick: () => void act(() => cus.updateAccount(a.id, { status: "Suspended" }), t("{0} suspended", { 0: a.account_no }), accts.reload),
                 }
               : {
-                  label: "Reactivate",
+                  label: t("Reactivate"),
                   icon: Check,
                   hidden: () => !can(me, "credit.manage") || a.status === "Closed",
-                  onClick: () => void act(() => cus.updateAccount(a.id, { status: "Active" }), `${a.account_no} reactivated`, accts.reload),
+                  onClick: () => void act(() => cus.updateAccount(a.id, { status: "Active" }), t("{0} reactivated", { 0: a.account_no }), accts.reload),
                 },
           ]}
         />
       )}
       {tab === "duplicates" && (
         <>
-          <Notice tone="warning">These records share a phone number. Merging moves the other record&apos;s orders and points here and retires it. It is audited.</Notice>
+          <Notice tone="warning">{t("These records share a phone number. Merging moves the other record's orders and points here and retires it. It is audited.")}</Notice>
           <DataTable
             rows={dupes}
             exportName="duplicates"
-            emptyTitle="No possible duplicates"
+            emptyTitle={t("No possible duplicates")}
             columns={[
-              { key: "group", header: "Phone" },
-              { key: "code", header: "Code" },
-              { key: "name", header: "Name" },
-              { key: "loyalty_points", header: "Points", align: "right" },
+              { key: "group", header: t("Phone") },
+              { key: "code", header: t("Code") },
+              { key: "name", header: t("Name") },
+              { key: "loyalty_points", header: t("Points"), align: "right" },
             ]}
             rowActions={(c) => [
               {
-                label: "Keep this record and merge the others",
+                label: t("Keep this record and merge the others"),
                 icon: Merge,
                 hidden: () => !manage,
                 onClick: () =>
                   confirmAction({
-                    title: `Keep ${c.name} (${c.code})?`,
-                    effect: `${c.others.map((o) => `${o.name} (${o.code})`).join(", ")} will be merged into it.`,
-                    confirmLabel: "Merge",
+                    title: t("Keep {0} ({1})?", { 0: c.name, 1: c.code }),
+                    effect: t("{0} will be merged into it.", { 0: c.others.map((o) => `${o.name} (${o.code})`).join(", ") }),
+                    confirmLabel: t("Merge"),
                     onConfirm: () =>
                       void act(
                         async () => {
                           for (const o of c.others) await cus.merge(c.id, o.id)
                         },
-                        "Records merged",
+                        t("Records merged"),
                         list.reload
                       ),
                   }),
@@ -194,17 +194,17 @@ export default function CustomersPage() {
       <RecordDialog
         open={!!settleFor}
         onOpenChange={(o) => !o && setSettleFor(null)}
-        title={`Payment on ${settleFor?.account_no ?? ""}`}
-        description={settleFor ? `${settleFor.customer_name}: balance ${usd(num(settleFor.balance))}. The oldest charges are settled first.` : undefined}
+        title={t("Payment on {0}", { 0: settleFor?.account_no ?? "" })}
+        description={settleFor ? t("{0}: balance {1}. The oldest charges are settled first.", { 0: settleFor.customer_name, 1: usd(num(settleFor.balance)) }) : undefined}
         fields={[
-          { name: "amount", label: "Amount (USD)", type: "number", min: 0.01, required: true, half: true },
-          { name: "method", label: "Method", type: "select", options: ["CASH_USD", "BANK_TRANSFER", "KHQR", "CARD"], required: true, half: true },
-          { name: "ref", label: "Reference" },
+          { name: "amount", label: t("Amount (USD)"), type: "number", min: 0.01, required: true, half: true },
+          { name: "method", label: t("Method"), type: "select", options: ["CASH_USD", "BANK_TRANSFER", "KHQR", "CARD"], required: true, half: true },
+          { name: "ref", label: t("Reference") },
         ]}
         initial={{ method: "BANK_TRANSFER" }}
         onSubmit={(v) =>
           save(() => cus.settle(settleFor!.id, { amount: String(v.amount), method: String(v.method), reference: String(v.ref ?? "") || undefined })).then(() => {
-            toast.success("Payment recorded")
+            toast.success(t("Payment recorded"))
             accts.reload()
           })
         }
@@ -212,15 +212,15 @@ export default function CustomersPage() {
       <RecordDialog
         open={openAcct}
         onOpenChange={setOpenAcct}
-        title="Open credit account"
-        description="Charges are due after the payment terms. Over the limit or when overdue, a manager must approve each charge."
+        title={t("Open credit account")}
+        description={t("Charges are due after the payment terms. Over the limit or when overdue, a manager must approve each charge.")}
         fields={[
-          { name: "customer", label: "Customer", type: "select", options: rows.map((c) => `${c.name} (${c.code})`), required: true },
-          { name: "company", label: "Company name", half: true },
-          { name: "contact", label: "Billing contact", half: true },
-          { name: "limit", label: "Credit limit (USD)", type: "number", min: 0, required: true, half: true },
-          { name: "terms", label: "Payment terms (days)", type: "number", min: 0, half: true, hint: "Empty = default from settings" },
-          { name: "notes", label: "Notes" },
+          { name: "customer", label: t("Customer"), type: "select", options: rows.map((c) => `${c.name} (${c.code})`), required: true },
+          { name: "company", label: t("Company name"), half: true },
+          { name: "contact", label: t("Billing contact"), half: true },
+          { name: "limit", label: t("Credit limit (USD)"), type: "number", min: 0, required: true, half: true },
+          { name: "terms", label: t("Payment terms (days)"), type: "number", min: 0, half: true, hint: t("Empty = default from settings") },
+          { name: "notes", label: t("Notes") },
         ]}
         onSubmit={(v) => {
           const c = rows.find((x) => `${x.name} (${x.code})` === v.customer)!

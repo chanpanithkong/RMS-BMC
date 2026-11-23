@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 import { FormRow, Notice } from "@/components/rms/kit"
 import { api } from "@/lib/api/client"
 import { apiMessage } from "@/lib/api/use-api"
+import { t } from "@/lib/i18n"
 
 /** Target of the reset email: /reset-password?token=… (the token works once and expires). */
 function ResetForm() {
@@ -36,20 +37,20 @@ function ResetForm() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Choose a new password</CardTitle>
-        <CardDescription>At least 10 characters, and not your username.</CardDescription>
+        <CardTitle>{t("Choose a new password")}</CardTitle>
+        <CardDescription>{t("At least 10 characters, and not your username.")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3">
         {!token ? (
-          <Notice tone="danger">This link is incomplete. Ask for a new reset link.</Notice>
+          <Notice tone="danger">{t("This link is incomplete. Ask for a new reset link.")}</Notice>
         ) : done ? (
-          <Notice tone="success">Password updated. Sign in with your new password.</Notice>
+          <Notice tone="success">{t("Password updated. Sign in with your new password.")}</Notice>
         ) : (
           <form className="grid gap-3" onSubmit={(e) => void submit(e)}>
-            <FormRow label="New password" required htmlFor="n">
+            <FormRow label={t("New password")} required htmlFor="n">
               <Input id="n" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
             </FormRow>
-            <FormRow label="Confirm new password" required htmlFor="a">
+            <FormRow label={t("Confirm new password")} required htmlFor="a">
               <Input id="a" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
             </FormRow>
             {error && (
@@ -58,12 +59,12 @@ function ResetForm() {
               </p>
             )}
             <Button type="submit" className="h-10" disabled={busy}>
-              {busy ? "Saving…" : "Set password"}
+              {busy ? t("Saving…") : t("Set password")}
             </Button>
           </form>
         )}
         <Link href={done ? "/login" : "/forgot-password"} className="text-center text-sm underline-offset-4 hover:underline">
-          {done ? "Sign in" : "Ask for a new link"}
+          {done ? t("Sign in") : t("Ask for a new link")}
         </Link>
       </CardContent>
     </Card>

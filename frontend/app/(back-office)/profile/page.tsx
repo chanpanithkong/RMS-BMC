@@ -2,15 +2,16 @@
 
 import { KV, LinkButton, Notice, Page, PageHeader, Panel } from "@/components/rms/kit"
 import { useSession } from "@/lib/api/session"
+import { t } from "@/lib/i18n"
 
 export default function ProfilePage() {
   const { me } = useSession()
   if (!me) return null
   return (
     <Page>
-      <PageHeader title="My profile" description="Your account, roles and branches." />
+      <PageHeader title={t("My profile")} description={t("Your account, roles and branches.")} />
       <div className="grid max-w-3xl items-start gap-4 md:grid-cols-2">
-        <Panel title="Account">
+        <Panel title={t("Account")}>
           <KV
             items={[
               ["Name", me.full_name],
@@ -23,11 +24,10 @@ export default function ProfilePage() {
           />
           <div className="mt-3 flex gap-2">
             <LinkButton href="/change-password" variant="outline">
-              Change password
-            </LinkButton>
+              {t("Change password")}</LinkButton>
           </div>
         </Panel>
-        <Panel title="Contact and language">
+        <Panel title={t("Contact and language")}>
           <KV
             items={[
               ["Email", me.email ?? "—"],
@@ -35,8 +35,7 @@ export default function ProfilePage() {
             ]}
           />
           <Notice tone="info" className="mt-3">
-            Ask an administrator to change your contact details or PIN (Users &amp; roles).
-          </Notice>
+            {t("Ask an administrator to change your contact details or PIN (Users & roles).")}</Notice>
         </Panel>
       </div>
     </Page>

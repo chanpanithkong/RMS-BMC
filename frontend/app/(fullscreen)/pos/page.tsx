@@ -72,6 +72,7 @@ import { api } from "@/lib/api/client"
 import * as cus from "@/lib/api/customers"
 import { useApi } from "@/lib/api/use-api"
 import { cn } from "@/lib/utils"
+import { t, tv } from "@/lib/i18n"
 
 const typeLabels: Record<OrderType, string> = {
   DINE_IN: "Dine-in",
@@ -114,11 +115,10 @@ function ProductTile({ item, onAdd }: { item: MenuItem; onAdd: () => void }) {
         {itemIcon(item)}
         {off ? (
           <span className="rounded bg-danger-soft px-1.5 text-xs font-medium text-danger">
-            Sold out
-          </span>
+            {t("Sold out")}</span>
         ) : (
           (item.groups.length > 0 || item.variants || item.combo) && (
-            <span className="text-[11px] text-muted-foreground">{item.combo ? "set" : "options"}</span>
+            <span className="text-[11px] text-muted-foreground">{item.combo ? t("set") : t("options")}</span>
           )
         )}
       </span>
@@ -242,7 +242,7 @@ function PosScreen() {
   const ensureOrder = async (): Promise<string> => {
     if (orderId) return orderId
     creating.current ??= (async () => {
-      const table = tables.find((t) => t.code === tableCode)
+      const table = tables.find((tk) => tk.code === tableCode)
       const o = await pos.createOrder(type, {
         tableId: table?.id,
         tableTag: table ? undefined : tableCode,
@@ -268,32 +268,30 @@ function PosScreen() {
     if (!order || !pending.length) return
     if (type === "DINE_IN" && !order.table && !tableCode) {
       setDialog("table")
-      return toast.info("Choose a table first")
+      return toast.info(t("Choose a table first"))
     }
     if (payFirst && totals!.balance > 0) {
       setDialog("pay")
-      return toast.info("Pay-first mode: take payment before sending")
+      return toast.info(t("Pay-first mode: take payment before sending"))
     }
     void act(async () => {
       const n = await pos.send(order.id)
-      toast.success(`${n} item(s) sent to kitchen`)
+      toast.success(t("{0} item(s) sent to kitchen", { 0: n }))
     })
   }
   const voidLine = (l: OrderLine) => {
     const prepared = l.status === "In Preparation" || l.status === "Ready"
     confirmAction({
-      title: `Cancel ${l.name}?`,
-      effect: prepared
-        ? "This item is already being prepared. It will be recorded as waste and needs manager approval."
-        : "The kitchen will see this item struck through on its ticket.",
+      title: t("Cancel {0}?", { 0: l.name }),
+      effect: prepared ? t("This item is already being prepared. It will be recorded as waste and needs manager approval.") : t("The kitchen will see this item struck through on its ticket."),
       reasons: voidReasons,
       destructive: true,
-      confirmLabel: "Cancel item",
+      confirmLabel: t("Cancel item"),
       onConfirm: (reason) =>
         // The backend decides whether a manager must approve (BR-012) and asks for it.
         void act(async () => {
           await pos.voidLine(order!.id, l, reason)
-          toast.success("Item cancelled; kitchen notified")
+          toast.success(t("Item cancelled; kitchen notified"))
         }),
     })
   }
@@ -303,9 +301,7 @@ function PosScreen() {
       {!online && (
         <div className="flex items-center justify-center gap-2 bg-warning-soft py-1 text-sm font-medium text-warning">
           <WifiOff className="size-4" />
-          Offline: orders and cash are queued on this device and will sync when
-          you reconnect.
-        </div>
+          {t("Offline: orders and cash are queued on this device and will sync when you reconnect.")}</div>
       )}
       {/* Top bar */}
       <header className="flex flex-wrap items-center gap-2 border-b bg-background p-2">
@@ -313,7 +309,7 @@ function PosScreen() {
           href="/"
           variant="outline"
           size="icon-lg"
-          aria-label="Back office menu"
+          aria-label={t("Back office menu")}
         >
           <MenuIcon />
         </LinkButton>
@@ -325,14 +321,14 @@ function PosScreen() {
           }}
         >
           <TabsList className="h-11!">
-            {(Object.keys(typeLabels) as OrderType[]).map((t) => (
+            {(Object.keys(typeLabels) as OrderType[]).map((tk) => (
               <TabsTrigger
-                key={t}
-                value={t}
+                key={tk}
+                value={tk}
                 disabled={!!order}
                 className="px-3"
               >
-                {typeLabels[t]}
+                {tv(typeLabels[tk])}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -344,10 +340,10 @@ function PosScreen() {
               className="h-11"
               onClick={() => setDialog("table")}
             >
-              Table {order?.table ?? tableCode ?? "—"}
+              {t("Table")}{" "}{order?.table ?? tableCode ?? "—"}
             </Button>
             <div className="flex items-center gap-1 text-sm">
-              <span className="sr-only">Guests</span>
+              <span className="sr-only">{t("Guests")}</span>
               <QuantityStepper
                 value={guests}
                 onChange={(n) => {
@@ -356,16 +352,16 @@ function PosScreen() {
                 }}
                 min={1}
                 size="lg"
-                label="guests"
+                label={t("guests")}
               />
-              <span className="text-xs text-muted-foreground">guests</span>
+              <span className="text-xs text-muted-foreground">{t("guests")}</span>
             </div>
           </>
         ) : (
           <Input
-            aria-label="Pickup name"
+            aria-label={t("Pickup name")}
             className="h-11 w-40"
-            placeholder={type === "TAKEAWAY" ? "Pickup name" : "Customer phone"}
+            placeholder={type === "TAKEAWAY" ? t("Pickup name") : t("Customer phone")}
             value={pickup}
             onChange={(e) => setPickup(e.target.value)}
             onBlur={() => {
@@ -380,7 +376,7 @@ function PosScreen() {
           onClick={() => setDialog("customer")}
         >
           <UserPlus />
-          {order?.customer ?? "Customer"}
+          {order?.customer ?? t("Customer")}
         </Button>
         <div className="relative min-w-40 flex-1">
           <Search
@@ -388,9 +384,9 @@ function PosScreen() {
             aria-hidden
           />
           <Input
-            aria-label="Search menu"
+            aria-label={t("Search menu")}
             className="h-11 pl-9"
-            placeholder="Search name, ខ្មែរ, code or scan barcode"
+            placeholder={t("Search name, ខ្មែរ, code or scan barcode")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -401,7 +397,7 @@ function PosScreen() {
           onClick={() => setDialog("orders")}
         >
           <ClipboardList />
-          Orders{" "}
+          {t("Orders")}{" "}
           <span className="tabular rounded bg-muted px-1 text-xs">
             {held.length + open.length}
           </span>
@@ -412,20 +408,20 @@ function PosScreen() {
             "flex h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-medium",
             online ? "text-success" : "text-warning"
           )}
-          aria-label="Toggle connection (demo)"
+          aria-label={t("Toggle connection (demo)")}
         >
           {online ? (
             <Wifi className="size-4" />
           ) : (
             <WifiOff className="size-4" />
           )}
-          {online ? "Online" : "Offline"}
+          {online ? t("Online") : t("Offline")}
         </button>
         <LinkButton
           href="/lock"
           variant="ghost"
           className="h-11"
-          aria-label="Lock and switch user"
+          aria-label={t("Lock and switch user")}
         >
           <Lock />
           {userName.split(" ")[0]}
@@ -436,10 +432,10 @@ function PosScreen() {
         {/* Products */}
         <section
           className="flex min-h-0 flex-1 flex-col md:flex-row"
-          aria-label="Menu"
+          aria-label={t("Menu")}
         >
           <nav
-            aria-label="Categories"
+            aria-label={t("Categories")}
             className="flex shrink-0 gap-1.5 overflow-x-auto border-b bg-background p-2 md:w-36 md:flex-col md:overflow-y-auto md:border-r md:border-b-0"
           >
             {categories.map((c) => (
@@ -474,7 +470,7 @@ function PosScreen() {
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {shown.length === 0 ? (
               <p className="p-8 text-center text-muted-foreground">
-                No items match “{search}”.
+                {t("No items match “")}{search}”.
               </p>
             ) : (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
@@ -489,15 +485,15 @@ function PosScreen() {
         {/* Current order */}
         <aside
           className="flex max-h-[55svh] w-full shrink-0 flex-col border-t bg-background lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l"
-          aria-label="Current order"
+          aria-label={t("Current order")}
         >
           <div className="flex items-center justify-between border-b p-3">
             <div>
               <p className="font-semibold">
-                {order ? `Order ${order.no}` : "New order"}
+                {order ? t("Order {0}", { 0: order.no }) : t("New order")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {typeLabels[order?.type ?? type]} · {branch}
+                {tv(typeLabels[order?.type ?? type])} · {branch}
                 {order && ` · ${kitchenStatus(order)}`}
               </p>
             </div>
@@ -509,13 +505,12 @@ function PosScreen() {
                     checked={payFirst}
                     onChange={(e) => setPayFirst(e.target.checked)}
                   />
-                  Pay first
-                </label>
+                  {t("Pay first")}</label>
               )}
               <Button
                 variant="ghost"
                 size="icon-lg"
-                aria-label="New order"
+                aria-label={t("New order")}
                 onClick={reset}
               >
                 <Plus />
@@ -525,8 +520,7 @@ function PosScreen() {
           <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
             {lines.length === 0 && (
               <li className="p-10 text-center text-sm text-muted-foreground">
-                Tap a menu item to start this order.
-              </li>
+                {t("Tap a menu item to start this order.")}</li>
             )}
             {shownLines.map((l) => (
               <li
@@ -574,12 +568,12 @@ function PosScreen() {
                     )}
                     {l.seat && (
                       <span className="block text-xs text-muted-foreground">
-                        Seat {l.seat}
+                        {t("Seat")}{" "}{l.seat}
                       </span>
                     )}
                     {l.discount && (
                       <span className="block text-xs text-success">
-                        Discount{" "}
+                        {t("Discount")}{" "}
                         {l.discount.kind === "percent"
                           ? `${l.discount.value}%`
                           : usd(l.discount.value)}
@@ -600,7 +594,7 @@ function PosScreen() {
                   ) : (
                     <>
                       <span className="tabular text-xs text-muted-foreground">
-                        Qty {l.qty}
+                        {t("Qty")}{" "}{l.qty}
                       </span>
                       <StatusBadge status={l.status} />
                     </>
@@ -612,42 +606,42 @@ function PosScreen() {
           {totals && lines.length > 0 && (
             <dl className="tabular space-y-0.5 border-t p-3 text-sm">
               <div className="flex justify-between">
-                <dt>Subtotal</dt>
+                <dt>{t("Subtotal")}</dt>
                 <dd>{usd(totals.gross)}</dd>
               </div>
               {totals.itemDiscounts + totals.orderDiscount > 0 && (
                 <div className="flex justify-between text-success">
-                  <dt>Discounts</dt>
+                  <dt>{t("Discounts")}</dt>
                   <dd>−{usd(totals.itemDiscounts + totals.orderDiscount)}</dd>
                 </div>
               )}
               {totals.service > 0 && (
                 <div className="flex justify-between">
-                  <dt>Service charge</dt>
+                  <dt>{t("Service charge")}</dt>
                   <dd>{usd(totals.service)}</dd>
                 </div>
               )}
               <div className="flex justify-between">
-                <dt>Tax</dt>
+                <dt>{t("Tax")}</dt>
                 <dd>{usd(totals.tax)}</dd>
               </div>
               {totals.deliveryFee > 0 && (
                 <div className="flex justify-between">
-                  <dt>Delivery fee</dt>
+                  <dt>{t("Delivery fee")}</dt>
                   <dd>{usd(totals.deliveryFee)}</dd>
                 </div>
               )}
               <div className="flex justify-between pt-1 text-lg font-bold">
-                <dt>Total</dt>
+                <dt>{t("Total")}</dt>
                 <dd>{usd(totals.total)}</dd>
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
-                <dt>Total KHR</dt>
+                <dt>{t("Total KHR")}</dt>
                 <dd>{khr(toKhr(totals.total))}</dd>
               </div>
               {totals.paid > 0 && (
                 <div className="flex justify-between font-medium">
-                  <dt>Balance</dt>
+                  <dt>{t("Balance")}</dt>
                   <dd>{usd(totals.balance)}</dd>
                 </div>
               )}
@@ -660,9 +654,7 @@ function PosScreen() {
               onClick={send}
             >
               <Send />
-              {busy
-                ? "Sending…"
-                : `Send${pending.length ? ` (${pending.reduce((s, l) => s + l.qty, 0)})` : ""}`}
+              {busy ? t("Sending…") : t("Send{0}", { 0: pending.length ? ` (${pending.reduce((s, l) => s + l.qty, 0)})` : "" })}
             </Button>
             <Button
               variant="outline"
@@ -674,8 +666,7 @@ function PosScreen() {
               }}
             >
               <Pause />
-              Hold
-            </Button>
+              {t("Hold")}</Button>
             <Button
               variant="outline"
               className="h-11"
@@ -683,8 +674,7 @@ function PosScreen() {
               onClick={() => setDialog("split")}
             >
               <Split />
-              Split
-            </Button>
+              {t("Split")}</Button>
             <Button
               variant="outline"
               className="h-11"
@@ -692,8 +682,7 @@ function PosScreen() {
               onClick={() => setDialog("discount")}
             >
               <BadgePercent />
-              Disc.
-            </Button>
+              {t("Disc.")}</Button>
             <Button
               variant="outline"
               className="h-11"
@@ -701,13 +690,12 @@ function PosScreen() {
               onClick={() =>
                 void act(async () => {
                   await pos.printBill(order!.id)
-                  toast.success("Bill printed")
+                  toast.success(t("Bill printed"))
                 })
               }
             >
               <ReceiptText />
-              Bill
-            </Button>
+              {t("Bill")}</Button>
             <Button
               variant="outline"
               className="h-11"
@@ -715,8 +703,7 @@ function PosScreen() {
               onClick={() => setDialog("transfer")}
             >
               <ArrowLeftRight />
-              Move
-            </Button>
+              {t("Move")}</Button>
             <Button
               variant="secondary"
               className="h-11 font-semibold"
@@ -724,17 +711,14 @@ function PosScreen() {
               onClick={() => setDialog("pay")}
             >
               <CircleDollarSign />
-              Pay
-            </Button>
+              {t("Pay")}</Button>
           </div>
           {!session && (
             <Notice tone="danger" className="m-2 mt-0">
-              No cashier session is open.{" "}
+              {t("No cashier session is open.")}{" "}
               <a className="underline" href="/shifts">
-                Open one
-              </a>{" "}
-              to take cash.
-            </Notice>
+                {t("Open one")}</a>{" "}
+              {t("to take cash.")}</Notice>
           )}
         </aside>
       </div>
@@ -758,7 +742,7 @@ function PosScreen() {
             if (payFirst && pending.length && fresh.total)
               void act(async () => {
                 const n = await pos.send(order.id)
-                if (n) toast.success(`${n} item(s) sent to kitchen`)
+                if (n) toast.success(t("{0} item(s) sent to kitchen", { 0: n }))
               })
           }}
         />
@@ -775,7 +759,7 @@ function PosScreen() {
           open={dialog === "discount"}
           onClose={() => setDialog(null)}
           base={totals.gross - totals.itemDiscounts}
-          title={`order ${order.no}`}
+          title={t("order {0}", { 0: order.no })}
           current={order.discount}
           onApply={(d) => void act(() => pos.setDiscount(order.id, order, d))}
           onRemove={() => void act(() => pos.setDiscount(order.id, order, undefined))}
@@ -807,14 +791,12 @@ function PosScreen() {
               <DialogHeader>
                 <DialogTitle>{editing.name}</DialogTitle>
                 <DialogDescription>
-                  {editing.status === "Pending"
-                    ? "Not sent yet, so it can be changed freely."
-                    : "Already sent: it can't be edited in place. Cancel it and add a new item."}
+                  {editing.status === "Pending" ? t("Not sent yet, so it can be changed freely.") : t("Already sent: it can't be edited in place. Cancel it and add a new item.")}
                 </DialogDescription>
               </DialogHeader>
               {editing.status === "Pending" && (
                 <>
-                  <FormRow label="Kitchen note" htmlFor="l-note">
+                  <FormRow label={t("Kitchen note")} htmlFor="l-note">
                     <Input
                       id="l-note"
                       key={editing.id}
@@ -825,11 +807,11 @@ function PosScreen() {
                       }}
                     />
                   </FormRow>
-                  <FormRow label="Seat">
+                  <FormRow label={t("Seat")}>
                     <QuantityStepper
                       value={editing.seat ?? 1}
                       min={1}
-                      label="seat"
+                      label={t("seat")}
                       onChange={(s) =>
                         void act(() => pos.setLine(order!.id, editing.id, { seat: s }))
                       }
@@ -848,8 +830,7 @@ function PosScreen() {
                       }}
                     >
                       <BadgePercent />
-                      Item discount
-                    </Button>
+                      {t("Item discount")}</Button>
                     <Button
                       variant="destructive"
                       onClick={() => {
@@ -857,8 +838,7 @@ function PosScreen() {
                         setDialog(null)
                       }}
                     >
-                      Remove
-                    </Button>
+                      {t("Remove")}</Button>
                   </>
                 )}
                 {!["Pending", "Cancelled", "Served", "Collected"].includes(
@@ -872,10 +852,9 @@ function PosScreen() {
                     }}
                   >
                     <Ban />
-                    Cancel item
-                  </Button>
+                    {t("Cancel item")}</Button>
                 )}
-                <Button onClick={() => setDialog(null)}>Done</Button>
+                <Button onClick={() => setDialog(null)}>{t("Done")}</Button>
               </DialogFooter>
             </>
           )}
@@ -889,61 +868,56 @@ function PosScreen() {
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {dialog === "transfer"
-                ? `Move order from ${order?.table}`
-                : "Choose a table"}
+              {dialog === "transfer" ? t("Move order from {0}", { 0: order?.table }) : t("Choose a table")}
             </DialogTitle>
             <DialogDescription>
-              {dialog === "transfer"
-                ? "Only available tables can receive a transfer."
-                : "Pick a table, or enter a table tag for counter service."}
+              {dialog === "transfer" ? t("Only available tables can receive a transfer.") : t("Pick a table, or enter a table tag for counter service.")}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {tables
               .filter(
-                (t) =>
-                  !t.outOfService &&
-                  (dialog === "table" || t.state === "Available")
+                (tk) =>
+                  !tk.outOfService &&
+                  (dialog === "table" || tk.state === "Available")
               )
-              .map((t) => (
+              .map((tk) => (
                 <button
-                  key={t.id}
+                  key={tk.id}
                   onClick={() => {
                     if (dialog === "transfer") {
                       setDialog(null)
                       return void act(async () => {
-                        await pos.transfer(order!.id, t.id)
-                        setTableCode(t.code)
-                        toast.success(`Moved to ${t.code}`)
+                        await pos.transfer(order!.id, tk.id)
+                        setTableCode(tk.code)
+                        toast.success(t("Moved to {0}", { 0: tk.code }))
                       })
                     }
-                    if (t.orderId && t.state !== "Available") {
-                      const o = orders.find((x) => x.id === t.orderId)
+                    if (tk.orderId && tk.state !== "Available") {
+                      const o = orders.find((x) => x.id === tk.orderId)
                       if (o) {
                         setOrderId(o.id)
                         setType("DINE_IN")
-                        setTableCode(t.code)
+                        setTableCode(tk.code)
                         setGuests(o.guests)
                         return setDialog(null)
                       }
                     }
                     // The table is seated when the order is created on it (or moved to it).
-                    setTableCode(t.code)
-                    if (order) void act(() => pos.transfer(order.id, t.id))
+                    setTableCode(tk.code)
+                    if (order) void act(() => pos.transfer(order.id, tk.id))
                     setDialog(null)
                   }}
                   className="touch-target rounded-lg border p-2 text-left hover:border-primary"
                 >
-                  <span className="block font-semibold">{t.code}</span>
+                  <span className="block font-semibold">{tk.code}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {t.state} · {t.capacity} seats
-                  </span>
+                    {tk.state} · {tk.capacity} {t("seats")}</span>
                 </button>
               ))}
           </div>
           {dialog === "table" && (
-            <FormRow label="Table tag (counter mode)" htmlFor="tag">
+            <FormRow label={t("Table tag (counter mode)")} htmlFor="tag">
               <Input
                 id="tag"
                 placeholder="e.g. 42"
@@ -965,26 +939,24 @@ function PosScreen() {
       >
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Orders</DialogTitle>
+            <DialogTitle>{t("Orders")}</DialogTitle>
             <DialogDescription>
-              Resume a held order or open a running one.
-            </DialogDescription>
+              {t("Resume a held order or open a running one.")}</DialogDescription>
           </DialogHeader>
           <Tabs defaultValue={held.length ? "held" : "open"}>
             <TabsList>
               <TabsTrigger value="held" className="px-3">
-                Held ({held.length})
+                {t("Held (")}{held.length})
               </TabsTrigger>
               <TabsTrigger value="open" className="px-3">
-                Open ({open.length})
+                {t("Open (")}{open.length})
               </TabsTrigger>
             </TabsList>
             {(["held", "open"] as const).map((k) => (
               <TabsContent key={k} value={k} className="mt-2 grid gap-1.5">
                 {(k === "held" ? held : open).length === 0 && (
                   <p className="p-6 text-center text-sm text-muted-foreground">
-                    No {k} orders.
-                  </p>
+                    {t("No")}{" "}{k} {t("orders.")}</p>
                 )}
                 {(k === "held" ? held : open).map((o) => (
                   <button
@@ -1005,7 +977,7 @@ function PosScreen() {
                         {o.held ??
                           (o.table
                             ? `Table ${o.table}`
-                            : (o.pickup ?? typeLabels[o.type]))}
+                            : (o.pickup ?? tv(typeLabels[o.type])))}
                       </span>
                     </span>
                     <span className="flex items-center gap-3 text-sm">
@@ -1030,18 +1002,17 @@ function PosScreen() {
       >
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Hold order</DialogTitle>
+            <DialogTitle>{t("Hold order")}</DialogTitle>
             <DialogDescription>
-              Park this order and resume it from the Orders list.
-            </DialogDescription>
+              {t("Park this order and resume it from the Orders list.")}</DialogDescription>
           </DialogHeader>
-          <FormRow label="Label" htmlFor="hold">
+          <FormRow label={t("Label")} htmlFor="hold">
             <Input
               id="hold"
               autoFocus
               value={holdLabel}
               onChange={(e) => setHoldLabel(e.target.value)}
-              placeholder="e.g. Man in blue shirt"
+              placeholder={t("e.g. Man in blue shirt")}
             />
           </FormRow>
           <DialogFooter>
@@ -1051,12 +1022,11 @@ function PosScreen() {
                   await pos.hold(order!.id, holdLabel || "Held order")
                   reset()
                   setDialog(null)
-                  toast.success("Order held")
+                  toast.success(t("Order held"))
                 })
               }
             >
-              Hold
-            </Button>
+              {t("Hold")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1067,22 +1037,20 @@ function PosScreen() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Attach customer</DialogTitle>
+            <DialogTitle>{t("Attach customer")}</DialogTitle>
             <DialogDescription>
-              Orders can stay anonymous unless the order type needs contact
-              details.
-            </DialogDescription>
+              {t("Orders can stay anonymous unless the order type needs contact details.")}</DialogDescription>
           </DialogHeader>
           <Input
-            aria-label="Search customers"
-            placeholder="Name, code or phone"
+            aria-label={t("Search customers")}
+            placeholder={t("Name, code or phone")}
             value={custQ}
             onChange={(e) => setCustQ(e.target.value)}
           />
           <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border">
             {customerHits.data.length === 0 && (
               <li className="p-3 text-sm text-muted-foreground">
-                {custQ.trim().length < 2 ? "Type at least 2 characters." : "No customers found."}
+                {custQ.trim().length < 2 ? t("Type at least 2 characters.") : t("No customers found.")}
               </li>
             )}
             {customerHits.data.map((c) => (
@@ -1114,8 +1082,7 @@ function PosScreen() {
           </ul>
           <DialogFooter>
             <Button variant="outline" onClick={() => router.push("/customers")}>
-              Register new customer
-            </Button>
+              {t("Register new customer")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

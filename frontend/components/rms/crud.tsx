@@ -23,6 +23,7 @@ import {
 } from "@/components/rms/data-table"
 import { FormRow, SimpleSelect, opts } from "@/components/rms/kit"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 export type FieldValue = string | boolean
 export interface Field {
@@ -107,7 +108,7 @@ export function RecordForm({
                     value={String(v)}
                     onChange={(x) => setValue(f.name, x)}
                     options={opts(...(f.options ?? []))}
-                    placeholder="Select…"
+                    placeholder={t("Select…")}
                     invalid={!!errors[f.name]}
                   />
                 ) : f.type === "textarea" ? (
@@ -258,10 +259,9 @@ export function RecordDialog({
               variant="outline"
               onClick={() => onOpenChange(false)}
             >
-              Cancel
-            </Button>
+              {t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Saving…" : submitLabel}
+              {busy ? t("Saving…") : submitLabel}
             </Button>
           </DialogFooter>
         </form>
@@ -351,12 +351,12 @@ export function CrudTable<T extends { id: string }>({
             )}
           </>
         }
-        emptyTitle={`No ${noun.toLowerCase()} records`}
+        emptyTitle={t("No {0} records", { 0: noun.toLowerCase() })}
         rowActions={(row) => [
           ...(canEdit
             ? [
                 {
-                  label: "Edit",
+                  label: t("Edit"),
                   icon: Pencil,
                   onClick: (r: T) => {
                     setEditing(r)
@@ -376,9 +376,7 @@ export function CrudTable<T extends { id: string }>({
         open={open}
         onOpenChange={setOpen}
         title={
-          editing
-            ? `Edit ${noun.toLowerCase()}`
-            : (addLabel ?? `New ${noun.toLowerCase()}`)
+          editing ? t("Edit {0}", { 0: noun.toLowerCase() }) : (addLabel ?? `New ${noun.toLowerCase()}`)
         }
         description={description}
         fields={fields}
