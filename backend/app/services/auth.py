@@ -28,8 +28,26 @@ def _issue(db: Session, user: User, ip: str | None, user_agent: str | None, devi
     return {"access_token": access, "token_type": "bearer", "expires_in": expires_in, "refresh_token": refresh, "must_change_password": user.must_change_password}
 
 
-def login(db: Session, username: str, password: str, ip: str | None, user_agent: str | None) -> dict:
+def _record_failure(db: Session, user: User, username: str, event: str, ip: str | None) -> None:
+    """Counts a wrong password or PIN toward the shared lockout and commits, since the caller then answers 401."""
     s = get_settings()
+    now = utcnow()
+    window_start = now - timedelta(minutes=s.LOCKOUT_WINDOW_MINUTES)
+    if user.first_failed_at is None or user.first_failed_at < window_start:
+        user.first_failed_at, user.failed_attempts = now, 0
+    user.failed_attempts += 1
+    _event(db, user, username, event, ip)
+    if user.failed_attempts >= s.LOCKOUT_MAX_ATTEMPTS:
+        user.locked_until = now + timedelta(minutes=s.LOCKOUT_DURATION_MINUTES)
+        user.failed_attempts, user.first_failed_at = 0, None
+        _event(db, user, username, "Lockout", ip)
+        audit(db, None, "auth.lockout", "User", user.id, after={"locked_until": user.locked_until}, branch_id=user.branches[0].id if user.branches else None)
+        if user.branches:
+            notify_permission(db, user.branches[0].id, "users.manage", "System", "Account locked", f"{user.username} was locked after repeated failed sign-ins.", "/users")
+    db.commit()
+
+
+def login(db: Session, username: str, password: str, ip: str | None, user_agent: str | None) -> dict:
     now = utcnow()
     user = db.scalar(select(User).where((User.username.ilike(username)) | (User.email.ilike(username))).with_for_update())
     generic = Unauthorized("Username or password is incorrect.", code="INVALID_CREDENTIALS")
@@ -43,20 +61,7 @@ def login(db: Session, username: str, password: str, ip: str | None, user_agent:
         _event(db, user, username, "LoginLocked", ip)
         raise AppError("ACCOUNT_LOCKED", "Too many failed attempts. Try again later or ask an administrator to unlock the account.", 423)
     if not verify_secret(password, user.password_hash):
-        window_start = now - timedelta(minutes=s.LOCKOUT_WINDOW_MINUTES)
-        if user.first_failed_at is None or user.first_failed_at < window_start:
-            user.first_failed_at, user.failed_attempts = now, 0
-        user.failed_attempts += 1
-        _event(db, user, username, "LoginFailed", ip)
-        if user.failed_attempts >= s.LOCKOUT_MAX_ATTEMPTS:
-            user.locked_until = now + timedelta(minutes=s.LOCKOUT_DURATION_MINUTES)
-            user.failed_attempts, user.first_failed_at = 0, None
-            _event(db, user, username, "Lockout", ip)
-            audit(db, None, "auth.lockout", "User", user.id, after={"locked_until": user.locked_until}, branch_id=user.branches[0].id if user.branches else None)
-            if user.branches:
-                notify_permission(db, user.branches[0].id, "users.manage", "System", "Account locked", f"{user.username} was locked after repeated failed sign-ins.", "/users")
-        # Failed attempts must persist even though we answer 401.
-        db.commit()
+        _record_failure(db, user, username, "LoginFailed", ip)
         raise generic
     user.failed_attempts, user.first_failed_at, user.locked_until, user.last_login_at = 0, None, None, now
     _event(db, user, username, "Login", ip)
@@ -64,18 +69,37 @@ def login(db: Session, username: str, password: str, ip: str | None, user_agent:
     return _issue(db, user, ip, user_agent)
 
 
-def pin_login(db: Session, device_token: str, username: str, pin: str, ip: str | None) -> dict:
-    """§14.2: PIN only valid on a registered device of the user's branch."""
-    device = db.scalar(select(Device).where(Device.token_hash == token_digest(device_token), Device.status == "Active"))
-    user = db.scalar(select(User).where(User.username.ilike(username)))
-    if device is None or user is None or user.status != "Active" or not verify_secret(pin, user.pin_hash) or device.branch_id not in {b.id for b in user.branches}:
+def pin_login(db: Session, device_token: str | None, username: str, pin: str, ip: str | None) -> dict:
+    """Quick user switch by username and personal PIN. A device token is optional: when sent, it must be an active
+    device of one of the user's branches and is recorded on the session. PIN failures share the password lockout."""
+    now = utcnow()
+    generic = Unauthorized("Username or PIN is incorrect.", code="INVALID_PIN")
+    user = db.scalar(select(User).where(User.username.ilike(username)).with_for_update())
+    if user is None or user.status != "Active":
         _event(db, user, username, "PinFailed", ip)
         db.commit()
-        raise Unauthorized("PIN not accepted on this device.", code="INVALID_PIN")
-    device.last_seen_at = utcnow()
-    _event(db, user, username, "PinSwitch", ip, device.name)
-    audit(db, None, "auth.pin_switch", "User", user.id, actor_id=user.id, branch_id=device.branch_id)
-    return _issue(db, user, ip, None, device.id)
+        raise generic
+    if user.locked_until and user.locked_until > now:
+        _event(db, user, username, "LoginLocked", ip)
+        db.commit()
+        raise AppError("ACCOUNT_LOCKED", "Too many failed attempts. Try again later or ask an administrator to unlock the account.", 423)
+    device = None
+    if device_token:
+        device = db.scalar(select(Device).where(Device.token_hash == token_digest(device_token), Device.status == "Active"))
+        if device is None or device.branch_id not in {b.id for b in user.branches}:
+            _event(db, user, username, "PinFailed", ip)
+            db.commit()
+            raise Unauthorized("This device is not registered for your branch.", code="DEVICE_NOT_ALLOWED")
+    if not verify_secret(pin, user.pin_hash):
+        _record_failure(db, user, username, "PinFailed", ip)
+        raise generic
+    user.failed_attempts, user.first_failed_at, user.locked_until, user.last_login_at = 0, None, None, now
+    branch_id = device.branch_id if device else (user.branches[0].id if user.branches else None)
+    if device:
+        device.last_seen_at = now
+    _event(db, user, username, "PinSwitch", ip, device.name if device else None)
+    audit(db, None, "auth.pin_switch", "User", user.id, actor_id=user.id, branch_id=branch_id)
+    return _issue(db, user, ip, None, device.id if device else None)
 
 
 def refresh(db: Session, refresh_token: str, ip: str | None, user_agent: str | None) -> dict:

@@ -86,11 +86,11 @@ export async function signIn(username: string, password: string): Promise<Me> {
 export const reloadMe = () => loadMe()
 
 /**
- * Quick user switch on a registered shared terminal (FR-USER-007): the device token identifies the terminal,
- * the PIN the person. The backend refuses unregistered or revoked devices.
+ * Quick user switch on a shared terminal by username and personal PIN. Wrong PINs count toward the same lockout
+ * as wrong passwords.
  */
-export async function pinSignIn(deviceToken: string, username: string, pin: string): Promise<Me> {
-  const t = await api<{ access_token: string }>("POST", "/auth/pin-login", { body: { device_token: deviceToken, username, pin } })
+export async function pinSignIn(username: string, pin: string): Promise<Me> {
+  const t = await api<{ access_token: string }>("POST", "/auth/pin-login", { body: { username, pin } })
   setAccessToken(t.access_token)
   restoring = null
   return loadMe()

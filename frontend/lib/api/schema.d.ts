@@ -7191,7 +7191,7 @@ export interface components {
         /** PinLoginIn */
         PinLoginIn: {
             /** Device Token */
-            device_token: string;
+            device_token?: string | null;
             /** Username */
             username: string;
             /** Pin */

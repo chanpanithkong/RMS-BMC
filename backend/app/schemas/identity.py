@@ -14,7 +14,7 @@ class LoginIn(Strict):
 
 
 class PinLoginIn(Strict):
-    device_token: str
+    device_token: str | None = None
     username: str
     pin: str = Field(pattern=r"^\d{4,6}$")
 

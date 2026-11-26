@@ -35,7 +35,7 @@ def login(body: LoginIn, request: Request, response: Response, db: DbSession):
     return result
 
 
-@router.post("/pin-login", response_model=TokenOut, summary="Quick PIN switch on a registered POS/KDS device")
+@router.post("/pin-login", response_model=TokenOut, summary="Quick user switch by username and PIN (device token optional)")
 def pin_login(body: PinLoginIn, request: Request, response: Response, db: DbSession):
     result = svc.pin_login(db, body.device_token, body.username, body.pin, _client(request)[0])
     _set_refresh_cookie(response, result.pop("refresh_token"))
