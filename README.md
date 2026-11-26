@@ -20,7 +20,7 @@ python -m scripts.seed --demo --admin-password "<10+ characters>"
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Or the whole backend stack with Docker from this folder: `docker compose up -d --build` (copy `.env.example` to `.env` first).
+Or the whole stack with Docker from this folder: `docker compose --env-file backend/.env up -d --build` (configure `backend/.env` first; see `backend/.env.example`).
 
 Docs: [implementation plan](docs/IMPLEMENTATION_PLAN.md), [frontend integration](docs/FRONTEND_INTEGRATION.md), [requirements traceability](docs/TRACEABILITY.md).
 

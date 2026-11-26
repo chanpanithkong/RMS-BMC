@@ -157,11 +157,10 @@ celery -A app.workers.celery_app worker -B -l info
 
 ## Run with Docker
 
-From the repository root:
+From the repository root, configure `backend/.env` first (see `backend/.env.example`), then run:
 
 ```bash
-cp .env.example .env        # set DB_PASSWORD and JWT_SECRET_KEY
-docker compose up -d --build
+docker compose --env-file backend/.env up -d --build
 ```
 
 Services: `db` (PostgreSQL 16, data in the `pgdata` volume), `redis`, `api` (runs migrations and the reference seed, then serves on `${API_PORT:-8000}`), and `worker` (Celery with beat). All have health checks, and containers reach each other by service name. The database port isn't published, because a local PostgreSQL usually holds 5432; uncomment `ports` in `docker-compose.yml` to reach it on 5434.
@@ -169,7 +168,7 @@ Services: `db` (PostgreSQL 16, data in the `pgdata` volume), `redis`, `api` (run
 To create the first administrator in the container:
 
 ```bash
-docker compose exec api python -m scripts.seed --demo --admin-password "<password>"
+docker compose --env-file backend/.env exec api python -m scripts.seed --demo --admin-password "<password>"
 ```
 
 ## API documentation and conventions
