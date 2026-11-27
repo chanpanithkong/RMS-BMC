@@ -165,11 +165,26 @@ docker compose --env-file backend/.env up -d --build
 
 Services: `db` (PostgreSQL 16, data in the `pgdata` volume), `redis`, `api` (runs migrations and the reference seed, then serves on `${API_PORT:-8000}`), and `worker` (Celery with beat). All have health checks, and containers reach each other by service name. The database port isn't published, because a local PostgreSQL usually holds 5432; uncomment `ports` in `docker-compose.yml` to reach it on 5434.
 
-To create the first administrator in the container:
+Uploaded files (expense receipts) and background report files live in `/app/uploads`, which is the `uploads` volume shared by `api` and `worker`. It survives recreating the containers, but it isn't part of a database dump: back up both together.
+
+To create the first administrator in the container (the startup seed never creates one, so there is no default password):
 
 ```bash
 docker compose --env-file backend/.env exec api python -m scripts.seed --demo --admin-password "<password>"
 ```
+
+### Backup and restore
+
+Back up the database with `pg_dump` in the `db` container and copy the file out (in Windows PowerShell 5.1 don't redirect `docker exec … >` into a file: it re-encodes binary output), and archive `/app/uploads` from the `api` container:
+
+```bash
+docker compose --env-file backend/.env exec -T db pg_dump -U postgres -d restaurant_management_db -Fc -f /tmp/rms-backup.dump
+docker cp "$(docker compose --env-file backend/.env ps -q db):/tmp/rms-backup.dump" ./db.dump
+docker compose --env-file backend/.env exec -T api tar czf /tmp/uploads.tgz -C /app/uploads .
+docker cp "$(docker compose --env-file backend/.env ps -q api):/tmp/uploads.tgz" ./uploads.tgz
+```
+
+To restore: stop `web`, `worker` and `api`; in the `db` container run `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` and `pg_restore --no-owner --no-acl --exit-on-error`; start `api`; replace `/app/uploads` from the archive; start `worker` and `web`. Restore with the same or a newer `api` image than the one that made the backup: on start the API upgrades an older database, but an older image can't run a newer one. The deployment folder for the prebuilt images has `backup.ps1` and `restore.ps1` that do these steps with checks (version, a safety backup first, typed confirmation). Keep `.env` (DB_PASSWORD, JWT_SECRET_KEY) safe separately; it isn't in the backup.
 
 ## API documentation and conventions
 

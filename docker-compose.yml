@@ -41,6 +41,10 @@ services:
       REDIS_URL: redis://redis:6379/0
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
+    # Expense receipts and background report files. Shared with the worker (it writes the report files the API serves)
+    # and kept when containers are recreated; back it up together with the database.
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -51,6 +55,8 @@ services:
     build: ./backend
     command: celery -A app.workers.celery_app worker -B -l info
     environment: *backend-env
+    volumes:
+      - uploads:/app/uploads
     depends_on:
       api:
         condition: service_healthy
@@ -75,3 +81,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:
