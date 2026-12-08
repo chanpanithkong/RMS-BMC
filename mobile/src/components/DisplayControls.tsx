@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Check, Palette, Type } from 'lucide-react';
+import { Check, Palette } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import {
   FONT_SCALES,
@@ -11,7 +11,7 @@ import {
 
 export function DisplayControls() {
   const { t } = useI18n();
-  const { themeColor, setThemeColor, fontScale, setFontScale, stepFontScale } =
+  const { themeColor, setThemeColor, fontScale, setFontScale } =
     useThemePreferences();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -43,48 +43,8 @@ export function DisplayControls() {
   }, [open]);
 
   return (
-    <div ref={containerRef} className="relative inline-flex items-center gap-1.5">
-      {/* Inline Font Resize pill beside Locale */}
-      <div
-        role="group"
-        aria-label={t('Font Size')}
-        className="inline-flex items-center p-0.5 rounded-xl border border-zinc-200 bg-white shadow-2xs"
-      >
-        <span className="pl-2 pr-1 text-zinc-400 hidden sm:inline-flex">
-          <Type className="w-3.5 h-3.5" />
-        </span>
-        <button
-          type="button"
-          onClick={() => stepFontScale(-1)}
-          disabled={fontScale === 'sm'}
-          title={t('Decrease font size')}
-          aria-label={t('Decrease font size')}
-          className="min-h-[34px] px-2 py-1 rounded-lg text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
-        >
-          A-
-        </button>
-        <button
-          type="button"
-          onClick={() => setFontScale('md')}
-          title={t('Reset font size')}
-          aria-label={t('Reset font size')}
-          className="hidden sm:inline-flex min-h-[34px] px-1.5 py-1 rounded-lg font-mono text-[11px] font-semibold text-zinc-600 hover:bg-zinc-100 transition-colors tabular-nums"
-        >
-          {activeFont.shortLabel}
-        </button>
-        <button
-          type="button"
-          onClick={() => stepFontScale(1)}
-          disabled={fontScale === 'xl'}
-          title={t('Increase font size')}
-          aria-label={t('Increase font size')}
-          className="min-h-[34px] px-2 py-1 rounded-lg text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-950 disabled:opacity-35 disabled:hover:bg-transparent transition-colors"
-        >
-          A+
-        </button>
-      </div>
-
-      {/* Theme Color Swatch Button + Popover */}
+    <div ref={containerRef} className="relative inline-flex items-center">
+      {/* Theme Color & Font Size Button + Popover */}
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
