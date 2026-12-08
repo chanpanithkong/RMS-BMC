@@ -178,6 +178,7 @@ function toMenu(feed: { categories: Schemas["CategoryOut"][]; items: Schemas["Me
       desc: i.description ?? "",
       sku: i.barcode ?? undefined,
       channels: i.channels,
+      photo: i.image_url ?? undefined,
       variantIds,
       regularPrice: variants[0]?.regular_price ? num(variants[0].regular_price) : undefined,
       priceList: variants[0]?.price_list ?? undefined,

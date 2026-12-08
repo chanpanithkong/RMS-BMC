@@ -30,7 +30,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Quick PIN switch on a registered POS/KDS device */
+        /** Quick user switch by username and PIN (device token optional) */
         post: operations["pin_login_api_v1_auth_pin_login_post"];
         delete?: never;
         options?: never;
@@ -82,6 +82,23 @@ export interface paths {
         /** Me */
         get: operations["me_api_v1_auth_me_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me/language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save my interface language (English or Khmer) */
+        put: operations["set_my_language_api_v1_auth_me_language_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -464,6 +481,41 @@ export interface paths {
         get: operations["get_combo_slots_api_v1_menu_items__item_id__combo_slots_get"];
         /** Replace a combo's slots (FR-MENU-005); orders already placed keep their items */
         put: operations["set_combo_slots_api_v1_menu_items__item_id__combo_slots_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu-items/{item_id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add or replace the photo: JPG, PNG or WebP up to 10 MB */
+        post: operations["upload_photo_api_v1_menu_items__item_id__photo_post"];
+        /** Remove the photo */
+        delete: operations["remove_photo_api_v1_menu_items__item_id__photo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/menu/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A menu photo. Public: customers see the same photos on the online menu */
+        get: operations["menu_photo_api_v1_media_menu__name__get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -946,6 +998,23 @@ export interface paths {
         put?: never;
         /** Start, ready, recall or serve one item (BR-007) */
         post: operations["item_status_api_v1_kitchen_items__item_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/kitchen/tickets/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bumped (finished) tickets of a business day, newest first, with preparation time */
+        get: operations["ticket_history_api_v1_kitchen_tickets_history_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1906,7 +1975,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Configure a station (FR-CFG-009) */
+        /** Configure a station (FR-CFG-009); settings or kitchen managers */
         post: operations["add_station_api_v1_kitchen_stations_post"];
         delete?: never;
         options?: never;
@@ -2464,6 +2533,40 @@ export interface paths {
         post?: never;
         /** Delete Shift */
         delete: operations["delete_shift_api_v1_shift_schedules__shift_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My employee record, shifts (last 7 and next 14 days), attendance (14 days) and clock state */
+        get: operations["my_work_api_v1_me_work_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/clock-{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clock myself in or out (FR-STAFF-004) */
+        post: operations["my_clock_api_v1_me_clock__action__post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5317,6 +5420,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_upload_photo_api_v1_menu_items__item_id__photo_post */
+        Body_upload_photo_api_v1_menu_items__item_id__photo_post: {
+            /** File */
+            file: string;
+        };
         /** BranchIn */
         BranchIn: {
             /** Code */
@@ -6126,6 +6234,11 @@ export interface components {
              * @default false
              */
             track_expiry: boolean;
+            /**
+             * Default Location Id
+             * @description Where sales take this ingredient from; without one, the branch's first location by name
+             */
+            default_location_id?: string | null;
         };
         /** IngredientOut */
         IngredientOut: {
@@ -6157,6 +6270,8 @@ export interface components {
             track_expiry: boolean;
             /** Is Active */
             is_active: boolean;
+            /** Default Location Id */
+            default_location_id?: string | null;
         };
         /** IngredientPatch */
         IngredientPatch: {
@@ -6172,6 +6287,11 @@ export interface components {
             reorder_qty?: number | string | null;
             /** Is Active */
             is_active?: boolean | null;
+            /**
+             * Default Location Id
+             * @description Send null to clear
+             */
+            default_location_id?: string | null;
         };
         /** IntegrityOut */
         IntegrityOut: {
@@ -6264,6 +6384,14 @@ export interface components {
             seat_no?: number | null;
             /** Note */
             note?: string | null;
+        };
+        /** LanguageIn */
+        LanguageIn: {
+            /**
+             * Preferred Language
+             * @enum {string}
+             */
+            preferred_language: "en" | "km";
         };
         /** LineIn */
         LineIn: {
@@ -9215,6 +9343,42 @@ export interface operations {
             };
         };
     };
+    set_my_language_api_v1_auth_me_language_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-branch-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LanguageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     change_password_api_v1_auth_password_change_post: {
         parameters: {
             query?: never;
@@ -10271,6 +10435,107 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ComboSlotOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_photo_api_v1_menu_items__item_id__photo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-branch-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_photo_api_v1_menu_items__item_id__photo_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_photo_api_v1_menu_items__item_id__photo_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-branch-id"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    menu_photo_api_v1_media_menu__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -11471,6 +11736,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticket_history_api_v1_kitchen_tickets_history_get: {
+        parameters: {
+            query?: {
+                business_date?: string | null;
+                station_code?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+                "x-branch-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -15350,6 +15651,72 @@ export interface operations {
             };
             path: {
                 shift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_work_api_v1_me_work_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-branch-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_clock_api_v1_me_clock__action__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-branch-id"?: string | null;
+            };
+            path: {
+                action: "in" | "out";
             };
             cookie?: never;
         };

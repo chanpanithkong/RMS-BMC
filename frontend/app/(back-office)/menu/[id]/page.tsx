@@ -11,6 +11,7 @@ import { RecordForm, validateFields, type Field, type FieldValue } from "@/compo
 import { DataTable } from "@/components/rms/data-table"
 import { LinkButton, Notice, Page, PageHeader, PageTabs, Panel, StatusBadge, useTab } from "@/components/rms/kit"
 import { ComboSlotsEditor } from "@/components/rms/combo-slots"
+import { PhotoField } from "@/components/rms/item-photo"
 import * as menu from "@/lib/api/menu"
 import { apiMessage, num, useApi } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
@@ -96,6 +97,7 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
   )
   const [groups, setGroups] = React.useState<string[]>(item?.modifier_groups.map((g) => g.id) ?? [])
   const [channels, setChannels] = React.useState<string[]>(item?.channels ?? ["POS"])
+  const [photo, setPhoto] = React.useState<File | null | undefined>(undefined)
   const [dirty, setDirty] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
 
@@ -146,7 +148,10 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
       const before = item?.modifier_groups.map((g) => g.id).sort().join() ?? ""
       if (groups.slice().sort().join() !== before) await menu.attachGroups(itemId!, groups)
       setDirty(false)
-      toast.success(t("Menu item saved"))
+      // Last, so a rejected photo never loses the other changes.
+      const photoError = photo === undefined ? null : await (photo ? menu.uploadPhoto(itemId!, photo) : menu.removePhoto(itemId!)).then(() => null, apiMessage)
+      if (photoError) toast.error(t("The item was saved, but not its photo. {0}", { 0: photoError }))
+      else toast.success(t("Menu item saved"))
       router.push("/menu")
     } catch (e) {
       toast.error(apiMessage(e))
@@ -195,6 +200,17 @@ function Editor({ data }: { data: Awaited<ReturnType<typeof loadEditor>> }) {
               setDirty(true)
             }}
           />
+          <div className="mt-5 grid gap-2">
+            <p className="text-sm font-medium">{t("Photo")}</p>
+            <PhotoField
+              current={item?.image_url}
+              value={photo}
+              onChange={(v) => {
+                setPhoto(v)
+                setDirty(true)
+              }}
+            />
+          </div>
         </Panel>
       )}
       {tab === "variants" && (

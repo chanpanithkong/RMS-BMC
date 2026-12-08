@@ -14,6 +14,7 @@ export interface PublicItem {
   name_en: string
   name_km: string | null
   description: string | null
+  image_url?: string | null
   category_id: string
   category_name_en: string
   modifier_groups: { id: string; name_en: string; name_km: string | null; min_select: number; max_select: number; modifiers: { id: string; name_en: string; price_delta: string; is_active: boolean }[] }[]
@@ -166,6 +167,7 @@ export function loadPublicMenu(m: PublicMenu) {
       tax: "",
       desc: i.description ?? "",
       channels: ["Online"],
+      photo: i.image_url ?? undefined,
       variantIds: Object.fromEntries(i.variants.map((v) => [v.name_en, v.id])),
       combo: comboOf(i.combo_slots),
     }

@@ -27,6 +27,7 @@ def _test_url() -> str:
 
 TEST_URL = _test_url()
 os.environ["DATABASE_URL"] = TEST_URL  # app settings now point at the test DB only
+os.environ["REDIS_URL"] = ""  # events are delivered in-process; a Redis address from .env (Docker only) would lose them and hang the tests
 os.environ.setdefault("APP_ENV", "test")
 
 from fastapi.testclient import TestClient  # noqa: E402

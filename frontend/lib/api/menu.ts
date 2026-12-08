@@ -33,6 +33,7 @@ export interface ApiItem {
   station_code: string | null
   tax_profile_id: string
   barcode: string | null
+  image_url: string | null
   channels: string[]
   is_active: boolean
   version: number
@@ -126,6 +127,12 @@ export const setAvailability = (id: string, available: boolean) =>
 export const deactivateItem = (id: string) => api("DELETE", `/menu-items/${id}`)
 export const updateItem = (id: string, patch: Record<string, unknown>) => api<ApiItem>("PATCH", `/menu-items/${id}`, { body: patch })
 export const createItem = (body: Record<string, unknown>) => api<ApiItem>("POST", "/menu-items", { body })
+export const uploadPhoto = (id: string, file: File) => {
+  const form = new FormData()
+  form.append("file", file)
+  return api<ApiItem>("POST", `/menu-items/${id}/photo`, { body: form })
+}
+export const removePhoto = (id: string) => api<ApiItem>("DELETE", `/menu-items/${id}/photo`)
 export const attachGroups = (id: string, groupIds: string[]) => api("PUT", `/menu-items/${id}/modifier-groups`, { body: { group_ids: groupIds } })
 /** New price for a variant, effective now (earlier prices stay in history, BR-048). */
 export const addPrice = (itemId: string, variantId: string, price: number) =>

@@ -22,6 +22,7 @@ import * as menu from "@/lib/api/menu"
 import { act, num, save, useApi } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
 import { t } from "@/lib/i18n"
+import { ItemPhoto } from "@/components/rms/item-photo"
 
 const stations = ["Hot", "Cold", "Beverage", "Dessert", "Bar", "None"]
 
@@ -111,6 +112,7 @@ export default function MenuPage() {
               header: t("Name"),
               render: (m) => (
                 <span>
+                  <ItemPhoto src={m.raw.image_url} className="mr-2 inline-block size-8 rounded object-cover align-middle" />
                   <span className="font-medium">{m.name}</span>{" "}
                   <span className="text-muted-foreground">{m.km}</span>
                 </span>

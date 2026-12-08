@@ -23,4 +23,13 @@ export const KM7: Record<string, string> = {
   "Purchasing Officer": "មន្ត្រីទិញ",
   "Accountant": "គណនេយ្យករ",
   "Auditor": "សវនករ",
+  "Photo": "រូបថត",
+  "Choose photo": "ជ្រើសរើសរូបថត",
+  "Replace photo": "ប្តូររូបថត",
+  "Remove photo": "ដករូបថតចេញ",
+  "Show photos": "បង្ហាញរូបថត",
+  "Hide photos": "លាក់រូបថត",
+  "The photo is larger than 10 MB.": "រូបថតធំជាង 10 MB។",
+  "JPG, PNG or WebP up to 10 MB. On a phone you can take the photo. It is saved with the item.": "JPG, PNG ឬ WebP រហូតដល់ 10 MB។ នៅលើទូរស័ព្ទ អ្នកអាចថតរូបបាន។ រូបថតត្រូវបានរក្សាទុកជាមួយមុខម្ហូប។",
+  "The item was saved, but not its photo. {0}": "មុខម្ហូបត្រូវបានរក្សាទុក ប៉ុន្តែរូបថតមិនត្រូវបានរក្សាទុកទេ។ {0}",
 }

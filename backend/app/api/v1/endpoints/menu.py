@@ -1,7 +1,8 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import delete, func, or_, select
 
 from app.core.dependencies import Ctx, require
@@ -11,7 +12,7 @@ from app.models import (ItemModifierGroup, KitchenStation, MenuCategory, MenuIte
 from app.schemas.common import Message, Page
 from app.schemas.menu import (ComboSlotOut, ComboSlotsIn, AttachGroupsIn, AvailabilityIn, AvailabilityOut, CategoryIn, CategoryOut, MenuItemIn, MenuItemOut, MenuItemUpdate, ModifierGroupIn,
                               ModifierGroupOut, PriceIn, PriceListIn, PriceListOut, PriceListPatch, PriceOut, ScheduleIn, ScheduleOut)
-from app.services import combos
+from app.services import combos, photos
 from app.services import menu as svc
 from app.services.platform import audit
 from app.utils.timeutil import utcnow
@@ -153,6 +154,33 @@ def update_item(item_id: uuid.UUID, body: MenuItemUpdate, ctx: Manage):
     ctx.db.flush()
     audit(ctx.db, ctx, "menu.item_update", "MenuItem", item.id, before=before, after=data)
     return item_out(ctx, item)
+
+
+def _set_photo(ctx: Ctx, item: MenuItem, url: str | None, tasks: BackgroundTasks) -> dict:
+    old, item.image_url = item.image_url, url
+    ctx.db.flush()
+    audit(ctx.db, ctx, "menu.item_photo", "MenuItem", item.id, before={"image_url": old}, after={"image_url": url})
+    tasks.add_task(photos.remove, old)  # runs after the commit, so a failed request never loses the current photo
+    return item_out(ctx, item)
+
+
+@router.post("/menu-items/{item_id}/photo", response_model=MenuItemOut, summary="Add or replace the photo: JPG, PNG or WebP up to 10 MB")
+def upload_photo(item_id: uuid.UUID, ctx: Manage, tasks: BackgroundTasks, file: UploadFile = File(...)):
+    item = _item(ctx, item_id)
+    return _set_photo(ctx, item, photos.save(file.file), tasks)
+
+
+@router.delete("/menu-items/{item_id}/photo", response_model=MenuItemOut, summary="Remove the photo")
+def remove_photo(item_id: uuid.UUID, ctx: Manage, tasks: BackgroundTasks):
+    return _set_photo(ctx, _item(ctx, item_id), None, tasks)
+
+
+@router.get("/media/menu/{name}", response_class=FileResponse, summary="A menu photo. Public: customers see the same photos on the online menu")
+def menu_photo(name: str):
+    path = photos.path_of(name)
+    if path is None:
+        raise NotFound("Photo")
+    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
 
 
 @router.delete("/menu-items/{item_id}", response_model=Message, summary="Deactivate (ordered items are never deleted, FR-MENU-011)")

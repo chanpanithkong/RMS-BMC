@@ -47,7 +47,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-MENU-013 | MENU | Should | The system shall allow assignment of menu items to branches and to channels (POS, online, delivery platforms). | Partial | AT-MENU-108 |
 | FR-MENU-014 | MENU | Should | The system shall require approval for price changes when price-approval is enabled, and apply approved changes… | Not started | AT-MENU-109 |
 | FR-MENU-015 | MENU | Could | The system shall allow bulk import and export of menu items and prices from a template spreadsheet with row-le… | Not started | AT-MENU-110 |
-| FR-POS-001 | POS | Must | The system shall provide a POS screen with a category bar, product grid with images and prices, search box and… | Done | AT-POS-01 |
+| FR-POS-001 | POS | Must | The system shall provide a POS screen with a category bar, product grid with images and prices, search box and… | Done, tested | AT-POS-01, test_menu_photos |
 | FR-POS-002 | POS | Must | The system shall allow users to add items by tapping a product, by search (Khmer or English, minimum 2 charact… | Partial | AT-POS-101 |
 | FR-POS-003 | POS | Must | The system shall prompt for variant and modifier selection when an item has variants or modifier groups, enfor… | Done, tested | AT-POS-01 |
 | FR-POS-004 | POS | Must | The system shall allow changing quantities and removing items that have not been sent to the kitchen without a… | Done, tested | AT-POS-102 |

@@ -13,6 +13,7 @@ import { categories } from "@/lib/rms/store"
 import type { ComboPick, LineModifier, MenuItem } from "@/lib/rms/types"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
+import { ItemPhoto } from "@/components/rms/item-photo"
 
 interface Line {
   key: string
@@ -123,7 +124,8 @@ export default function QrOrderingPage() {
       <ul className="grid gap-2 p-4 sm:grid-cols-2">
         {shown.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
-            <div className="min-w-0">
+            <ItemPhoto src={m.photo} className="size-20 shrink-0 rounded-lg object-cover" />
+            <div className="min-w-0 flex-1">
               <p className="font-medium">{m.name}</p>
               <p className="text-xs text-muted-foreground">{m.km}</p>
               <p className="tabular mt-1 text-sm font-semibold">{usd(m.price)}</p>

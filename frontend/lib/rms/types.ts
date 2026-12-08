@@ -97,6 +97,8 @@ export interface MenuItem {
   desc: string
   sku?: string
   channels: string[]
+  /** API: photo address, when the item has one. */
+  photo?: string
   /** API: variant name -> variant id ("Regular" for items without sizes). */
   variantIds?: Record<string, string>
   /** API: normal price and list name while a time-based price list (e.g. happy hour) applies. */

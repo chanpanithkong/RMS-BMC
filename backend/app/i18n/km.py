@@ -6,7 +6,7 @@ Translations were prepared by Claude (AI) and need review by a native Khmer spea
 
 # "<Entity> not found." — one entry per entity name used with NotFound(...)
 _ENTITIES = {
-    "Attachment": "ឯកសារភ្ជាប់", "Bill": "វិក្កយបត្រ", "Branch": "សាខា", "Cashier session": "វេនអ្នកគិតលុយ", "Category": "ប្រភេទ",
+    "Attachment": "ឯកសារភ្ជាប់", "Photo": "រូបថត", "Bill": "វិក្កយបត្រ", "Branch": "សាខា", "Cashier session": "វេនអ្នកគិតលុយ", "Category": "ប្រភេទ",
     "Credit account": "គណនីឥណទាន", "Customer": "អតិថិជន", "Delivery": "ការដឹកជញ្ជូន", "Delivery zone": "តំបន់ដឹកជញ្ជូន", "Device": "ឧបករណ៍",
     "Dining area": "តំបន់អង្គុយញ៉ាំ", "Discount": "ការបញ្ចុះតម្លៃ", "Document": "ឯកសារ", "Employee": "បុគ្គលិក", "Expense category": "ប្រភេទចំណាយ",
     "Expense": "ការចំណាយ", "Ingredient": "គ្រឿងផ្សំ", "Inventory transaction": "ប្រតិបត្តិការស្តុក", "Kitchen ticket": "ប័ណ្ណផ្ទះបាយ",
@@ -229,6 +229,11 @@ MESSAGES.update({
     "The fee can't change after payment has started.": "មិនអាចប្តូរថ្លៃ បន្ទាប់ពីចាប់ផ្តើមទូទាត់រួចហើយ។",
     "The file has no rows.": "ឯកសារមិនមានជួរទិន្នន័យទេ។",
     "The file is larger than 10 MB.": "ឯកសារធំជាង 10 MB។",
+    "The photo is larger than 10 MB.": "រូបថតធំជាង 10 MB។",
+    "The photo has too many pixels. Use a smaller one.": "រូបថតមានទំហំធំពេក។ សូមប្រើរូបថតតូចជាងនេះ។",
+    "Choose a JPG, PNG or WebP photo.": "សូមជ្រើសរើសរូបថតប្រភេទ JPG, PNG ឬ WebP។",
+    "This device is not registered for your branch.": "ឧបករណ៍នេះមិនបានចុះឈ្មោះសម្រាប់សាខារបស់អ្នកទេ។",
+    "Username or PIN is incorrect.": "ឈ្មោះអ្នកប្រើ ឬលេខ PIN មិនត្រឹមត្រូវ។",
     "The file needs 'reference' and 'amount' columns.": "ឯកសារត្រូវមានជួរឈរ 'reference' និង 'amount'។",
     "The grace period of {0} minutes isn't over yet.": "រយៈពេលអនុគ្រោះ {0} នាទីមិនទាន់ផុតនៅឡើយទេ។",
     "The ingredient doesn't match the purchase order line.": "គ្រឿងផ្សំមិនត្រូវគ្នានឹងជួរក្នុងប័ណ្ណបញ្ជាទិញទេ។",

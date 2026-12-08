@@ -16,6 +16,7 @@ import { categories } from "@/lib/rms/store"
 import type { ComboPick, LineModifier, MenuItem } from "@/lib/rms/types"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
+import { ItemPhoto } from "@/components/rms/item-photo"
 
 interface CartLine {
   key: string
@@ -205,7 +206,8 @@ function OnlineOrdering() {
           <ul className="grid gap-2 sm:grid-cols-2">
             {shown.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
-                <div className="min-w-0">
+                <ItemPhoto src={m.photo} className="size-20 shrink-0 rounded-lg object-cover" />
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{m.name}</p>
                   <p className="text-xs text-muted-foreground">{m.km}</p>
                   {m.desc && <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{m.desc}</p>}

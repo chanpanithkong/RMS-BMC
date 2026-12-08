@@ -361,7 +361,7 @@ def build_menu(db: Session, branch: Branch, merchant_id: str | None) -> dict:
                 entry = {"id": _external_id(db, variant_id=v.id), "name": _item_name(it, v, True), "sequence": len(items) + 1,
                          "nameTranslation": {"en": _item_name(it, v, False)}, "availableStatus": "AVAILABLE" if reason is None else "UNAVAILABLE",
                          "description": (it.description or "")[:300], "price": _khr_minor(db, branch, p.price, tax),
-                         "photos": [it.image_url] if it.image_url else [], "barcode": it.barcode or "", "modifierGroups": groups[:30]}
+                         "photos": [it.image_url] if (it.image_url or "").startswith("https://") else [], "barcode": it.barcode or "", "modifierGroups": groups[:30]}
                 if reason is not None:
                     entry["maxStock"] = 0
                 items.append(entry)

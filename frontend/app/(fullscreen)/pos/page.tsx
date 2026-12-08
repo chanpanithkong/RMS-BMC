@@ -8,6 +8,8 @@ import {
   BadgePercent,
   CircleDollarSign,
   Coffee,
+  Image as ImageIcon,
+  ImageOff,
   Pause,
   Lock,
   Plus,
@@ -37,6 +39,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { confirmAction } from "@/components/rms/dialog-host"
+import { ItemPhoto, usePosPhotos } from "@/components/rms/item-photo"
 import * as pos from "@/lib/api/pos"
 import {
   FormRow,
@@ -100,7 +103,7 @@ const voidReasons = [
   "Quality issue",
 ]
 
-function ProductTile({ item, onAdd }: { item: MenuItem; onAdd: () => void }) {
+function ProductTile({ item, photos, onAdd }: { item: MenuItem; photos: boolean; onAdd: () => void }) {
   const off = !item.available
   return (
     <button
@@ -111,14 +114,15 @@ function ProductTile({ item, onAdd }: { item: MenuItem; onAdd: () => void }) {
         off && "cursor-not-allowed opacity-50 grayscale hover:border-border"
       )}
     >
-      <span className="flex h-11 items-center justify-between bg-accent/60 px-2.5 text-accent-foreground">
-        {itemIcon(item)}
+      {/* With photos on, every tile keeps the same height: items without a photo show their icon in the same space. */}
+      <span className={cn("relative flex w-full shrink-0 items-center justify-between bg-accent/60 px-2.5 text-accent-foreground", photos ? "h-24 items-start py-2" : "h-11")}>
+        {photos ? <ItemPhoto src={item.photo} className="absolute inset-0 size-full object-cover" fallback={<span className="absolute inset-0 flex items-center justify-center opacity-50 [&_svg]:size-7">{itemIcon(item)}</span>} /> : itemIcon(item)}
         {off ? (
-          <span className="rounded bg-danger-soft px-1.5 text-xs font-medium text-danger">
+          <span className="relative ml-auto rounded bg-danger-soft px-1.5 text-xs font-medium text-danger">
             {t("Sold out")}</span>
         ) : (
           (item.groups.length > 0 || item.variants || item.combo) && (
-            <span className="text-[11px] text-muted-foreground">{item.combo ? t("set") : t("options")}</span>
+            <span className="relative ml-auto rounded bg-background/85 px-1.5 text-[11px] text-muted-foreground">{item.combo ? t("set") : t("options")}</span>
           )
         )}
       </span>
@@ -172,6 +176,9 @@ function PosScreen() {
     | "line"
   >(null)
   const [modItem, setModItem] = React.useState<MenuItem | null>(null)
+  const [showPhotos, togglePhotos] = usePosPhotos()
+  const hasPhotos = menu.some((m) => m.photo)
+  const photos = showPhotos && hasPhotos
   const [editLine, setEditLine] = React.useState<string | null>(null)
   const [itemDiscount, setItemDiscount] = React.useState<OrderLine | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -391,6 +398,17 @@ function PosScreen() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        {hasPhotos && (
+          <Button
+            variant="outline"
+            className="size-11"
+            onClick={togglePhotos}
+            aria-label={photos ? t("Hide photos") : t("Show photos")}
+            title={photos ? t("Hide photos") : t("Show photos")}
+          >
+            {photos ? <ImageIcon /> : <ImageOff />}
+          </Button>
+        )}
         <Button
           variant="outline"
           className="h-11"
@@ -475,7 +493,7 @@ function PosScreen() {
             ) : (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {shown.map((m) => (
-                  <ProductTile key={m.id} item={m} onAdd={() => add(m)} />
+                  <ProductTile key={m.id} item={m} photos={photos} onAdd={() => add(m)} />
                 ))}
               </div>
             )}

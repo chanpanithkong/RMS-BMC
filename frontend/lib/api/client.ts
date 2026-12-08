@@ -12,6 +12,9 @@ import { getLang } from "@/lib/rms/store"
 export type Schemas = components["schemas"]
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "")
 
+/** Full address of a photo the API stores; links to other sites and local previews stay as they are. */
+export const mediaUrl = (path: string) => (path.startsWith("/") ? API_URL + path : path)
+
 export interface ApiErrorBody {
   code: string
   message: string

@@ -215,3 +215,11 @@ Migrations (additive only; nothing is dropped): `phase4_price_lists_and_menu_sch
 * **Checking coverage.** `node scripts/i18n-check.mjs` (in `frontend/`) lists every `t("…")` text without a Khmer entry and exits 1 if there is any. New screens must pass it.
 * **Not translated.** Data people type (menu names have their own Khmer field, staff and customer names, zone names), notification titles and bodies stored by the server, and most of the printed bill and receipt (it has a bilingual thank-you line).
 * **Terms.** `docs/KHMER_GLOSSARY.md` fixes the wording. The translations were prepared by AI and need review by a native Khmer speaker before go-live.
+
+## Menu item photos (FR-POS-001, FR-ONL-001)
+
+* **Managing.** Menu → item → General → Photo (`menu.manage`): choose, replace or remove. The photo is sent after the item is saved: `POST /menu-items/{id}/photo` (multipart `file`; JPG, PNG or WebP up to 10 MB) and `DELETE /menu-items/{id}/photo`, both audited as `menu.item_photo`.
+* **Storage.** `app/services/photos.py` decodes every upload and saves a new WebP of at most 800 px, upright and without metadata (phones store the GPS position in photos), in `uploads/menu`. That is the `uploads` volume, so the backup steps already cover it. A replaced photo's file is deleted after the change is committed.
+* **Showing.** `image_url` is a path such as `/api/v1/media/menu/<name>.webp`. It is public, because customers see it, and cached for good: a new photo gets a new name. Use `mediaUrl()` from `lib/api/client.ts`, or `ItemPhoto`, which also handles missing photos. The waiter app uses the path as is through its `/api/v1` rewrite.
+* **POS.** Tiles show photos once any item has one; the picture button next to Orders hides them on that device (`localStorage` key `rms.pos.photos`).
+* **GrabFood** only receives photos that are full `https://` links, so uploaded photos are not sent to it.
