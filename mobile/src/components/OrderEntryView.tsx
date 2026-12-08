@@ -3,16 +3,27 @@
 import { useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Flame,
   Image as ImageIcon,
   Minus,
   Plus,
+  Receipt,
   Search,
+  ShoppingBag,
   SlidersHorizontal,
   Trash2,
   UtensilsCrossed,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import {
   CourseType,
   DiningTable,
@@ -36,13 +47,23 @@ interface OrderEntryViewProps {
   activeWaiter: WaiterStaff;
   apiConfig: RmsApiConfig;
   isLiveMode: boolean;
+  canEditOrders?: boolean;
+  canServeOrders?: boolean;
+  canCreatePayments?: boolean;
   isSubmitting: boolean;
+  pickupName?: string;
+  onChangePickupName?: (name: string) => void;
   onSelectTable: (tableId: string) => void;
   onAddDraftItem: (tableId: string, item: Omit<OrderLineItem, 'lineId'>) => void;
   onUpdateDraftQty: (tableId: string, lineId: string, delta: number) => void;
   onToggleHoldItem: (tableId: string, lineId: string) => void;
   onClearDraft: (tableId: string) => void;
-  onFireOrder: (tableId: string) => Promise<boolean> | void;
+  onFireOrder: (
+    tableId: string,
+    options?: { pickupName?: string; payFirst?: boolean },
+  ) => Promise<boolean> | void;
+  onServeReady?: (tableId: string) => Promise<void> | void;
+  onPayOrder?: (orderId: string, label: string) => void;
 }
 
 const COURSE_ORDER: CourseType[] = ['Drinks', 'Starters', 'Mains', 'Desserts'];
@@ -57,13 +78,20 @@ export function OrderEntryView({
   activeWaiter,
   apiConfig,
   isLiveMode,
+  canEditOrders = true,
+  canServeOrders = false,
+  canCreatePayments = false,
   isSubmitting,
+  pickupName = '',
+  onChangePickupName,
   onSelectTable,
   onAddDraftItem,
   onUpdateDraftQty,
   onToggleHoldItem,
   onClearDraft,
   onFireOrder,
+  onServeReady,
+  onPayOrder,
 }: OrderEntryViewProps) {
   const { lang, t, tv } = useI18n();
   const [category, setCategory] = useState<'All' | MenuCategory>('All');
@@ -86,8 +114,20 @@ export function OrderEntryView({
   ];
   const activeCategory = categories.includes(category) ? category : 'All';
 
+  const dineInTables = tables.filter(
+    (tb) => !tb.id.startsWith('__takeaway__') && tb.id !== '__counter__',
+  );
+  const takeawayTables = tables.filter(
+    (tb) => tb.id.startsWith('__takeaway__') || tb.id === '__counter__',
+  );
   const selectedTable =
     tables.find((tb) => tb.id === selectedTableId) ?? tables[0];
+  const isTakeawayMode = Boolean(
+    selectedTable &&
+      (selectedTable.id.startsWith('__takeaway__') ||
+        selectedTable.id === '__counter__'),
+  );
+  const scopedTables = isTakeawayMode ? takeawayTables : dineInTables;
 
   if (!selectedTable) {
     return (
@@ -104,6 +144,9 @@ export function OrderEntryView({
   const liveOrder = selectedTable.openOrderId
     ? orders.find((o) => o.id === selectedTable.openOrderId)
     : orders.find((o) => o.tableId === selectedTable.id);
+  const isPaymentStarted = Boolean(
+    liveOrder && liveOrder.paymentStatus !== 'Unpaid',
+  );
   const tableFiredTickets = tickets.filter(
     (k) => k.tableId === selectedTable.id,
   );
@@ -133,7 +176,7 @@ export function OrderEntryView({
   const draftGrandTotal = draftSubtotal + taxAmount + serviceAmount;
 
   const handleQuickAdd = (item: MenuItem) => {
-    if (!item.available) return;
+    if (!item.available || isPaymentStarted) return;
     const hasRequiredModifiers = item.modifierGroups?.some((g) => g.required);
     const hasMultipleVariants = (item.variants?.length ?? 0) > 1;
     if (hasRequiredModifiers || hasMultipleVariants) {
@@ -156,18 +199,28 @@ export function OrderEntryView({
     });
   };
 
-  const handleFire = async () => {
+  const handleFire = async (payFirst = false) => {
     if (selectedTable.draftItems.length === 0 || isSubmitting) return;
     const itemCount = selectedTable.draftItems.reduce(
       (sum, i) => sum + i.quantity,
       0,
     );
-    const ok = await onFireOrder(selectedTable.id);
+    const effectivePickup =
+      isTakeawayMode
+        ? liveOrder?.pickupName ?? (pickupName.trim() || 'Walk-in')
+        : undefined;
+    const ok = await onFireOrder(selectedTable.id, {
+      pickupName: effectivePickup,
+      payFirst,
+    });
     if (ok !== false) {
       setFiredNotice(
         t('Sent {count} item(s) for {table} to kitchen', {
           count: itemCount,
-          table: selectedTable.number,
+          table:
+            isTakeawayMode && effectivePickup
+              ? `${t('Takeaway')} (${effectivePickup})`
+              : selectedTable.number,
         }),
       );
       setTimeout(() => setFiredNotice(null), 3500);
@@ -182,43 +235,179 @@ export function OrderEntryView({
   return (
     <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section aria-label="Menu catalog" className="lg:col-span-8 space-y-4">
-          <div className="bg-white border border-zinc-200/90 rounded-2xl p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <label
-                htmlFor="active-table-select"
-                className="text-xs font-semibold text-zinc-500"
-              >
-                {t('Table')}
-              </label>
-              <select
-                id="active-table-select"
-                value={selectedTable.id}
-                onChange={(e) => {
-                  onSelectTable(e.target.value);
-                  setActiveSeat(1);
-                }}
-                className="min-h-[42px] px-3 py-2 text-sm font-semibold font-mono bg-zinc-50 border border-zinc-200 rounded-xl text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-800"
-              >
-                {tables.map((tb) => (
-                  <option key={tb.id} value={tb.id}>
-                    {tb.number} · {tb.zone} ({tb.guests}/{tb.capacity})
-                  </option>
-                ))}
-              </select>
+        <section
+          aria-label="Menu catalog"
+          className="lg:col-span-8 min-w-0 space-y-4"
+        >
+          <div className="bg-white border border-zinc-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                {dineInTables.length > 0 && takeawayTables.length > 0 && (
+                  <div
+                    role="tablist"
+                    aria-label="Order mode"
+                    className="inline-flex items-center gap-1 p-1 rounded-xl bg-zinc-100 border border-zinc-200 shrink-0"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={!isTakeawayMode}
+                      onClick={() => {
+                        if (dineInTables[0]) {
+                          onSelectTable(dineInTables[0].id);
+                          setActiveSeat(1);
+                        }
+                      }}
+                      className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                        !isTakeawayMode
+                          ? 'bg-white text-zinc-950 shadow-xs'
+                          : 'text-zinc-600 hover:text-zinc-950'
+                      }`}
+                    >
+                      <UtensilsCrossed className="w-3.5 h-3.5" />
+                      <span>{t('Dine-In')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isTakeawayMode}
+                      onClick={() => {
+                        if (takeawayTables[0]) {
+                          onSelectTable(takeawayTables[0].id);
+                          setActiveSeat(1);
+                        }
+                      }}
+                      className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
+                        isTakeawayMode
+                          ? 'bg-emerald-900 text-white shadow-xs'
+                          : 'text-zinc-600 hover:text-zinc-950'
+                      }`}
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      <span>{t('Takeaway')}</span>
+                    </button>
+                  </div>
+                )}
 
-              <div className="flex items-center gap-1.5 pl-2.5 border-l border-zinc-200">
+                <div className="w-full sm:w-auto flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-semibold text-zinc-500 shrink-0">
+                    {isTakeawayMode ? t('Takeaway') : t('Table')}
+                  </span>
+                  <DropdownMenu className="flex-1 sm:flex-initial min-w-0">
+                    <DropdownMenuTrigger
+                      id="active-table-select"
+                      aria-label={isTakeawayMode ? t('Takeaway') : t('Table')}
+                      className="inline-flex items-center justify-between gap-2.5 min-h-[40px] w-full sm:w-auto min-w-0 sm:min-w-[190px] px-3 py-1.5 text-sm font-semibold font-mono bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg text-zinc-900 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                    >
+                      <span className="truncate">
+                        {isTakeawayMode
+                          ? selectedTable.openOrderId
+                            ? `${selectedTable.number}${selectedTable.openOrderTotal ? ` ($${selectedTable.openOrderTotal.toFixed(2)})` : ''}`
+                            : t('New Takeaway')
+                          : `${selectedTable.number} · ${selectedTable.zone} (${selectedTable.guests}/${selectedTable.capacity})`}
+                      </span>
+                      <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="start"
+                      className="w-64 sm:w-72"
+                    >
+                      <DropdownMenuLabel>
+                        {isTakeawayMode ? t('Takeaway') : t('Table')}
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {scopedTables.map((tb) => {
+                        const label = isTakeawayMode
+                          ? tb.openOrderId
+                            ? `${tb.number}${tb.openOrderTotal ? ` · $${tb.openOrderTotal.toFixed(2)}` : ''}`
+                            : t('New Takeaway')
+                          : `${tb.number} · ${tb.zone} (${tb.guests}/${tb.capacity})`;
+                        return (
+                          <DropdownMenuItem
+                            key={tb.id}
+                            selected={tb.id === selectedTable.id}
+                            onClick={() => {
+                              onSelectTable(tb.id);
+                              setActiveSeat(1);
+                            }}
+                            className="font-mono"
+                          >
+                            {label}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 w-full md:w-auto">
+                <div className="relative flex-1 md:w-56 xl:w-64">
+                  <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('Search dish, ខ្មែរ, or code...')}
+                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPhotos((prev) => !prev)}
+                  aria-pressed={showPhotos}
+                  title={showPhotos ? t('Hide photos') : t('Show photos')}
+                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                    showPhotos
+                      ? 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                      : 'border-zinc-200 bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
+                  }`}
+                >
+                  <ImageIcon className="w-4 h-4" />
+                  <span className="hidden sm:inline">
+                    {showPhotos ? t('Hide photos') : t('Show photos')}
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            {isTakeawayMode ? (
+              !liveOrder && (
+                <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-zinc-100">
+                  <span className="text-xs font-medium text-zinc-500">
+                    {t('Pickup Name')}:
+                  </span>
+                  <input
+                    type="text"
+                    aria-label={t('Pickup Name')}
+                    value={pickupName}
+                    onChange={(e) => onChangePickupName?.(e.target.value)}
+                    placeholder={t('Pickup name and phone number')}
+                    className="min-h-[38px] flex-1 min-w-[160px] sm:max-w-xs px-3 py-1.5 text-xs font-medium bg-zinc-50 border border-zinc-200 rounded-xl text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onChangePickupName?.('Walk-in')}
+                    className="min-h-[36px] px-3 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-semibold text-zinc-700"
+                  >
+                    {t('Walk-in')}
+                  </button>
+                </div>
+              )
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-zinc-100">
                 <span className="text-xs font-medium text-zinc-500 mr-1">
-                  {t('Seat')}
+                  {t('Seat')}:
                 </span>
                 {seatButtons.map((seat) => (
                   <button
                     key={seat}
                     type="button"
                     onClick={() => setActiveSeat(seat)}
-                    className={`min-w-[36px] min-h-[36px] rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors ${
+                    className={`min-w-[36px] min-h-[34px] rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors ${
                       activeSeat === seat
-                        ? 'bg-zinc-950 text-white'
+                        ? 'bg-emerald-900 text-white'
                         : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
                     }`}
                   >
@@ -226,43 +415,13 @@ export function OrderEntryView({
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <div className="relative flex-1 md:w-64">
-                <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('Search dish, ខ្មែរ, or code...')}
-                  className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-800"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowPhotos((prev) => !prev)}
-                aria-pressed={showPhotos}
-                title={showPhotos ? t('Hide photos') : t('Show photos')}
-                className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
-                  showPhotos
-                    ? 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-                    : 'border-zinc-200 bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
-                }`}
-              >
-                <ImageIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">
-                  {showPhotos ? t('Hide photos') : t('Show photos')}
-                </span>
-              </button>
-            </div>
+            )}
           </div>
 
           <div
             role="tablist"
             aria-label="Menu categories"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+            className="flex flex-wrap items-center gap-1.5"
           >
             {categories.map((cat) => {
               const active = activeCategory === cat;
@@ -287,12 +446,16 @@ export function OrderEntryView({
                   onClick={() => setCategory(cat)}
                   className={`min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border transition-all whitespace-nowrap shrink-0 flex items-center gap-2 ${
                     active
-                      ? 'bg-zinc-950 text-white border-zinc-950 shadow-xs'
+                      ? 'bg-emerald-900 text-white border-emerald-900 shadow-xs'
                       : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
                   }`}
                 >
                   <span>{label}</span>
-                  <span className="font-mono text-[11px] tabular-nums text-zinc-400">
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      active ? 'text-emerald-50/80' : 'text-zinc-400'
+                    }`}
+                  >
                     {count}
                   </span>
                 </button>
@@ -401,25 +564,39 @@ export function OrderEntryView({
                   </div>
 
                   <div className="px-4 pb-4 pt-1 flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={!item.available}
-                      onClick={() => handleQuickAdd(item)}
-                      className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-300 text-white text-xs font-semibold transition-colors whitespace-nowrap"
-                    >
-                      {item.available
-                        ? t('Add to S{seat}', { seat: activeSeat })
-                        : item.unavailableReason || t('86 Sold Out')}
-                    </button>
-                    {item.available && (
-                      <button
-                        type="button"
-                        onClick={() => setCustomizingItem(item)}
-                        aria-label={`Customize ${primaryName}`}
-                        className="min-w-[42px] min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-700 flex items-center justify-center transition-colors"
-                      >
-                        <SlidersHorizontal className="w-4 h-4" />
-                      </button>
+                    {canEditOrders && !isPaymentStarted ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={!item.available}
+                          onClick={() => handleQuickAdd(item)}
+                          className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                        >
+                          {item.available
+                            ? isTakeawayMode
+                              ? t('Add')
+                              : t('Add to S{seat}', { seat: activeSeat })
+                            : item.unavailableReason || t('86 Sold Out')}
+                        </button>
+                        {item.available && (
+                          <button
+                            type="button"
+                            onClick={() => setCustomizingItem(item)}
+                            aria-label={`Customize ${primaryName}`}
+                            className="min-w-[42px] min-h-[42px] px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-700 flex items-center justify-center transition-colors"
+                          >
+                            <SlidersHorizontal className="w-4 h-4" />
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-xs font-medium text-zinc-400 py-2">
+                        {isPaymentStarted
+                          ? t('Payment already started on this order.')
+                          : item.available
+                            ? t('Read-only view for your role.')
+                            : item.unavailableReason || t('86 Sold Out')}
+                      </span>
                     )}
                   </div>
                 </article>
@@ -430,7 +607,7 @@ export function OrderEntryView({
 
         <aside
           aria-label="Current order ticket"
-          className="lg:col-span-4 bg-white border border-zinc-200/90 rounded-2xl shadow-xs flex flex-col sticky top-20 max-h-[calc(100vh-6.25rem)]"
+          className="lg:col-span-4 min-w-0 bg-white border border-zinc-200/90 rounded-2xl shadow-xs flex flex-col lg:sticky lg:top-20 lg:max-h-[calc(100vh-6.25rem)]"
         >
           <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
             <div>
@@ -585,12 +762,43 @@ export function OrderEntryView({
 
             {isLiveMode && liveOrder && liveOrder.items.length > 0 && (
               <div className="pt-4 border-t border-zinc-200">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-                  {t('Sent Check (#{no} · {status})', {
-                    no: liveOrder.orderNo,
-                    status: tv(liveOrder.kitchenStatus),
-                  })}
-                </p>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {t('Sent Check (#{no} · {status})', {
+                      no: liveOrder.orderNo,
+                      status: tv(liveOrder.kitchenStatus),
+                    })}
+                  </p>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {canServeOrders &&
+                      onServeReady &&
+                      liveOrder.items.some((i) => i.itemStatus === 'Ready') && (
+                        <button
+                          type="button"
+                          onClick={() => void onServeReady(selectedTable.id)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white text-[11px] font-semibold transition-colors"
+                        >
+                          {t('Mark Served')}
+                        </button>
+                      )}
+                    {canCreatePayments &&
+                      onPayOrder &&
+                      liveOrder.paymentStatus !== 'Paid' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPayOrder(
+                              liveOrder.id,
+                              `${selectedTable.number} · #${liveOrder.orderNo}`,
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900 text-[11px] font-semibold transition-colors"
+                        >
+                          {t('Pay')}
+                        </button>
+                      )}
+                  </div>
+                </div>
                 <div className="space-y-1.5">
                   {liveOrder.items.map((item) => (
                     <div
@@ -613,11 +821,24 @@ export function OrderEntryView({
 
             {!isLiveMode && tableFiredTickets.length > 0 && (
               <div className="pt-4 border-t border-zinc-200">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-                  {t('Already Sent ({count})', {
-                    count: tableFiredTickets.length,
-                  })}
-                </p>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    {t('Already Sent ({count})', {
+                      count: tableFiredTickets.length,
+                    })}
+                  </p>
+                  {canServeOrders &&
+                    onServeReady &&
+                    tableFiredTickets.some((tk) => tk.status === 'ready') && (
+                      <button
+                        type="button"
+                        onClick={() => void onServeReady(selectedTable.id)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white text-[11px] font-semibold transition-colors shrink-0"
+                      >
+                        {t('Mark Served')}
+                      </button>
+                    )}
+                </div>
                 <div className="space-y-1.5">
                   {tableFiredTickets.map((ticket) => (
                     <div
@@ -683,19 +904,100 @@ export function OrderEntryView({
               )}
             </dl>
 
-            <button
-              type="button"
-              disabled={selectedTable.draftItems.length === 0 || isSubmitting}
-              onClick={() => void handleFire()}
-              className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 disabled:text-zinc-500 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
-            >
-              <Flame className="w-4 h-4" />
-              <span>
-                {isSubmitting
-                  ? t('Sending to Kitchen...')
-                  : t('Fire Order to Kitchen')}
-              </span>
-            </button>
+            {canEditOrders &&
+              (isTakeawayMode ? (
+                <div className="space-y-2">
+                  {isPaymentStarted && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectTable('__takeaway__')}
+                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>{t('New Takeaway')}</span>
+                    </button>
+                  )}
+                  {canCreatePayments &&
+                    liveOrder &&
+                    liveOrder.paymentStatus === 'Unpaid' &&
+                    selectedTable.draftItems.length === 0 &&
+                    onPayOrder && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPayOrder(
+                            liveOrder.id,
+                            `${t('Takeaway')} · #${liveOrder.orderNo} (${liveOrder.pickupName || selectedTable.number})`,
+                          )
+                        }
+                        className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                      >
+                        <Receipt className="w-4 h-4" />
+                        <span>
+                          {t('Take Payment')} (
+                          {apiConfig.currencySymbol}
+                          {liveOrder.totals.grandTotal.toFixed(2)})
+                        </span>
+                      </button>
+                    )}
+                  {!isPaymentStarted && (
+                    <>
+                      {canCreatePayments && (
+                        <button
+                          type="button"
+                          disabled={
+                            selectedTable.draftItems.length === 0 || isSubmitting
+                          }
+                          onClick={() => void handleFire(true)}
+                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                        >
+                          <Receipt className="w-4 h-4" />
+                          <span>
+                            {isSubmitting
+                              ? t('Processing...')
+                              : t('Pay & Send to Kitchen')}
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={
+                          selectedTable.draftItems.length === 0 || isSubmitting
+                        }
+                        onClick={() => void handleFire(false)}
+                        className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl active:scale-[0.99] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+                          canCreatePayments
+                            ? 'border border-emerald-800 bg-white hover:bg-emerald-50 disabled:opacity-50 text-emerald-900'
+                            : 'bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 text-white shadow-xs'
+                        }`}
+                      >
+                        <Flame className="w-4 h-4" />
+                        <span>
+                          {isSubmitting
+                            ? t('Sending to Kitchen...')
+                            : canCreatePayments
+                              ? t('Send to Kitchen (Pay Later)')
+                              : t('Send Takeaway to Kitchen')}
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={selectedTable.draftItems.length === 0 || isSubmitting}
+                  onClick={() => void handleFire(false)}
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                >
+                  <Flame className="w-4 h-4" />
+                  <span>
+                    {isSubmitting
+                      ? t('Sending to Kitchen...')
+                      : t('Fire Order to Kitchen')}
+                  </span>
+                </button>
+              ))}
           </div>
         </aside>
       </div>

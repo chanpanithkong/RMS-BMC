@@ -35,7 +35,7 @@ export function LanguageToggle({ isLiveMode = false }: LanguageToggleProps) {
         aria-pressed={lang === 'en'}
         className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
           lang === 'en'
-            ? 'bg-zinc-950 text-white'
+            ? 'bg-emerald-900 text-white'
             : 'text-zinc-600 hover:text-zinc-950'
         }`}
       >

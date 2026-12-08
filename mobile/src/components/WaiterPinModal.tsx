@@ -155,13 +155,13 @@ export function WaiterPinModal({
                         type="button"
                         onClick={() => {
                           setUsername(member.username);
+                          setPassword(DEMO_SHARED_PASSWORD);
                           setError('');
                           if (member.pin) {
                             setAuthMode('pin');
                             setPin(member.pin);
                           } else {
                             setAuthMode('password');
-                            setPassword(DEMO_SHARED_PASSWORD);
                           }
                         }}
                         className="text-left flex-1 min-w-0 hover:opacity-80"
@@ -230,7 +230,7 @@ export function WaiterPinModal({
                 }}
                 className={`min-h-[36px] rounded-lg text-xs font-semibold transition-all ${
                   authMode === 'pin'
-                    ? 'bg-white text-zinc-950 shadow-xs'
+                    ? 'bg-emerald-900 text-white shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
@@ -244,7 +244,7 @@ export function WaiterPinModal({
                 }}
                 className={`min-h-[36px] rounded-lg text-xs font-semibold transition-all ${
                   authMode === 'password'
-                    ? 'bg-white text-zinc-950 shadow-xs'
+                    ? 'bg-emerald-900 text-white shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
@@ -342,7 +342,7 @@ export function WaiterPinModal({
                   type="button"
                   disabled={busy || pin.length !== 4}
                   onClick={() => void submitPin(username, pin)}
-                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <Wifi className="w-4 h-4" />
                   <span>{busy ? t('Signing In...') : t('Connect with PIN')}</span>
@@ -366,7 +366,7 @@ export function WaiterPinModal({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   <Lock className="w-4 h-4" />
                   <span>

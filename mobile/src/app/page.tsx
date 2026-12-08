@@ -5,6 +5,7 @@ import { AlertCircle, UtensilsCrossed, X } from 'lucide-react';
 import { FloorPlanView } from '../components/FloorPlanView';
 import { KitchenQueueView } from '../components/KitchenQueueView';
 import { OrderEntryView } from '../components/OrderEntryView';
+import { PaymentSessionModal } from '../components/PaymentSessionModal';
 import { StaffSignInView } from '../components/StaffSignInView';
 import { TopBar } from '../components/TopBar';
 import { WaiterPinModal } from '../components/WaiterPinModal';
@@ -16,10 +17,13 @@ import {
   WAITER_STAFF,
 } from '../data/restaurantData';
 import { useI18n } from '../lib/i18n';
-import { rmsApiClient } from '../services/rmsApi';
+import { RmsApiError, rmsApiClient } from '../services/rmsApi';
 import {
   AppView,
+  CashierSessionSummary,
   DiningTable,
+  KitchenHistoryEntry,
+  KitchenStationInfo,
   KitchenTicket,
   LiveOrderSummary,
   MenuItem,
@@ -32,6 +36,34 @@ const DEMO_MODE_KEY = 'rms_mob_demo_username';
 const ACTIVE_VIEW_KEY = 'rms_mob_active_view';
 
 type SessionPhase = 'checking' | 'signed_out' | 'live' | 'demo';
+
+function getAllowedViews(waiter: WaiterStaff, liveMode: boolean): AppView[] {
+  if (!liveMode || !waiter.permissions || waiter.permissions.length === 0) {
+    return ['floor', 'order', 'kitchen'];
+  }
+  const perms = waiter.permissions;
+  const views: AppView[] = [];
+  if (perms.includes('tables.view')) views.push('floor');
+  if (perms.includes('orders.create') || perms.includes('orders.edit')) {
+    views.push('order');
+  }
+  if (
+    perms.includes('kitchen.view') ||
+    perms.includes('kitchen.operate') ||
+    perms.includes('kitchen.manage')
+  ) {
+    views.push('kitchen');
+  }
+  return views;
+}
+
+function getDefaultView(waiter: WaiterStaff, liveMode: boolean): AppView {
+  const allowed = getAllowedViews(waiter, liveMode);
+  if (!allowed.includes('floor') && allowed.includes('kitchen')) {
+    return 'kitchen';
+  }
+  return allowed[0] ?? 'floor';
+}
 
 function formatCurrentTime(): string {
   const now = new Date();
@@ -58,6 +90,23 @@ export default function WaiterTabletPage() {
   const [menuCategories, setMenuCategories] = useState<string[]>([]);
   const [liveOrders, setLiveOrders] = useState<LiveOrderSummary[]>([]);
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
+  const [kitchenStations, setKitchenStations] = useState<KitchenStationInfo[]>(
+    [],
+  );
+  const [cashierSession, setCashierSession] =
+    useState<CashierSessionSummary | null>(null);
+  const [paymentModal, setPaymentModal] = useState<{
+    isOpen: boolean;
+    orderId: string | null;
+    orderLabel?: string;
+  }>({ isOpen: false, orderId: null });
+  const [takeawayDrafts, setTakeawayDrafts] = useState<
+    Record<string, OrderLineItem[]>
+  >({});
+  const [takeawayPickupName, setTakeawayPickupName] = useState<string>('');
+  const [pendingAutoSendOrderId, setPendingAutoSendOrderId] = useState<
+    string | null
+  >(null);
   const [selectedTableId, setSelectedTableId] = useState<string>('');
   const apiConfig = DEFAULT_RMS_API_CONFIG;
   const isLiveMode = sessionPhase === 'live';
@@ -72,6 +121,7 @@ export default function WaiterTabletPage() {
         const data = await rmsApiClient.fetchWorkspace(
           apiConfig,
           targetWaiter.permissions ?? [],
+          targetWaiter.businessDate,
         );
         setTables((prev) => {
           const drafts = new Map(prev.map((t) => [t.id, t.draftItems]));
@@ -84,11 +134,21 @@ export default function WaiterTabletPage() {
         setMenuCategories(data.categories);
         setLiveOrders(data.orders);
         setTickets(data.tickets);
-        setSelectedTableId((prevId) =>
-          data.tables.some((t) => t.id === prevId)
+        setKitchenStations(data.stations);
+        setCashierSession(data.cashierSession);
+        setSelectedTableId((prevId) => {
+          if (prevId === '__takeaway__' || prevId === '__counter__') {
+            return prevId;
+          }
+          if (prevId.startsWith('__takeaway__:')) {
+            const oid = prevId.slice('__takeaway__:'.length);
+            if (data.orders.some((o) => o.id === oid)) return prevId;
+            return '__takeaway__';
+          }
+          return data.tables.some((t) => t.id === prevId)
             ? prevId
-            : data.tables[0]?.id ?? '',
-        );
+            : data.tables[0]?.id ?? '';
+        });
         setApiError(null);
       } catch (err) {
         setApiError(
@@ -129,6 +189,10 @@ export default function WaiterTabletPage() {
             setLang(res.waiter.preferredLanguage);
           }
           setActiveWaiter(res.waiter);
+          const allowed = getAllowedViews(res.waiter, true);
+          setActiveView((prev) =>
+            allowed.includes(prev) ? prev : getDefaultView(res.waiter, true),
+          );
           await syncFromLiveServer(res.waiter);
           if (!active) return;
           setSessionPhase((prev) => (prev === 'checking' ? 'live' : prev));
@@ -177,6 +241,8 @@ export default function WaiterTabletPage() {
     }
   }, [activeView, sessionPhase]);
 
+  const stationCodesKey = kitchenStations.map((s) => s.code).join(',');
+
   // WebSocket realtime updates + periodic sync fallback when live
   useEffect(() => {
     if (!isLiveMode || !activeWaiter.branchId) return;
@@ -184,6 +250,10 @@ export default function WaiterTabletPage() {
       `branch:${activeWaiter.branchId}`,
       `tables:${activeWaiter.branchId}`,
       `user:${activeWaiter.id}`,
+      ...stationCodesKey
+        .split(',')
+        .filter(Boolean)
+        .map((code) => `station:${activeWaiter.branchId}:${code}`),
     ];
     const stopWs = rmsApiClient.connectRealtime(apiConfig, topics, () => {
       void syncFromLiveServer();
@@ -200,6 +270,7 @@ export default function WaiterTabletPage() {
     isLiveMode,
     activeWaiter.branchId,
     activeWaiter.id,
+    stationCodesKey,
     apiConfig,
     syncFromLiveServer,
   ]);
@@ -222,10 +293,15 @@ export default function WaiterTabletPage() {
     setMenuCategories([]);
     setLiveOrders([]);
     setTickets([]);
+    setKitchenStations([]);
+    setCashierSession(null);
+    setTakeawayDrafts({});
+    setTakeawayPickupName('');
+    setPendingAutoSendOrderId(null);
     setSelectedTableId('');
     await syncFromLiveServer(waiter);
     setSessionPhase('live');
-    setActiveView('floor');
+    setActiveView(getDefaultView(waiter, true));
   };
 
   const handleLivePasswordLogin = async (username: string, password: string) => {
@@ -246,10 +322,15 @@ export default function WaiterTabletPage() {
     setMenuCategories([]);
     setLiveOrders([]);
     setTickets([]);
+    setKitchenStations([]);
+    setCashierSession(null);
+    setTakeawayDrafts({});
+    setTakeawayPickupName('');
+    setPendingAutoSendOrderId(null);
     setSelectedTableId('');
     await syncFromLiveServer(waiter);
     setSessionPhase('live');
-    setActiveView('floor');
+    setActiveView(getDefaultView(waiter, true));
   };
 
   const handleSwitchToDemoWaiter = (waiter: WaiterStaff) => {
@@ -285,6 +366,12 @@ export default function WaiterTabletPage() {
     setMenuCategories([]);
     setLiveOrders([]);
     setTickets([]);
+    setKitchenStations([]);
+    setCashierSession(null);
+    setTakeawayDrafts({});
+    setTakeawayPickupName('');
+    setPendingAutoSendOrderId(null);
+    setPaymentModal({ isOpen: false, orderId: null });
     setSelectedTableId('');
     setApiError(null);
     setSessionPhase('signed_out');
@@ -348,8 +435,26 @@ export default function WaiterTabletPage() {
   };
 
   const handleCloseTable = async (tableId: string) => {
+    const table = tables.find((t) => t.id === tableId);
     if (isLiveMode) {
-      const table = tables.find((t) => t.id === tableId);
+      const linkedOrder =
+        (table?.openOrderId
+          ? liveOrders.find((o) => o.id === table.openOrderId)
+          : undefined) ??
+        liveOrders.find(
+          (o) => o.tableId === tableId && o.paymentStatus !== 'Paid',
+        ) ??
+        liveOrders.find((o) => o.tableId === tableId);
+      const hasUnpaid = linkedOrder
+        ? linkedOrder.paymentStatus !== 'Paid' &&
+          (linkedOrder.items.some((i) => i.itemStatus !== 'Cancelled') ||
+            linkedOrder.totals.balance > 0 ||
+            linkedOrder.totals.grandTotal > 0)
+        : (table?.openOrderTotal ?? 0) > 0;
+      if (hasUnpaid) {
+        setApiError(t('Take payment before closing table'));
+        return;
+      }
       try {
         if (table?.rawServiceState && table.rawServiceState !== 'Cleaning') {
           await rmsApiClient.setTableState(apiConfig, tableId, 'Cleaning');
@@ -361,6 +466,15 @@ export default function WaiterTabletPage() {
           err instanceof Error ? err.message : 'Failed to close table.',
         );
       }
+      return;
+    }
+
+    const hasDemoUnpaid =
+      Boolean(table && table.draftItems.length > 0) ||
+      tickets.some((tk) => tk.tableId === tableId && tk.status !== 'completed') ||
+      (table?.openOrderTotal ?? 0) > 0;
+    if (hasDemoUnpaid) {
+      setApiError(t('Take payment before closing table'));
       return;
     }
 
@@ -381,47 +495,59 @@ export default function WaiterTabletPage() {
     setTickets((prev) => prev.filter((ticket) => ticket.tableId !== tableId));
   };
 
+  const mergeDraftItem = (
+    draftItems: OrderLineItem[],
+    incoming: Omit<OrderLineItem, 'lineId'>,
+  ): OrderLineItem[] => {
+    const canMerge =
+      incoming.selectedModifiers.length === 0 &&
+      incoming.notes === '' &&
+      !incoming.holdCourse;
+
+    const existingIndex = canMerge
+      ? draftItems.findIndex(
+          (line) =>
+            line.menuItemId === incoming.menuItemId &&
+            line.variantId === incoming.variantId &&
+            line.seatNumber === incoming.seatNumber &&
+            line.course === incoming.course &&
+            line.selectedModifiers.length === 0 &&
+            line.notes === '' &&
+            !line.holdCourse,
+        )
+      : -1;
+
+    if (existingIndex >= 0) {
+      return draftItems.map((line, idx) =>
+        idx === existingIndex
+          ? { ...line, quantity: line.quantity + incoming.quantity }
+          : line,
+      );
+    }
+    return [
+      ...draftItems,
+      {
+        ...incoming,
+        lineId: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      },
+    ];
+  };
+
   const handleAddDraftItem = (
     tableId: string,
     incoming: Omit<OrderLineItem, 'lineId'>,
   ) => {
+    if (tableId === '__counter__' || tableId.startsWith('__takeaway__')) {
+      setTakeawayDrafts((prev) => ({
+        ...prev,
+        [tableId]: mergeDraftItem(prev[tableId] ?? [], incoming),
+      }));
+      return;
+    }
     setTables((prev) =>
       prev.map((table) => {
         if (table.id !== tableId) return table;
-        const canMerge =
-          incoming.selectedModifiers.length === 0 &&
-          incoming.notes === '' &&
-          !incoming.holdCourse;
-
-        const existingIndex = canMerge
-          ? table.draftItems.findIndex(
-              (line) =>
-                line.menuItemId === incoming.menuItemId &&
-                line.variantId === incoming.variantId &&
-                line.seatNumber === incoming.seatNumber &&
-                line.course === incoming.course &&
-                line.selectedModifiers.length === 0 &&
-                line.notes === '' &&
-                !line.holdCourse,
-            )
-          : -1;
-
-        let nextDraft: OrderLineItem[];
-        if (existingIndex >= 0) {
-          nextDraft = table.draftItems.map((line, idx) =>
-            idx === existingIndex
-              ? { ...line, quantity: line.quantity + incoming.quantity }
-              : line,
-          );
-        } else {
-          nextDraft = [
-            ...table.draftItems,
-            {
-              ...incoming,
-              lineId: `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-            },
-          ];
-        }
+        const nextDraft = mergeDraftItem(table.draftItems, incoming);
 
         const nextStatus = table.status === 'open' ? 'seated' : table.status;
         const nextGuests = table.guests === 0 ? 2 : table.guests;
@@ -445,6 +571,19 @@ export default function WaiterTabletPage() {
     lineId: string,
     delta: number,
   ) => {
+    if (tableId === '__counter__' || tableId.startsWith('__takeaway__')) {
+      setTakeawayDrafts((prev) => ({
+        ...prev,
+        [tableId]: (prev[tableId] ?? [])
+          .map((line) =>
+            line.lineId === lineId
+              ? { ...line, quantity: line.quantity + delta }
+              : line,
+          )
+          .filter((line) => line.quantity > 0),
+      }));
+      return;
+    }
     setTables((prev) =>
       prev.map((table) => {
         if (table.id !== tableId) return table;
@@ -461,6 +600,17 @@ export default function WaiterTabletPage() {
   };
 
   const handleToggleHoldItem = (tableId: string, lineId: string) => {
+    if (tableId === '__counter__' || tableId.startsWith('__takeaway__')) {
+      setTakeawayDrafts((prev) => ({
+        ...prev,
+        [tableId]: (prev[tableId] ?? []).map((line) =>
+          line.lineId === lineId
+            ? { ...line, holdCourse: !line.holdCourse }
+            : line,
+        ),
+      }));
+      return;
+    }
     setTables((prev) =>
       prev.map((table) => {
         if (table.id !== tableId) return table;
@@ -477,6 +627,14 @@ export default function WaiterTabletPage() {
   };
 
   const handleClearDraft = (tableId: string) => {
+    if (tableId === '__counter__' || tableId.startsWith('__takeaway__')) {
+      setTakeawayDrafts((prev) => {
+        const next = { ...prev };
+        delete next[tableId];
+        return next;
+      });
+      return;
+    }
     setTables((prev) =>
       prev.map((table) =>
         table.id === tableId ? { ...table, draftItems: [] } : table,
@@ -484,26 +642,125 @@ export default function WaiterTabletPage() {
     );
   };
 
-  const handleFireOrder = async (tableId: string): Promise<boolean> => {
-    const targetTable = tables.find((t) => t.id === tableId);
+  const buildTakeawayTables = (): DiningTable[] => {
+    const activeTakeaways = liveOrders.filter(
+      (o) =>
+        !o.tableId &&
+        (o.orderType === 'Takeaway' || !o.tableCode) &&
+        o.paymentStatus === 'Unpaid',
+    );
+    const existingSlots: DiningTable[] = activeTakeaways.map((o) => {
+      const slotId = `__takeaway__:${o.id}`;
+      return {
+        id: slotId,
+        number: o.pickupName || `#${o.orderNo}`,
+        zone: 'Takeaway',
+        capacity: 1,
+        guests: 1,
+        status: o.paymentStatus === 'Paid' ? 'open' : 'ordered',
+        openOrderId: o.id,
+        openOrderTotal: o.totals.grandTotal,
+        assignedWaiterId: activeWaiter.id,
+        seatedAt: null,
+        draftItems: takeawayDrafts[slotId] ?? [],
+      };
+    });
+    const newSlot: DiningTable = {
+      id: '__takeaway__',
+      number: t('New Takeaway'),
+      zone: 'Takeaway',
+      capacity: 1,
+      guests: 1,
+      status: 'seated',
+      openOrderId: null,
+      assignedWaiterId: activeWaiter.id,
+      seatedAt: null,
+      draftItems: takeawayDrafts['__takeaway__'] ?? [],
+    };
+    return [newSlot, ...existingSlots];
+  };
+
+  const handleFireOrder = async (
+    tableId: string,
+    options?: { pickupName?: string; payFirst?: boolean },
+  ): Promise<boolean> => {
+    const takeawaySlots = buildTakeawayTables();
+    const isTakeawaySlot =
+      tableId === '__counter__' || tableId.startsWith('__takeaway__');
+    const targetTable = isTakeawaySlot
+      ? takeawaySlots.find((t) => t.id === tableId)
+      : tables.find((t) => t.id === tableId);
     if (!targetTable || targetTable.draftItems.length === 0) return false;
 
     if (isLiveMode) {
       setIsSubmitting(true);
       try {
-        await rmsApiClient.fireDraftOrder(
+        const res = await rmsApiClient.fireDraftOrder(
           apiConfig,
           targetTable,
           targetTable.draftItems,
+          {
+            pickupName: options?.pickupName,
+            sendNow: !options?.payFirst,
+          },
         );
-        setTables((prev) =>
-          prev.map((table) =>
-            table.id === tableId ? { ...table, draftItems: [] } : table,
-          ),
-        );
+        if (isTakeawaySlot) {
+          setTakeawayDrafts((prev) => {
+            const next = { ...prev };
+            delete next[tableId];
+            return next;
+          });
+          setTakeawayPickupName('');
+          if (tableId === '__takeaway__') {
+            setSelectedTableId(
+              options?.payFirst ? `__takeaway__:${res.orderId}` : '__takeaway__',
+            );
+          }
+        } else {
+          setTables((prev) =>
+            prev.map((table) =>
+              table.id === tableId ? { ...table, draftItems: [] } : table,
+            ),
+          );
+        }
         await syncFromLiveServer();
+        if (options?.payFirst) {
+          const label =
+            options.pickupName?.trim() || targetTable.number || t('Takeaway');
+          setPendingAutoSendOrderId(res.orderId);
+          setPaymentModal({
+            isOpen: true,
+            orderId: res.orderId,
+            orderLabel: `${t('Takeaway')} · ${label}`,
+          });
+        }
         return true;
       } catch (err) {
+        const createdOrderId =
+          err && typeof err === 'object'
+            ? (err as { createdOrderId?: string }).createdOrderId
+            : undefined;
+        if (
+          err instanceof RmsApiError &&
+          err.code === 'PAYMENT_REQUIRED_FIRST' &&
+          createdOrderId
+        ) {
+          setTakeawayDrafts((prev) => {
+            const next = { ...prev };
+            delete next[tableId];
+            return next;
+          });
+          setTakeawayPickupName('');
+          setSelectedTableId(`__takeaway__:${createdOrderId}`);
+          await syncFromLiveServer();
+          setPendingAutoSendOrderId(createdOrderId);
+          setPaymentModal({
+            isOpen: true,
+            orderId: createdOrderId,
+            orderLabel: `${t('Takeaway')} · ${options?.pickupName?.trim() || targetTable.number}`,
+          });
+          return false;
+        }
         setApiError(
           err instanceof Error
             ? err.message
@@ -561,10 +818,13 @@ export default function WaiterTabletPage() {
       if (!ticket) return;
       try {
         if (nextStatus === 'served' && ticket.orderId) {
+          const serveIds = ticket.items
+            .filter((i) => !i.itemStatus || i.itemStatus === 'Ready')
+            .map((i) => i.lineId);
           await rmsApiClient.serveTicket(
             apiConfig,
             ticket.orderId,
-            ticket.items.map((i) => i.lineId),
+            serveIds.length > 0 ? serveIds : ticket.items.map((i) => i.lineId),
           );
         } else if (nextStatus === 'ready') {
           await rmsApiClient.bumpTicket(apiConfig, ticket.id);
@@ -575,6 +835,7 @@ export default function WaiterTabletPage() {
                 apiConfig,
                 item.lineId,
                 'InPreparation',
+                item.version,
               );
             }
           }
@@ -617,6 +878,228 @@ export default function WaiterTabletPage() {
     );
   };
 
+  const handleServeTable = async (tableId: string) => {
+    if (isLiveMode) {
+      const order = tableId.startsWith('__takeaway__:')
+        ? liveOrders.find(
+            (o) => o.id === tableId.slice('__takeaway__:'.length),
+          )
+        : (() => {
+            const targetTable = tables.find((t) => t.id === tableId);
+            return targetTable?.openOrderId
+              ? liveOrders.find((o) => o.id === targetTable.openOrderId)
+              : liveOrders.find((o) => o.tableId === tableId);
+          })();
+      if (!order) return;
+      const readyIds = order.items
+        .filter((i) => i.itemStatus === 'Ready')
+        .map((i) => i.lineId);
+      try {
+        await rmsApiClient.serveTicket(
+          apiConfig,
+          order.id,
+          readyIds.length > 0 ? readyIds : undefined,
+        );
+        await syncFromLiveServer();
+      } catch (err) {
+        setApiError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to mark order as served.',
+        );
+      }
+      return;
+    }
+
+    const updatedTickets = tickets.map((t) =>
+      t.tableId === tableId && t.status === 'ready'
+        ? { ...t, status: 'served' as TicketStatus }
+        : t,
+    );
+    setTickets(updatedTickets);
+    const hasPreparing = updatedTickets.some(
+      (t) =>
+        t.tableId === tableId &&
+        (t.status === 'queued' || t.status === 'preparing'),
+    );
+    setTables((prev) =>
+      prev.map((table) => {
+        if (table.id !== tableId || table.status === 'bill_requested') {
+          return table;
+        }
+        return { ...table, status: hasPreparing ? 'ordered' : 'seated' };
+      }),
+    );
+  };
+
+  const handleToggleItemStatus = async (
+    ticketId: string,
+    item: OrderLineItem,
+  ) => {
+    const current = item.itemStatus ?? 'Sent';
+    const next = current === 'Sent' ? 'InPreparation' : 'Ready';
+    if (isLiveMode) {
+      try {
+        await rmsApiClient.updateKitchenItemStatus(
+          apiConfig,
+          item.lineId,
+          next,
+          item.version,
+        );
+        await syncFromLiveServer();
+      } catch (err) {
+        setApiError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to update kitchen item status.',
+        );
+      }
+      return;
+    }
+
+    setTickets((prev) =>
+      prev.map((tk) => {
+        if (tk.id !== ticketId) return tk;
+        const nextItems = tk.items.map((it) =>
+          it.lineId === item.lineId ? { ...it, itemStatus: next } : it,
+        );
+        const allReady = nextItems.every((it) => it.itemStatus === 'Ready');
+        return {
+          ...tk,
+          status: allReady ? 'ready' : 'preparing',
+          items: nextItems,
+        };
+      }),
+    );
+  };
+
+  const handleTogglePriority = async (
+    ticketId: string,
+    nextPriority: number,
+  ) => {
+    if (isLiveMode) {
+      try {
+        await rmsApiClient.setTicketPriority(apiConfig, ticketId, nextPriority);
+        await syncFromLiveServer();
+      } catch (err) {
+        setApiError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to update ticket priority.',
+        );
+      }
+      return;
+    }
+
+    setTickets((prev) =>
+      prev.map((tk) =>
+        tk.id === ticketId ? { ...tk, priority: nextPriority } : tk,
+      ),
+    );
+  };
+
+  const handleRecallTicket = async (ticketId: string) => {
+    if (!isLiveMode) return;
+    try {
+      await rmsApiClient.recallTicket(apiConfig, ticketId);
+      await syncFromLiveServer();
+    } catch (err) {
+      setApiError(
+        err instanceof Error ? err.message : 'Failed to recall kitchen ticket.',
+      );
+    }
+  };
+
+  const handleLoadKitchenHistory = useCallback(
+    async (stationCode?: string): Promise<KitchenHistoryEntry[]> => {
+      if (!isLiveMode) {
+        return tickets
+          .filter((tk) => tk.status === 'served')
+          .map((tk, idx) => ({
+            ticketId: tk.id,
+            ticketNo: idx + 1,
+            stationCode: tk.stationCode ?? 'HOT',
+            orderId: tk.orderId ?? tk.id,
+            orderNo: tk.orderNo ?? tk.ticketNumber,
+            orderType: 'DineIn',
+            where: tk.tableNumber,
+            items: tk.items.map((i) => `${i.quantity}x ${i.name}`).join(', '),
+            cancelledItems: 0,
+            priority: tk.priority ?? 0,
+            createdAt: '',
+            bumpedAt: '',
+            prepSeconds: tk.elapsedMinutes * 60,
+            orderOpen: true,
+          }));
+      }
+      try {
+        return await rmsApiClient.fetchKitchenHistory(apiConfig, stationCode);
+      } catch (err) {
+        setApiError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to load kitchen history.',
+        );
+        return [];
+      }
+    },
+    [isLiveMode, apiConfig, tickets],
+  );
+
+  const handleRecordWaste = async (
+    itemId: string,
+    outcome: 'Wastage' | 'Reusable',
+  ) => {
+    if (!isLiveMode) return;
+    try {
+      await rmsApiClient.recordWasteOutcome(apiConfig, itemId, outcome);
+      await syncFromLiveServer();
+    } catch (err) {
+      setApiError(
+        err instanceof Error ? err.message : 'Failed to record waste outcome.',
+      );
+    }
+  };
+
+  const handleToggleMenuAvailability = async (
+    itemId: string,
+    available: boolean,
+    reason?: string,
+  ) => {
+    if (isLiveMode) {
+      try {
+        await rmsApiClient.setMenuAvailability(
+          apiConfig,
+          itemId,
+          available,
+          available ? undefined : reason,
+        );
+        await syncFromLiveServer();
+      } catch (err) {
+        setApiError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to update menu item availability.',
+        );
+      }
+      return;
+    }
+
+    setMenuItems((prev) =>
+      prev.map((m) =>
+        m.id === itemId
+          ? {
+              ...m,
+              available,
+              unavailableReason: available
+                ? null
+                : reason?.trim() || 'Sold out',
+            }
+          : m,
+      ),
+    );
+  };
+
   if (sessionPhase === 'checking') {
     return (
       <div className="min-h-screen bg-[var(--pos-bg)] flex items-center justify-center p-6">
@@ -643,23 +1126,108 @@ export default function WaiterTabletPage() {
     );
   }
 
+  const allowedViews = getAllowedViews(activeWaiter, isLiveMode);
+  const canViewTables =
+    !isLiveMode || (activeWaiter.permissions?.includes('tables.view') ?? false);
+  const canOperateTables =
+    !isLiveMode ||
+    (activeWaiter.permissions?.includes('tables.operate') ?? false);
+  const canCreateOrders =
+    !isLiveMode ||
+    (activeWaiter.permissions?.includes('orders.create') ?? false);
+  const canEditOrders =
+    !isLiveMode || (activeWaiter.permissions?.includes('orders.edit') ?? false);
   const canOperateKitchen =
     !isLiveMode ||
     (activeWaiter.permissions?.includes('kitchen.operate') ?? false);
-  const canServeOrders =
+  const canManageKitchen =
     !isLiveMode ||
-    (activeWaiter.permissions?.includes('orders.edit') ?? false);
+    (activeWaiter.permissions?.includes('kitchen.manage') ?? false);
+  const canServeOrders = canEditOrders;
+  const canCreatePayments =
+    !isLiveMode ||
+    (activeWaiter.permissions?.includes('payments.create') ?? false);
+  const canOperateCash =
+    isLiveMode && (activeWaiter.permissions?.includes('cash.operate') ?? false);
+  const canManageAvailability =
+    !isLiveMode ||
+    (activeWaiter.permissions?.includes('menu.availability') ?? false);
+  const canRecordWastage =
+    !isLiveMode ||
+    ((activeWaiter.permissions?.includes('kitchen.operate') ?? false) &&
+      (activeWaiter.permissions?.includes('inventory.wastage') ?? false));
+
+  const effectiveView = allowedViews.includes(activeView)
+    ? activeView
+    : getDefaultView(activeWaiter, isLiveMode);
+
+  const handleServeDirectOrder = async (orderId: string) => {
+    if (!isLiveMode) return;
+    const order = liveOrders.find((o) => o.id === orderId);
+    if (!order) return;
+    const readyIds = order.items
+      .filter((i) => i.itemStatus === 'Ready')
+      .map((i) => i.lineId);
+    try {
+      await rmsApiClient.serveTicket(
+        apiConfig,
+        order.id,
+        readyIds.length > 0 ? readyIds : undefined,
+      );
+      await syncFromLiveServer();
+    } catch (err) {
+      setApiError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to mark order as served.',
+      );
+    }
+  };
+
+  const handlePaymentModalCompleted = async () => {
+    const oid = pendingAutoSendOrderId ?? paymentModal.orderId;
+    if (oid && isLiveMode) {
+      const targetOrder = liveOrders.find((o) => o.id === oid);
+      const hasPending =
+        oid === pendingAutoSendOrderId ||
+        Boolean(targetOrder?.items.some((i) => i.itemStatus === 'Pending'));
+      if (hasPending) {
+        try {
+          await rmsApiClient.sendOrder(apiConfig, oid);
+          setPendingAutoSendOrderId(null);
+        } catch {
+          // Order may not be fully paid yet (split/partial) — wait until balance clears
+        }
+      }
+    }
+    await syncFromLiveServer();
+  };
+
+  const takeawayTables = buildTakeawayTables();
+  const orderEntryTables: DiningTable[] = !canViewTables
+    ? canCreateOrders || canEditOrders
+      ? takeawayTables
+      : []
+    : canCreateOrders || canEditOrders
+      ? [...tables, ...takeawayTables]
+      : tables;
 
   return (
-    <div className="min-h-screen bg-[var(--pos-bg)] text-zinc-950">
+    <div className="min-h-screen overflow-x-clip bg-[var(--pos-bg)] text-zinc-950">
       <TopBar
-        activeView={activeView}
+        activeView={effectiveView}
+        allowedViews={allowedViews}
         onSelectView={setActiveView}
         activeWaiter={activeWaiter}
         readyCount={readyTicketCount}
         isLiveMode={isLiveMode}
         isSyncing={isSyncing}
         webAppUrl={apiConfig.webAppUrl}
+        canOperateCash={canOperateCash}
+        cashierSession={cashierSession}
+        onOpenCashSession={() =>
+          setPaymentModal({ isOpen: true, orderId: null })
+        }
         onRefreshSync={() => void syncFromLiveServer()}
         onOpenPinModal={() => setIsPinModalOpen(true)}
       />
@@ -683,52 +1251,154 @@ export default function WaiterTabletPage() {
         </div>
       )}
 
-      {activeView === 'floor' && (
-        <FloorPlanView
-          tables={tables}
-          tickets={tickets}
-          orders={liveOrders}
-          staff={WAITER_STAFF}
-          selectedTableId={selectedTableId}
-          activeWaiter={activeWaiter}
-          isLiveMode={isLiveMode}
-          onSelectTable={setSelectedTableId}
-          onSeatTable={handleSeatTable}
-          onOpenOrderEntry={handleOpenOrderEntry}
-          onRequestBill={handleRequestBill}
-          onCloseTable={handleCloseTable}
-        />
+      {allowedViews.length === 0 ? (
+        <main className="max-w-[900px] mx-auto px-4 sm:px-6 py-12">
+          <div className="bg-white border border-zinc-200 rounded-2xl p-10 text-center shadow-xs space-y-4">
+            <h1 className="text-lg font-bold text-zinc-950">
+              {t('No Tablet Workspace for This Role')}
+            </h1>
+            <p className="text-sm text-zinc-600">
+              {t('Your role ({role}) operates in the Back Office web portal.', {
+                role: activeWaiter.role,
+              })}
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <a
+                href={apiConfig.webAppUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
+              >
+                {t('Open Back Office')}
+              </a>
+              <button
+                type="button"
+                onClick={() => setIsPinModalOpen(true)}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700"
+              >
+                {t('Staff Sign-In & Waiter Switch')}
+              </button>
+            </div>
+          </div>
+        </main>
+      ) : (
+        <>
+          {effectiveView === 'floor' && (
+            <FloorPlanView
+              tables={tables}
+              tickets={tickets}
+              orders={liveOrders}
+              staff={WAITER_STAFF}
+              selectedTableId={selectedTableId}
+              activeWaiter={activeWaiter}
+              isLiveMode={isLiveMode}
+              canOperateTables={canOperateTables}
+              canCreateOrders={canCreateOrders}
+              canEditOrders={canEditOrders}
+              canServeOrders={canServeOrders}
+              canCreatePayments={isLiveMode && canCreatePayments}
+              onSelectTable={setSelectedTableId}
+              onSeatTable={handleSeatTable}
+              onOpenOrderEntry={handleOpenOrderEntry}
+              onServeReady={handleServeTable}
+              onPayOrder={(orderId, tableLabel) =>
+                setPaymentModal({ isOpen: true, orderId, orderLabel: tableLabel })
+              }
+              onRequestBill={handleRequestBill}
+              onCloseTable={handleCloseTable}
+              onStartTakeaway={() => {
+                setSelectedTableId('__takeaway__');
+                setActiveView('order');
+              }}
+              onOpenTakeawayOrder={(orderId) => {
+                setSelectedTableId(`__takeaway__:${orderId}`);
+                setActiveView('order');
+              }}
+              onServeOrder={handleServeDirectOrder}
+            />
+          )}
+
+          {effectiveView === 'order' && (
+            <OrderEntryView
+              tables={orderEntryTables}
+              selectedTableId={
+                !canViewTables &&
+                orderEntryTables.length > 0 &&
+                !selectedTableId.startsWith('__takeaway__')
+                  ? orderEntryTables[0].id
+                  : selectedTableId
+              }
+              menuItems={menuItems}
+              menuCategories={menuCategories}
+              tickets={tickets}
+              orders={liveOrders}
+              activeWaiter={activeWaiter}
+              apiConfig={apiConfig}
+              isLiveMode={isLiveMode}
+              canEditOrders={canCreateOrders || canEditOrders}
+              canServeOrders={canServeOrders}
+              canCreatePayments={isLiveMode && canCreatePayments}
+              isSubmitting={isSubmitting}
+              pickupName={takeawayPickupName}
+              onChangePickupName={setTakeawayPickupName}
+              onSelectTable={setSelectedTableId}
+              onAddDraftItem={handleAddDraftItem}
+              onUpdateDraftQty={handleUpdateDraftQty}
+              onToggleHoldItem={handleToggleHoldItem}
+              onClearDraft={handleClearDraft}
+              onFireOrder={handleFireOrder}
+              onServeReady={handleServeTable}
+              onPayOrder={(orderId, label) =>
+                setPaymentModal({ isOpen: true, orderId, orderLabel: label })
+              }
+            />
+          )}
+
+          {effectiveView === 'kitchen' && (
+            <KitchenQueueView
+              tickets={tickets}
+              stations={kitchenStations}
+              menuItems={menuItems}
+              isLiveMode={isLiveMode}
+              canOperateKitchen={canOperateKitchen}
+              canManageKitchen={canManageKitchen}
+              canServeOrders={canServeOrders}
+              canManageAvailability={canManageAvailability}
+              canRecordWastage={canRecordWastage}
+              onUpdateTicketStatus={handleUpdateTicketStatus}
+              onToggleItemStatus={handleToggleItemStatus}
+              onTogglePriority={handleTogglePriority}
+              onRecallTicket={handleRecallTicket}
+              onLoadHistory={handleLoadKitchenHistory}
+              onRecordWaste={handleRecordWaste}
+              onToggleMenuAvailability={handleToggleMenuAvailability}
+            />
+          )}
+        </>
       )}
 
-      {activeView === 'order' && (
-        <OrderEntryView
-          tables={tables}
-          selectedTableId={selectedTableId}
-          menuItems={menuItems}
-          menuCategories={menuCategories}
-          tickets={tickets}
-          orders={liveOrders}
-          activeWaiter={activeWaiter}
-          apiConfig={apiConfig}
-          isLiveMode={isLiveMode}
-          isSubmitting={isSubmitting}
-          onSelectTable={setSelectedTableId}
-          onAddDraftItem={handleAddDraftItem}
-          onUpdateDraftQty={handleUpdateDraftQty}
-          onToggleHoldItem={handleToggleHoldItem}
-          onClearDraft={handleClearDraft}
-          onFireOrder={handleFireOrder}
-        />
-      )}
-
-      {activeView === 'kitchen' && (
-        <KitchenQueueView
-          tickets={tickets}
-          canOperateKitchen={canOperateKitchen}
-          canServeOrders={canServeOrders}
-          onUpdateTicketStatus={handleUpdateTicketStatus}
-        />
-      )}
+      <PaymentSessionModal
+        isOpen={paymentModal.isOpen}
+        orderId={paymentModal.orderId}
+        orderLabel={paymentModal.orderLabel}
+        apiConfig={apiConfig}
+        cashierSession={cashierSession}
+        canOperateCash={canOperateCash}
+        canCreatePayments={canCreatePayments}
+        onSessionChanged={setCashierSession}
+        onPaymentCompleted={handlePaymentModalCompleted}
+        onClose={() => {
+          const closingOid = paymentModal.orderId;
+          setPendingAutoSendOrderId(null);
+          setPaymentModal({ isOpen: false, orderId: null });
+          if (closingOid && selectedTableId === `__takeaway__:${closingOid}`) {
+            const closedOrder = liveOrders.find((o) => o.id === closingOid);
+            if (!closedOrder || closedOrder.paymentStatus !== 'Unpaid') {
+              setSelectedTableId('__takeaway__');
+            }
+          }
+        }}
+      />
 
       <WaiterPinModal
         isOpen={isPinModalOpen}

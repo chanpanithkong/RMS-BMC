@@ -13,7 +13,12 @@ export type CourseType = 'Drinks' | 'Starters' | 'Mains' | 'Desserts';
 
 export type MenuCategory = string;
 
-export type TicketStatus = 'queued' | 'preparing' | 'ready' | 'served';
+export type TicketStatus =
+  | 'queued'
+  | 'preparing'
+  | 'ready'
+  | 'served'
+  | 'completed';
 
 export interface WaiterStaff {
   id: string;
@@ -96,7 +101,38 @@ export interface OrderLineItem {
   selectedModifiers: ModifierOption[];
   notes: string;
   holdCourse: boolean;
+  stationCode?: string | null;
   itemStatus?: string;
+  isAllergy?: boolean;
+  voidType?: string | null;
+  wasteOutcome?: string | null;
+  version?: number;
+}
+
+export interface KitchenStationInfo {
+  id: string;
+  code: string;
+  name: string;
+  warnMinutes: number;
+  criticalMinutes: number;
+  isActive: boolean;
+}
+
+export interface KitchenHistoryEntry {
+  ticketId: string;
+  ticketNo: number;
+  stationCode: string;
+  orderId: string;
+  orderNo: string;
+  orderType: string;
+  where: string;
+  items: string;
+  cancelledItems: number;
+  priority: number;
+  createdAt: string;
+  bumpedAt: string;
+  prepSeconds: number;
+  orderOpen: boolean;
 }
 
 export interface KitchenTicket {
@@ -105,6 +141,14 @@ export interface KitchenTicket {
   orderId?: string;
   orderNo?: string;
   stationCode?: string;
+  ticketType?: string;
+  orderType?: string;
+  priority?: number;
+  warnMinutes?: number;
+  criticalMinutes?: number;
+  elapsedSeconds?: number;
+  isModified?: boolean;
+  isSyntheticPass?: boolean;
   tableId: string;
   tableNumber: string;
   waiterName: string;
@@ -150,6 +194,9 @@ export interface LiveOrderSummary {
   id: string;
   orderNo: string;
   version: number;
+  orderType?: string;
+  pickupName?: string | null;
+  customerName?: string | null;
   tableId: string | null;
   tableCode: string | null;
   orderStatus: string;
@@ -157,6 +204,141 @@ export interface LiveOrderSummary {
   paymentStatus: string;
   items: OrderLineItem[];
   totals: OrderTotalsSummary;
+}
+
+export interface BillSummary {
+  id: string;
+  orderId: string;
+  billNo: string;
+  splitIndex: number;
+  splitCount: number;
+  status: string;
+  subtotal: number;
+  discountTotal: number;
+  serviceChargeTotal: number;
+  taxTotal: number;
+  total: number;
+  paidTotal: number;
+  balance: number;
+  currency: string;
+  printedCount?: number;
+  receiptNo?: string | null;
+}
+
+export interface BillDocumentLine {
+  nameEn: string;
+  nameKm?: string | null;
+  variant?: string | null;
+  modifiers: string[];
+  note?: string | null;
+  quantity: number;
+  amountGross: number;
+  amountDiscount: number;
+  amountNet: number;
+  parts: string[];
+}
+
+export interface BillDocumentSummary {
+  kind: 'Bill' | 'Receipt';
+  copyLabel: string | null;
+  restaurant: {
+    nameEn: string;
+    nameKm?: string | null;
+    legalName?: string | null;
+    taxId?: string | null;
+  };
+  branch: {
+    nameEn: string;
+    nameKm?: string | null;
+    address?: string | null;
+    phone?: string | null;
+  };
+  order: {
+    orderNo: string;
+    orderType: string;
+    table?: string | null;
+    pickupName?: string | null;
+    guests?: number | null;
+    server?: string | null;
+    openedAt?: string | null;
+  };
+  bill: {
+    billNo: string;
+    split?: string | null;
+    businessDate: string;
+    status: string;
+    printedCount: number;
+  };
+  receipt: {
+    receiptNo: string;
+    issuedAt?: string | null;
+  } | null;
+  lines: BillDocumentLine[];
+  charges: {
+    type: string;
+    name: string;
+    rate?: number | null;
+    amount: number;
+  }[];
+  totals: {
+    gross: number;
+    discount: number;
+    subtotal: number;
+    serviceCharge: number;
+    tax: number;
+    deliveryFee: number;
+    rounding: number;
+    total: number;
+    paid: number;
+    refunded: number;
+    balance: number;
+    currency: string;
+  };
+  khrRate?: number | null;
+  payments: {
+    method: string;
+    currency: string;
+    tendered: number;
+    applied: number;
+    change: number;
+    changeCurrency: string;
+    cardLast4?: string | null;
+    reference?: string | null;
+    at?: string | null;
+  }[];
+  printedAt?: string | null;
+  printedBy?: string | null;
+}
+
+export interface PaymentResultSummary {
+  paymentId: string;
+  status: string;
+  method: string;
+  currency: string;
+  amountTendered: number;
+  amountApplied: number;
+  amountBase: number;
+  receiptNo?: string | null;
+  change?: { currency: string; amount: string | number } | null;
+  billStatus?: string;
+  billBalance?: number;
+}
+
+export interface CashierSessionSummary {
+  id: string;
+  userId: string;
+  businessDate: string;
+  status: string;
+  openedAt: string;
+  closedAt?: string | null;
+  userName?: string | null;
+  floats: Record<string, number>;
+  results?: {
+    currency: string;
+    expected: string | number;
+    counted: string | number;
+    variance: string | number;
+  }[] | null;
 }
 
 export interface RmsApiConfig {

@@ -1,12 +1,18 @@
 import { getActiveLang } from '../lib/i18n';
 import {
+  BillDocumentSummary,
+  BillSummary,
+  CashierSessionSummary,
   CourseType,
   DiningTable,
+  KitchenHistoryEntry,
+  KitchenStationInfo,
   KitchenTicket,
   LiveOrderSummary,
   MenuItem,
   MenuVariantOption,
   OrderLineItem,
+  PaymentResultSummary,
   RmsApiConfig,
   TableStatus,
   TicketStatus,
@@ -115,6 +121,7 @@ interface RawMenuFeed {
 interface RawOrderOut {
   id: string;
   order_no: string;
+  business_date?: string;
   version: number;
   order_type: string;
   order_status: string;
@@ -122,6 +129,8 @@ interface RawOrderOut {
   payment_status: string;
   table_id: string | null;
   table_code: string | null;
+  pickup_name?: string | null;
+  customer_name?: string | null;
   server_user_id: string;
   items: {
     id: string;
@@ -159,7 +168,26 @@ interface RawStationOut {
   id: string;
   code: string;
   name: string;
+  warn_minutes?: number;
+  critical_minutes?: number;
   is_active: boolean;
+}
+
+interface RawTicketHistoryOut {
+  ticket_id: string;
+  ticket_no: number;
+  station_code: string;
+  order_id: string;
+  order_no: string;
+  order_type: string;
+  where: string | null;
+  items: string;
+  cancelled_items: number;
+  priority: number;
+  created_at: string;
+  bumped_at: string;
+  prep_seconds: number;
+  order_open: boolean;
 }
 
 interface RawTicketOut {
@@ -179,13 +207,61 @@ interface RawTicketOut {
   items: {
     order_item_id: string;
     name_en: string;
+    name_km?: string | null;
     variant: string;
     quantity: string | number;
     modifiers: string[];
     note: string | null;
+    is_allergy?: boolean;
     status: string;
     version: number;
+    void_type?: string | null;
+    waste_outcome?: string | null;
   }[];
+}
+
+interface RawBillOut {
+  id: string;
+  order_id: string;
+  bill_no: string;
+  split_index: number;
+  split_count: number;
+  status: string;
+  subtotal: string | number;
+  discount_total: string | number;
+  service_charge_total: string | number;
+  tax_total: string | number;
+  total: string | number;
+  paid_total: string | number;
+  balance: string | number;
+  currency: string;
+  printed_count?: number;
+  receipt_no?: string | null;
+}
+
+interface RawPaymentOut {
+  payment_id: string;
+  status: string;
+  method: string;
+  currency: string;
+  amount_tendered: string | number;
+  amount_applied: string | number;
+  amount_base: string | number;
+  receipt_no?: string | null;
+  change?: { currency: string; amount: string | number } | null;
+  bill?: { bill_no?: string; total?: string | number; paid?: string | number; balance?: string | number; status?: string };
+}
+
+interface RawSessionOut {
+  id: string;
+  user_id: string;
+  business_date: string;
+  status: string;
+  opened_at: string;
+  closed_at: string | null;
+  user_name?: string | null;
+  floats: Record<string, string | number>;
+  results?: { currency: string; expected: string | number; counted: string | number; variance: string | number }[] | null;
 }
 
 function resolveMediaUrl(raw?: string | null): string | undefined {
@@ -237,9 +313,15 @@ function inferCourse(itemType: string, stationCode: string | null): CourseType {
   return 'Mains';
 }
 
-function mapTableState(serviceState: string, kitchenStatus?: string): TableStatus {
+function mapTableState(
+  serviceState: string,
+  kitchenStatus?: string,
+  hasReadyItem?: boolean,
+): TableStatus {
   if (serviceState === 'AwaitingPayment') return 'bill_requested';
-  if (serviceState === 'Served' || kitchenStatus === 'Ready') return 'ready';
+  if (serviceState === 'Served' || kitchenStatus === 'Ready' || hasReadyItem) {
+    return 'ready';
+  }
   if (serviceState === 'Ordering') return 'ordered';
   if (serviceState === 'Seated') return 'seated';
   return 'open';
@@ -574,18 +656,32 @@ export class RmsApiClient {
   async fetchWorkspace(
     config: RmsApiConfig,
     permissions: string[] = [],
+    businessDate?: string,
   ): Promise<{
     tables: DiningTable[];
     menuItems: MenuItem[];
     categories: string[];
     orders: LiveOrderSummary[];
     tickets: KitchenTicket[];
+    stations: KitchenStationInfo[];
+    cashierSession: CashierSessionSummary | null;
   }> {
     const canViewOrders = permissions.length === 0 || permissions.includes('orders.view');
     const canViewTables = permissions.length === 0 || permissions.includes('tables.view');
     const canViewKitchen = permissions.length === 0 || permissions.includes('kitchen.view');
+    const canCashSession =
+      permissions.includes('cash.operate') || permissions.includes('payments.create');
 
-    const [areas, rawTables, feed, stations, openOrderIds] = await Promise.all([
+    const [
+      areas,
+      rawTables,
+      feed,
+      stations,
+      openOrderIds,
+      completedOrderIds,
+      kitchenHistory,
+      cashierSession,
+    ] = await Promise.all([
       canViewTables
         ? this.request<RawAreaOut[]>(config, 'GET', normalizePath(config.diningAreasEndpoint))
         : Promise.resolve([] as RawAreaOut[]),
@@ -614,22 +710,58 @@ export class RmsApiClient {
             ),
           ]).then((pages) => pages.flatMap((p) => p.data.map((o) => o.id)))
         : Promise.resolve([] as string[]),
+      canViewOrders
+        ? this.request<{ data: { id: string }[] }>(
+            config,
+            'GET',
+            normalizePath(config.ordersEndpoint),
+            {
+              query: {
+                status: 'Completed',
+                business_date: businessDate,
+                page_size: 40,
+              },
+            },
+          )
+            .then((p) => p.data.map((o) => o.id))
+            .catch(() => [] as string[])
+        : Promise.resolve([] as string[]),
+      !canViewOrders && canViewKitchen
+        ? this.fetchKitchenHistory(config).catch(() => [] as KitchenHistoryEntry[])
+        : Promise.resolve([] as KitchenHistoryEntry[]),
+      canCashSession
+        ? this.fetchCurrentCashierSession(config).catch(() => null)
+        : Promise.resolve(null),
     ]);
 
-    const rawOrders = await Promise.all(
-      openOrderIds.map((id) =>
-        this.request<RawOrderOut>(
-          config,
-          'GET',
-          `${normalizePath(config.ordersEndpoint)}/${id}`,
+    const [rawOrders, completedRawOrders] = await Promise.all([
+      Promise.all(
+        openOrderIds.map((id) =>
+          this.request<RawOrderOut>(
+            config,
+            'GET',
+            `${normalizePath(config.ordersEndpoint)}/${id}`,
+          ),
         ),
       ),
-    );
+      Promise.all(
+        completedOrderIds.map((id) =>
+          this.request<RawOrderOut>(
+            config,
+            'GET',
+            `${normalizePath(config.ordersEndpoint)}/${id}`,
+          ).catch(() => null),
+        ),
+      ).then((rows) => rows.filter((r): r is RawOrderOut => r !== null)),
+    ]);
 
-    const orders: LiveOrderSummary[] = rawOrders.map((o) => ({
+    const mapOrder = (o: RawOrderOut): LiveOrderSummary => ({
       id: o.id,
       orderNo: o.order_no,
       version: o.version,
+      orderType: o.order_type,
+      pickupName: o.pickup_name ?? null,
+      customerName: o.customer_name ?? null,
       tableId: o.table_id,
       tableCode: o.table_code,
       orderStatus: o.order_status,
@@ -656,6 +788,7 @@ export class RmsApiClient {
         })),
         notes: it.note ?? '',
         holdCourse: (it.note ?? '').includes('[HOLD'),
+        stationCode: it.station_code,
         itemStatus: it.item_status,
       })),
       totals: {
@@ -669,13 +802,17 @@ export class RmsApiClient {
         balance: toNum(o.totals.balance),
         currency: o.totals.currency,
       },
-    }));
+    });
+
+    const orders: LiveOrderSummary[] = rawOrders.map(mapOrder);
+    const completedOrders: LiveOrderSummary[] = completedRawOrders.map(mapOrder);
 
     const orderById = new Map(orders.map((o) => [o.id, o]));
 
     const areaMap = new Map(areas.map((a) => [a.id, a.name]));
     const tables: DiningTable[] = rawTables.map((t) => {
       const linkedOrder = t.open_order_id ? orderById.get(t.open_order_id) : undefined;
+      const hasReadyItem = linkedOrder?.items.some((i) => i.itemStatus === 'Ready') ?? false;
       return {
         id: t.id,
         number: t.table_code,
@@ -683,7 +820,7 @@ export class RmsApiClient {
         diningAreaId: t.dining_area_id,
         capacity: t.capacity,
         guests: t.guest_count,
-        status: mapTableState(t.service_state, linkedOrder?.kitchenStatus),
+        status: mapTableState(t.service_state, linkedOrder?.kitchenStatus, hasReadyItem),
         rawServiceState: t.service_state,
         isOutOfService: t.is_out_of_service,
         outOfServiceReason: t.out_of_service_reason,
@@ -770,6 +907,19 @@ export class RmsApiClient {
       });
 
     const activeStations = stations.filter((s) => s.is_active);
+    const stationMetaMap = new Map(
+      activeStations.map((s) => [
+        s.code,
+        {
+          id: s.id,
+          code: s.code,
+          name: s.name,
+          warnMinutes: s.warn_minutes ?? 10,
+          criticalMinutes: s.critical_minutes ?? 20,
+          isActive: s.is_active,
+        } satisfies KitchenStationInfo,
+      ]),
+    );
     const stationLists = await Promise.all(
       activeStations.map((s) =>
         this.request<RawTicketOut[]>(
@@ -780,20 +930,24 @@ export class RmsApiClient {
       ),
     );
 
-    const tickets: KitchenTicket[] = stationLists.flat().map((t) => {
+    const activeLang = getActiveLang();
+    const stationTickets: KitchenTicket[] = stationLists.flat().map((t) => {
       const linkedOrder = orderById.get(t.order_id);
+      const stMeta = stationMetaMap.get(t.station_code);
       const items: OrderLineItem[] = t.items.map((it) => {
         const orderItem = linkedOrder?.items.find(
           (oi) => oi.lineId === it.order_item_id,
         );
+        const displayName =
+          activeLang === 'km' && it.name_km ? it.name_km : it.name_en;
         return {
           lineId: it.order_item_id,
           menuItemId: orderItem?.menuItemId ?? '',
           variantId: orderItem?.variantId,
           name:
             it.variant && it.variant !== 'Regular'
-              ? `${it.name_en} (${it.variant})`
-              : it.name_en,
+              ? `${displayName} (${it.variant})`
+              : displayName,
           unitPrice: orderItem?.unitPrice ?? 0,
           quantity: toNum(it.quantity),
           course: inferCourse('Food', t.station_code),
@@ -805,7 +959,12 @@ export class RmsApiClient {
           })),
           notes: it.note ?? '',
           holdCourse: (it.note ?? '').includes('[HOLD'),
+          stationCode: t.station_code,
           itemStatus: it.status,
+          isAllergy: Boolean(it.is_allergy),
+          voidType: it.void_type ?? null,
+          wasteOutcome: it.waste_outcome ?? null,
+          version: it.version,
         };
       });
       const subtotal = items.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0);
@@ -815,6 +974,13 @@ export class RmsApiClient {
         orderId: t.order_id,
         orderNo: t.order_no,
         stationCode: t.station_code,
+        ticketType: t.ticket_type,
+        orderType: t.order_type,
+        priority: t.priority,
+        warnMinutes: stMeta?.warnMinutes ?? 10,
+        criticalMinutes: stMeta?.criticalMinutes ?? 20,
+        elapsedSeconds: Math.max(0, t.age_seconds),
+        isModified: t.items.some((it) => it.status === 'Cancelled'),
         tableId: linkedOrder?.tableId ?? t.order_id,
         tableNumber: t.table_code ?? t.pickup_name ?? `Order ${t.order_no}`,
         waiterName: 'RMS-BMC',
@@ -826,7 +992,155 @@ export class RmsApiClient {
       };
     });
 
-    return { tables, menuItems, categories, orders, tickets };
+    stationTickets.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
+
+    // Bumped KDS tickets drop out of /open-tickets; keep Ready & Served order items visible
+    const coveredItemIds = new Set(
+      stationTickets.flatMap((tk) => tk.items.map((it) => it.lineId)),
+    );
+    const bumpedReadyTickets: KitchenTicket[] = [];
+    for (const order of orders) {
+      const readyItems = order.items.filter(
+        (it) => it.itemStatus === 'Ready' && !coveredItemIds.has(it.lineId),
+      );
+      if (readyItems.length === 0) continue;
+      const subtotal = readyItems.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0);
+      const uniqueStations = Array.from(
+        new Set(readyItems.map((i) => i.stationCode).filter(Boolean)),
+      );
+      bumpedReadyTickets.push({
+        id: `ready-${order.id}`,
+        ticketNumber: `#${order.orderNo} · Ready Pass`,
+        orderId: order.id,
+        orderNo: order.orderNo,
+        stationCode: uniqueStations.length === 1 ? uniqueStations[0] ?? undefined : undefined,
+        isSyntheticPass: true,
+        tableId: order.tableId ?? order.id,
+        tableNumber: order.tableCode ?? `Order ${order.orderNo}`,
+        waiterName: 'RMS-BMC',
+        firedAt: '',
+        elapsedMinutes: 0,
+        status: 'ready',
+        items: readyItems,
+        subtotal,
+      });
+    }
+
+    const servedTickets: KitchenTicket[] = [];
+    if (canViewOrders) {
+      for (const order of orders) {
+        const servedItems = order.items.filter(
+          (it) => it.itemStatus === 'Served' || it.itemStatus === 'Collected',
+        );
+        if (servedItems.length === 0) continue;
+        const subtotal = servedItems.reduce(
+          (sum, it) => sum + it.unitPrice * it.quantity,
+          0,
+        );
+        const uniqueStations = Array.from(
+          new Set(servedItems.map((i) => i.stationCode).filter(Boolean)),
+        );
+        servedTickets.push({
+          id: `served-${order.id}`,
+          ticketNumber: `#${order.orderNo} · Served`,
+          orderId: order.id,
+          orderNo: order.orderNo,
+          stationCode: uniqueStations.length === 1 ? uniqueStations[0] ?? undefined : undefined,
+          isSyntheticPass: true,
+          tableId: order.tableId ?? order.id,
+          tableNumber: order.tableCode ?? `Order ${order.orderNo}`,
+          waiterName: 'RMS-BMC',
+          firedAt: '',
+          elapsedMinutes: 0,
+          status: order.paymentStatus === 'Paid' ? 'completed' : 'served',
+          items: servedItems,
+          subtotal,
+        });
+      }
+      for (const order of completedOrders) {
+        const servedItems = order.items.filter(
+          (it) => it.itemStatus === 'Served' || it.itemStatus === 'Collected',
+        );
+        if (servedItems.length === 0) continue;
+        const subtotal = servedItems.reduce(
+          (sum, it) => sum + it.unitPrice * it.quantity,
+          0,
+        );
+        const uniqueStations = Array.from(
+          new Set(servedItems.map((i) => i.stationCode).filter(Boolean)),
+        );
+        servedTickets.push({
+          id: `completed-${order.id}`,
+          ticketNumber: `#${order.orderNo} · Paid`,
+          orderId: order.id,
+          orderNo: order.orderNo,
+          stationCode: uniqueStations.length === 1 ? uniqueStations[0] ?? undefined : undefined,
+          isSyntheticPass: true,
+          tableId: order.tableId ?? order.id,
+          tableNumber: order.tableCode ?? `Order ${order.orderNo}`,
+          waiterName: 'RMS-BMC',
+          firedAt: '',
+          elapsedMinutes: 0,
+          status: 'completed',
+          items: servedItems,
+          subtotal,
+        });
+      }
+    } else if (kitchenHistory.length > 0) {
+      const openTicketIds = new Set(stationTickets.map((t) => t.id));
+      for (const h of kitchenHistory) {
+        if (openTicketIds.has(h.ticketId) || h.orderOpen) continue;
+        servedTickets.push({
+          id: `hist-${h.ticketId}`,
+          ticketNumber: `#${h.ticketNo} (${h.stationCode}) · ${h.orderNo}`,
+          orderId: h.orderId,
+          orderNo: h.orderNo,
+          stationCode: h.stationCode,
+          isSyntheticPass: true,
+          tableId: h.orderId,
+          tableNumber: h.where,
+          waiterName: 'RMS-BMC',
+          firedAt: formatTimeIso(h.createdAt) ?? '',
+          elapsedMinutes: Math.max(0, Math.floor(h.prepSeconds / 60)),
+          status: 'completed',
+          items: h.items
+            ? [
+                {
+                  lineId: h.ticketId,
+                  menuItemId: '',
+                  name: h.items,
+                  unitPrice: 0,
+                  quantity: 1,
+                  course: 'Mains',
+                  seatNumber: 1,
+                  selectedModifiers: [],
+                  notes: '',
+                  holdCourse: false,
+                  stationCode: h.stationCode,
+                  itemStatus: 'Served',
+                },
+              ]
+            : [],
+          subtotal: 0,
+        });
+      }
+    }
+
+    const tickets: KitchenTicket[] = [
+      ...bumpedReadyTickets,
+      ...stationTickets,
+      ...servedTickets,
+    ];
+
+    return {
+      tables,
+      menuItems,
+      categories,
+      orders,
+      tickets,
+      stations: Array.from(stationMetaMap.values()),
+      cashierSession,
+    };
   }
 
   async seatTable(
@@ -871,10 +1185,20 @@ export class RmsApiClient {
     );
   }
 
+  async sendOrder(config: RmsApiConfig, orderId: string): Promise<void> {
+    await this.request(
+      config,
+      'POST',
+      normalizePath(config.sendOrderEndpoint, { id: orderId }),
+      { idempotent: true },
+    );
+  }
+
   async fireDraftOrder(
     config: RmsApiConfig,
     table: DiningTable,
     draftItems: OrderLineItem[],
+    options: { pickupName?: string; sendNow?: boolean } = {},
   ): Promise<{ orderId: string }> {
     const itemPayloads = draftItems.map((line) => {
       const combinedNote = [
@@ -892,6 +1216,17 @@ export class RmsApiClient {
       };
     });
 
+    const isTakeaway =
+      table.id === '__counter__' || table.id.startsWith('__takeaway__');
+    const pickupLabel =
+      options.pickupName?.trim() ||
+      (isTakeaway &&
+      table.number &&
+      table.number !== 'Takeaway' &&
+      table.number !== 'New Takeaway'
+        ? table.number
+        : 'Walk-in');
+
     let orderId = table.openOrderId ?? null;
     if (!orderId) {
       const created = await this.request<{ id: string }>(
@@ -900,16 +1235,22 @@ export class RmsApiClient {
         normalizePath(config.ordersEndpoint),
         {
           idempotent: true,
-          body: {
-            order_type: 'DineIn',
-            table_id: table.id,
-            guest_count: table.guests > 0 ? table.guests : 2,
-            items: itemPayloads,
-          },
+          body: isTakeaway
+            ? {
+                order_type: 'Takeaway',
+                pickup_name: pickupLabel,
+                items: itemPayloads,
+              }
+            : {
+                order_type: 'DineIn',
+                table_id: table.id,
+                guest_count: table.guests > 0 ? table.guests : 2,
+                items: itemPayloads,
+              },
         },
       );
       orderId = created.id;
-    } else {
+    } else if (itemPayloads.length > 0) {
       await this.request(
         config,
         'POST',
@@ -918,12 +1259,16 @@ export class RmsApiClient {
       );
     }
 
-    await this.request(
-      config,
-      'POST',
-      normalizePath(config.sendOrderEndpoint, { id: orderId }),
-      { idempotent: true },
-    );
+    if (options.sendNow !== false) {
+      try {
+        await this.sendOrder(config, orderId);
+      } catch (err) {
+        if (err && typeof err === 'object') {
+          (err as { createdOrderId?: string }).createdOrderId = orderId;
+        }
+        throw err;
+      }
+    }
 
     return { orderId };
   }
@@ -945,12 +1290,13 @@ export class RmsApiClient {
     config: RmsApiConfig,
     itemId: string,
     status: 'InPreparation' | 'Ready' | 'Served',
+    version?: number,
   ): Promise<void> {
     await this.request(
       config,
       'POST',
       `/kitchen/items/${encodeURIComponent(itemId)}/status`,
-      { body: { status } },
+      { body: version !== undefined ? { status, version } : { status } },
     );
   }
 
@@ -960,6 +1306,431 @@ export class RmsApiClient {
       'POST',
       `/kitchen/tickets/${encodeURIComponent(ticketId)}/bump`,
     );
+  }
+
+  async recallTicket(config: RmsApiConfig, ticketId: string): Promise<void> {
+    await this.request(
+      config,
+      'POST',
+      `/kitchen/tickets/${encodeURIComponent(ticketId)}/recall`,
+    );
+  }
+
+  async setTicketPriority(
+    config: RmsApiConfig,
+    ticketId: string,
+    priority: number,
+  ): Promise<void> {
+    await this.request(
+      config,
+      'POST',
+      `/kitchen/tickets/${encodeURIComponent(ticketId)}/priority`,
+      { body: { priority } },
+    );
+  }
+
+  async fetchKitchenHistory(
+    config: RmsApiConfig,
+    stationCode?: string,
+  ): Promise<KitchenHistoryEntry[]> {
+    const rows = await this.request<RawTicketHistoryOut[]>(
+      config,
+      'GET',
+      '/kitchen/tickets/history',
+      { query: stationCode && stationCode !== 'ALL' ? { station_code: stationCode } : undefined },
+    );
+    return rows.map((r) => ({
+      ticketId: r.ticket_id,
+      ticketNo: r.ticket_no,
+      stationCode: r.station_code,
+      orderId: r.order_id,
+      orderNo: r.order_no,
+      orderType: r.order_type,
+      where: r.where ?? `Order ${r.order_no}`,
+      items: r.items,
+      cancelledItems: r.cancelled_items,
+      priority: r.priority,
+      createdAt: r.created_at,
+      bumpedAt: r.bumped_at,
+      prepSeconds: r.prep_seconds,
+      orderOpen: r.order_open,
+    }));
+  }
+
+  async recordWasteOutcome(
+    config: RmsApiConfig,
+    itemId: string,
+    outcome: 'Wastage' | 'Reusable',
+  ): Promise<void> {
+    await this.request(
+      config,
+      'POST',
+      `/kitchen/items/${encodeURIComponent(itemId)}/waste-outcome`,
+      { body: { outcome } },
+    );
+  }
+
+  async setMenuAvailability(
+    config: RmsApiConfig,
+    itemId: string,
+    available: boolean,
+    reason?: string,
+  ): Promise<void> {
+    await this.request(
+      config,
+      'POST',
+      `/menu-items/${encodeURIComponent(itemId)}/availability`,
+      { body: { available, reason: available ? null : reason || '86 Sold Out' } },
+    );
+  }
+
+  private mapSession(raw: RawSessionOut): CashierSessionSummary {
+    const floats: Record<string, number> = {};
+    for (const [cur, amt] of Object.entries(raw.floats ?? {})) {
+      floats[cur] = toNum(amt);
+    }
+    return {
+      id: raw.id,
+      userId: raw.user_id,
+      businessDate: raw.business_date,
+      status: raw.status,
+      openedAt: raw.opened_at,
+      closedAt: raw.closed_at,
+      userName: raw.user_name ?? null,
+      floats,
+      results: raw.results ?? null,
+    };
+  }
+
+  private mapBill(raw: RawBillOut): BillSummary {
+    return {
+      id: raw.id,
+      orderId: raw.order_id,
+      billNo: raw.bill_no,
+      splitIndex: raw.split_index,
+      splitCount: raw.split_count,
+      status: raw.status,
+      subtotal: toNum(raw.subtotal),
+      discountTotal: toNum(raw.discount_total),
+      serviceChargeTotal: toNum(raw.service_charge_total),
+      taxTotal: toNum(raw.tax_total),
+      total: toNum(raw.total),
+      paidTotal: toNum(raw.paid_total),
+      balance: toNum(raw.balance),
+      currency: raw.currency,
+      printedCount: raw.printed_count ?? 0,
+      receiptNo: raw.receipt_no ?? null,
+    };
+  }
+
+  async fetchCurrentCashierSession(
+    config: RmsApiConfig,
+  ): Promise<CashierSessionSummary | null> {
+    const res = await this.request<RawSessionOut | null>(
+      config,
+      'GET',
+      '/cashier-sessions/current',
+    );
+    return res ? this.mapSession(res) : null;
+  }
+
+  async openCashierSession(
+    config: RmsApiConfig,
+    floats: { USD: string; KHR: string },
+  ): Promise<CashierSessionSummary> {
+    const res = await this.request<RawSessionOut>(
+      config,
+      'POST',
+      '/cashier-sessions',
+      { body: { floats } },
+    );
+    return this.mapSession(res);
+  }
+
+  async closeCashierSession(
+    config: RmsApiConfig,
+    sessionId: string,
+    counts: { USD: string; KHR: string },
+  ): Promise<CashierSessionSummary> {
+    const res = await this.request<RawSessionOut>(
+      config,
+      'POST',
+      `/cashier-sessions/${encodeURIComponent(sessionId)}/close`,
+      { body: { counts } },
+    );
+    return this.mapSession(res);
+  }
+
+  async fetchOrderBills(
+    config: RmsApiConfig,
+    orderId: string,
+  ): Promise<BillSummary[]> {
+    const rows = await this.request<RawBillOut[]>(
+      config,
+      'GET',
+      `/orders/${encodeURIComponent(orderId)}/bills`,
+    );
+    return rows.map((b) => this.mapBill(b));
+  }
+
+  async generateOrderBills(
+    config: RmsApiConfig,
+    orderId: string,
+    mode: 'single' | 'equal' | 'seats',
+    parts = 1,
+  ): Promise<BillSummary[]> {
+    const rows = await this.request<RawBillOut[]>(
+      config,
+      'POST',
+      `/orders/${encodeURIComponent(orderId)}/bills`,
+      { body: { mode, parts } },
+    );
+    return rows.map((b) => this.mapBill(b));
+  }
+
+  async printBill(
+    config: RmsApiConfig,
+    billId: string,
+  ): Promise<BillSummary> {
+    const raw = await this.request<RawBillOut>(
+      config,
+      'POST',
+      `/bills/${encodeURIComponent(billId)}/print`,
+    );
+    return this.mapBill(raw);
+  }
+
+  async reprintReceipt(
+    config: RmsApiConfig,
+    billId: string,
+  ): Promise<{ receiptNo: string; copy: number; label: string }> {
+    const res = await this.request<{
+      receipt_no: string;
+      copy: number;
+      label: string;
+    }>(config, 'POST', `/bills/${encodeURIComponent(billId)}/receipt/reprint`);
+    return {
+      receiptNo: res.receipt_no,
+      copy: res.copy,
+      label: res.label,
+    };
+  }
+
+  async fetchBillDocument(
+    config: RmsApiConfig,
+    billId: string,
+  ): Promise<BillDocumentSummary> {
+    const raw = await this.request<{
+      kind: 'Bill' | 'Receipt';
+      copy_label: string | null;
+      restaurant: {
+        name_en: string;
+        name_km?: string | null;
+        legal_name?: string | null;
+        tax_id?: string | null;
+      };
+      branch: {
+        name_en: string;
+        name_km?: string | null;
+        address?: string | null;
+        phone?: string | null;
+      };
+      order: {
+        order_no: string;
+        order_type: string;
+        table?: string | null;
+        pickup_name?: string | null;
+        guests?: number | null;
+        server?: string | null;
+        opened_at?: string | null;
+      };
+      bill: {
+        bill_no: string;
+        split?: string | null;
+        business_date: string;
+        status: string;
+        printed_count: number;
+      };
+      receipt: {
+        receipt_no: string;
+        issued_at?: string | null;
+      } | null;
+      lines: {
+        name_en: string;
+        name_km?: string | null;
+        variant?: string | null;
+        modifiers: string[];
+        note?: string | null;
+        quantity: string | number;
+        amount_gross: string | number;
+        amount_discount: string | number;
+        amount_net: string | number;
+        parts: string[];
+      }[];
+      charges: {
+        type: string;
+        name: string;
+        rate?: string | number | null;
+        amount: string | number;
+      }[];
+      totals: {
+        gross: string | number;
+        discount: string | number;
+        subtotal: string | number;
+        service_charge: string | number;
+        tax: string | number;
+        delivery_fee: string | number;
+        rounding: string | number;
+        total: string | number;
+        paid: string | number;
+        refunded: string | number;
+        balance: string | number;
+        currency: string;
+      };
+      khr_rate?: string | number | null;
+      payments: {
+        method: string;
+        currency: string;
+        tendered: string | number;
+        applied: string | number;
+        change: string | number;
+        change_currency: string;
+        card_last4?: string | null;
+        reference?: string | null;
+        at?: string | null;
+      }[];
+      printed_at?: string | null;
+      printed_by?: string | null;
+    }>(config, 'GET', `/bills/${encodeURIComponent(billId)}/document`);
+
+    return {
+      kind: raw.kind,
+      copyLabel: raw.copy_label ?? null,
+      restaurant: {
+        nameEn: raw.restaurant.name_en,
+        nameKm: raw.restaurant.name_km ?? null,
+        legalName: raw.restaurant.legal_name ?? null,
+        taxId: raw.restaurant.tax_id ?? null,
+      },
+      branch: {
+        nameEn: raw.branch.name_en,
+        nameKm: raw.branch.name_km ?? null,
+        address: raw.branch.address ?? null,
+        phone: raw.branch.phone ?? null,
+      },
+      order: {
+        orderNo: raw.order.order_no,
+        orderType: raw.order.order_type,
+        table: raw.order.table ?? null,
+        pickupName: raw.order.pickup_name ?? null,
+        guests: raw.order.guests ?? null,
+        server: raw.order.server ?? null,
+        openedAt: raw.order.opened_at ?? null,
+      },
+      bill: {
+        billNo: raw.bill.bill_no,
+        split: raw.bill.split ?? null,
+        businessDate: raw.bill.business_date,
+        status: raw.bill.status,
+        printedCount: raw.bill.printed_count,
+      },
+      receipt: raw.receipt
+        ? {
+            receiptNo: raw.receipt.receipt_no,
+            issuedAt: raw.receipt.issued_at ?? null,
+          }
+        : null,
+      lines: (raw.lines ?? []).map((ln) => ({
+        nameEn: ln.name_en,
+        nameKm: ln.name_km ?? null,
+        variant: ln.variant ?? null,
+        modifiers: ln.modifiers ?? [],
+        note: ln.note ?? null,
+        quantity: toNum(ln.quantity),
+        amountGross: toNum(ln.amount_gross),
+        amountDiscount: toNum(ln.amount_discount),
+        amountNet: toNum(ln.amount_net),
+        parts: ln.parts ?? [],
+      })),
+      charges: (raw.charges ?? []).map((c) => ({
+        type: c.type,
+        name: c.name,
+        rate: c.rate !== null && c.rate !== undefined ? toNum(c.rate) : null,
+        amount: toNum(c.amount),
+      })),
+      totals: {
+        gross: toNum(raw.totals.gross),
+        discount: toNum(raw.totals.discount),
+        subtotal: toNum(raw.totals.subtotal),
+        serviceCharge: toNum(raw.totals.service_charge),
+        tax: toNum(raw.totals.tax),
+        deliveryFee: toNum(raw.totals.delivery_fee),
+        rounding: toNum(raw.totals.rounding),
+        total: toNum(raw.totals.total),
+        paid: toNum(raw.totals.paid),
+        refunded: toNum(raw.totals.refunded),
+        balance: toNum(raw.totals.balance),
+        currency: raw.totals.currency,
+      },
+      khrRate:
+        raw.khr_rate !== null && raw.khr_rate !== undefined
+          ? toNum(raw.khr_rate)
+          : null,
+      payments: (raw.payments ?? []).map((p) => ({
+        method: p.method,
+        currency: p.currency,
+        tendered: toNum(p.tendered),
+        applied: toNum(p.applied),
+        change: toNum(p.change),
+        changeCurrency: p.change_currency,
+        cardLast4: p.card_last4 ?? null,
+        reference: p.reference ?? null,
+        at: p.at ?? null,
+      })),
+      printedAt: raw.printed_at ?? null,
+      printedBy: raw.printed_by ?? null,
+    };
+  }
+
+  async createPayment(
+    config: RmsApiConfig,
+    payload: {
+      billId: string;
+      method: string;
+      currency: 'USD' | 'KHR';
+      amountTendered?: string;
+      changeCurrency?: 'USD' | 'KHR';
+      reference?: string;
+      cardLast4?: string;
+    },
+  ): Promise<PaymentResultSummary> {
+    const body: Record<string, unknown> = {
+      bill_id: payload.billId,
+      method: payload.method,
+      currency: payload.currency,
+    };
+    if (payload.amountTendered) body.amount_tendered = payload.amountTendered;
+    if (payload.changeCurrency) body.change_currency = payload.changeCurrency;
+    if (payload.reference) body.reference = payload.reference;
+    if (payload.cardLast4) body.card_last4 = payload.cardLast4;
+
+    const res = await this.request<RawPaymentOut>(config, 'POST', '/payments', {
+      idempotent: true,
+      body,
+    });
+    return {
+      paymentId: res.payment_id,
+      status: res.status,
+      method: res.method,
+      currency: res.currency,
+      amountTendered: toNum(res.amount_tendered),
+      amountApplied: toNum(res.amount_applied),
+      amountBase: toNum(res.amount_base),
+      receiptNo: res.receipt_no ?? null,
+      change: res.change ?? null,
+      billStatus: res.bill?.status,
+      billBalance: res.bill?.balance !== undefined ? toNum(res.bill.balance) : undefined,
+    };
   }
 }
 

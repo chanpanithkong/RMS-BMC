@@ -158,7 +158,7 @@ export function StaffSignInView({
                     {DEMO_SHARED_PASSWORD}
                   </span>
                 </div>
-                <div className="divide-y divide-zinc-200 border border-zinc-200 rounded-2xl bg-white overflow-hidden">
+                <div className="divide-y divide-zinc-200 border border-zinc-200 rounded-2xl bg-white overflow-hidden max-h-72 overflow-y-auto">
                   {staff.map((member) => {
                     const selected = username === member.username;
                     return (
@@ -167,13 +167,13 @@ export function StaffSignInView({
                         type="button"
                         onClick={() => {
                           setUsername(member.username);
+                          setPassword(DEMO_SHARED_PASSWORD);
                           setError('');
                           if (member.pin) {
                             setAuthMode('pin');
                             setPin(member.pin);
                           } else {
                             setAuthMode('password');
-                            setPassword(DEMO_SHARED_PASSWORD);
                           }
                         }}
                         className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors hover:bg-zinc-50 ${
@@ -223,7 +223,7 @@ export function StaffSignInView({
                 }}
                 className={`min-h-[40px] rounded-lg text-xs font-semibold transition-all ${
                   authMode === 'pin'
-                    ? 'bg-white text-zinc-950 shadow-xs'
+                    ? 'bg-emerald-900 text-white shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
@@ -237,7 +237,7 @@ export function StaffSignInView({
                 }}
                 className={`min-h-[40px] rounded-lg text-xs font-semibold transition-all ${
                   authMode === 'password'
-                    ? 'bg-white text-zinc-950 shadow-xs'
+                    ? 'bg-emerald-900 text-white shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
@@ -338,7 +338,7 @@ export function StaffSignInView({
                 <button
                   type="submit"
                   disabled={busy || pin.length !== 4}
-                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 disabled:text-zinc-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   <Wifi className="w-4 h-4" />
                   <span>
@@ -365,7 +365,7 @@ export function StaffSignInView({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 disabled:text-zinc-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   <Lock className="w-4 h-4" />
                   <span>
