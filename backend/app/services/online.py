@@ -216,12 +216,13 @@ def checkout(db: Session, branch: Branch, s: dict, data: dict) -> dict:
     audit(db, ctx, "online.order_received", "Order", order.id, after={"fulfilment": oo.fulfilment, "payment": oo.payment_mode, "total": order.grand_total})
     notify_permission(db, branch.id, "orders.edit", "Online", f"New online order {order.order_no}", f"{oo.fulfilment}, {order.grand_total:.2f} {order.currency}",
                       f"/orders/{order.id}")
+    from app.services import alerts
+
+    alerts.new_online_order(db, branch, order, oo)
     if s.get("auto_accept") and oo.payment_status == "NotRequired":
         _accept(ctx, oo, order)
     _confirm(db, branch, order, oo, token)
-    from app.services import sms
-
-    sms.order_update(db, order, "received", tracking_url(token))
+    alerts.order_update(db, order, "received", tracking_url(token))
     return {"order_id": order.id, "order_no": order.order_no, "status": tracking_status(db, order, oo), "tracking_token": token, "tracking_url": tracking_url(token),
             "totals": totals_out(order), **out}
 
@@ -390,9 +391,9 @@ def _accept(ctx: Ctx, oo: OnlineOrder, order: Order) -> None:
     oo.status, oo.accepted_by, oo.accepted_at = "Accepted", ctx.user_id, utcnow()
     ctx.db.flush()
     orders.send(ctx, order)
-    from app.services import sms
+    from app.services import alerts
 
-    sms.order_update(ctx.db, order, "accepted")
+    alerts.order_update(ctx.db, order, "accepted")
     audit(ctx.db, ctx, "online.order_accept", "Order", order.id, after={"auto": ctx.user.username == "online.system"})
 
 
@@ -419,9 +420,9 @@ def reject(ctx: Ctx, oo: OnlineOrder, reason: str) -> OnlineOrder:
     if oo.customer_email:
         ctx.db.add(OutboxEvent(branch_id=ctx.branch_id, event_type="email.online_order_rejected", topic="email",
                                payload={"email": oo.customer_email, "order_no": order.order_no, "branch": ctx.branch.name_en, "reason": reason}))
-    from app.services import sms
+    from app.services import alerts
 
-    sms.order_update(ctx.db, order, "rejected", reason=reason)
+    alerts.order_update(ctx.db, order, "rejected", reason=reason)
     audit(ctx.db, ctx, "online.order_reject", "Order", order.id, reason=reason)
     return oo
 
@@ -463,6 +464,8 @@ def tracking_status(db: Session, order: Order, oo: OnlineOrder | None) -> str:
 
 
 def track(db: Session, token: str) -> dict:
+    from app.services import alerts
+
     order, oo, row = _by_token(db, token)
     b = db.get(Branch, order.branch_id)
     return {"order_no": order.order_no, "status": tracking_status(db, order, oo), "fulfilment": oo.fulfilment if oo else None, "scheduled_at": order.scheduled_at,
@@ -470,7 +473,7 @@ def track(db: Session, token: str) -> dict:
             "items": [{"name": i.item_name_en_snapshot, "variant": i.variant_name_snapshot, "quantity": i.quantity, "status": i.item_status}
                       for i in order.items if i.item_status != "Cancelled"],
             "totals": totals_out(order), "payment_status": oo.payment_status if oo else None, "reject_reason": oo.reject_reason if oo else None,
-            "expires_at": row.expires_at}
+            "expires_at": row.expires_at, "updates": alerts.subscribe_links(db, order, token)}
 
 
 # ---------------------------------------------------------------- QR table ordering (FR-ONL-013)
@@ -494,7 +497,7 @@ def qr_table(db: Session, token: str) -> tuple[RestaurantTable, Branch, dict]:
 
 def qr_order(db: Session, token: str, data: dict) -> dict:
     """Creates a dine-in order for the table, or adds to its open order. Staff confirm before the kitchen sees it unless configured otherwise."""
-    from app.services import orders
+    from app.services import alerts, orders
 
     table, branch, s = qr_table(db, token)
     ctx = system_ctx(db, branch)
@@ -521,6 +524,7 @@ def qr_order(db: Session, token: str, data: dict) -> dict:
     else:
         orders.send(ctx, order)
         state = "SentToKitchen"
+    alerts.qr_items(db, branch, order, table, state == "WaitingForStaff")
     token_out = _token(db, order, int(online_s.get("tracking_hours", 24)))
     audit(db, ctx, "online.qr_order", "Order", order.id, after={"table": table.table_code, "lines": len(data["items"]), "state": state})
     return {"order_id": order.id, "order_no": order.order_no, "table": table.table_code, "state": state, "tracking_token": token_out,

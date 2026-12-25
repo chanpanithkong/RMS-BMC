@@ -5,6 +5,7 @@ import { Check, Download, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
+import { AlertSettings } from "@/components/rms/channels"
 import { RecordDialog } from "@/components/rms/crud"
 import { DataTable } from "@/components/rms/data-table"
 import { confirmAction } from "@/components/rms/dialog-host"
@@ -28,6 +29,7 @@ const groups = [
   { id: "cash", label: t("Cash control") },
   { id: "inventory", label: t("Inventory & purchasing") },
   { id: "reservations", label: t("Reservations") },
+  { id: "alerts", label: t("Alerts & channels") },
   { id: "messages", label: t("Text messages") },
   { id: "accounting", label: t("Accounting export") },
   { id: "dayend", label: t("Day end") },
@@ -173,6 +175,7 @@ export default function SettingsPage() {
               ).map(([name, label]): SettingField => ({ name, label, type: "number", min: 0, asNumber: true, half: true }))}
             />
           )}
+          {tab === "alerts" && <AlertSettings />}
           {tab === "messages" && (
             <SettingsForm
               group="sms"

@@ -27,6 +27,7 @@ export const KM7: Record<string, string> = {
   "Choose photo": "ជ្រើសរើសរូបថត",
   "Replace photo": "ប្តូររូបថត",
   "Remove photo": "ដករូបថតចេញ",
+  "Quick login (demo accounts)": "ចូលប្រើរហ័ស (គណនីសាកល្បង)",
   "Show photos": "បង្ហាញរូបថត",
   "Hide photos": "លាក់រូបថត",
   "The photo is larger than 10 MB.": "រូបថតធំជាង 10 MB។",

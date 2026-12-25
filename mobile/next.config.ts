@@ -21,7 +21,11 @@ function getLocalLanHostnames(): string[] {
   return [...hosts];
 }
 
+// Set to /tablet when nginx serves the app under a path; empty when it runs on its own port.
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+
 const nextConfig: NextConfig = {
+  ...(basePath ? { basePath } : {}),
   ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone' as const } : {}),
   allowedDevOrigins: getLocalLanHostnames(),
   images: {

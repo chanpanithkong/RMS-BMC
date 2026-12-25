@@ -279,7 +279,7 @@ export interface Notice {
   id: string
   title: string
   body: string
-  kind: "Kitchen" | "Stock" | "Approval" | "Payment" | "System" | "Cash"
+  kind: "Kitchen" | "Stock" | "Approval" | "Payment" | "System" | "Cash" | "Message"
   at: string
   read: boolean
   href: string

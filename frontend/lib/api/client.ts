@@ -10,7 +10,10 @@ import type { components, paths } from "./schema"
 import { getLang } from "@/lib/rms/store"
 
 export type Schemas = components["schemas"]
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "")
+const configuredUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+/** "same-origin" (Docker, behind nginx): the API is at the address the page was opened from. */
+export const API_URL =
+  configuredUrl === "same-origin" ? (typeof window === "undefined" ? "" : window.location.origin) : configuredUrl.replace(/\/$/, "")
 
 /** Full address of a photo the API stores; links to other sites and local previews stay as they are. */
 export const mediaUrl = (path: string) => (path.startsWith("/") ? API_URL + path : path)
@@ -49,7 +52,15 @@ interface Options {
   headers?: Record<string, string | undefined>
 }
 
-export const newIdempotencyKey = () => crypto.randomUUID()
+/** A random UUID v4. crypto.randomUUID exists only on https and localhost, so build it for http addresses on the local network. */
+export const newIdempotencyKey = (): string => {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID()
+  const b = crypto.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
+}
 
 let refreshing: Promise<boolean> | null = null
 

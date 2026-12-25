@@ -10,6 +10,7 @@ import {
   ClipboardList,
   HandCoins,
   LayoutDashboard,
+  MessageCircle,
   Monitor,
   Package,
   ReceiptText,
@@ -385,6 +386,14 @@ export const navGroups: NavGroup[] = [
         en: "Notifications",
         km: "ការជូនដំណឹង",
         roles: ALL,
+      },
+      {
+        key: "inbox",
+        href: "/inbox",
+        icon: MessageCircle,
+        en: "Facebook Inbox",
+        km: "ប្រអប់សារ Facebook",
+        roles: ["OWNER", "GM", "BRMGR", "SUPV", "CASHIER"],
       },
       {
         key: "users",

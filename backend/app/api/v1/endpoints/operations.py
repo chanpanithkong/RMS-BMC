@@ -94,15 +94,15 @@ def rec_close(body: CloseIn, ctx: Reconcile):
 
 
 # ---------------------------------------------------------------- message delivery log
-@router.get("/message-log", summary="Text messages and emails with delivery status, attempts and last error")
+@router.get("/message-log", summary="Text messages, emails, Telegram and Messenger messages with delivery status, attempts and last error")
 def message_log(ctx: Annotated[Ctx, Depends(require("messages.view"))], date_from: date | None = None, date_to: date | None = None,
-                channel: Literal["SMS", "Email"] | None = None, status: str | None = None):
+                channel: Literal["SMS", "Email", "Telegram", "Messenger"] | None = None, status: str | None = None):
     end = date_to or ctx.business_date()
     return messages.log(ctx, date_from or end - timedelta(days=7), end, channel, status)
 
 
 @router.post("/message-log/{channel}/{message_id}/retry", summary="Give a failed message a fresh set of attempts")
-def message_retry(channel: Literal["SMS", "Email"], message_id: uuid.UUID, ctx: Annotated[Ctx, Depends(require("messages.retry"))]):
+def message_retry(channel: Literal["SMS", "Email", "Telegram", "Messenger"], message_id: uuid.UUID, ctx: Annotated[Ctx, Depends(require("messages.retry"))]):
     return messages.retry(ctx, channel, message_id)
 
 

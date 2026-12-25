@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DEMO_SHARED_PASSWORD } from '../data/restaurantData';
 import { useI18n } from '../lib/i18n';
+import { Spinner } from '../lib/useBusy';
 import { WaiterStaff } from '../types/pos';
 import { DisplayControls } from './DisplayControls';
 import { FullscreenButton } from './FullscreenButton';
@@ -124,7 +125,7 @@ export function StaffSignInView({
             rel="noreferrer"
             className="hidden sm:inline-flex min-h-[40px] px-3 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 items-center gap-1.5 transition-colors shadow-2xs"
           >
-            <span>{t('Back Office (:3000)')}</span>
+            <span>{t('Back Office')}</span>
             <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
           </a>
         </div>
@@ -340,7 +341,7 @@ export function StaffSignInView({
                   disabled={busy || pin.length !== 4}
                   className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
-                  <Wifi className="w-4 h-4" />
+                  {busy ? <Spinner /> : <Wifi className="w-4 h-4" />}
                   <span>
                     {busy ? t('Signing In...') : t('Sign In with PIN')}
                   </span>
@@ -367,7 +368,7 @@ export function StaffSignInView({
                   disabled={busy}
                   className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
-                  <Lock className="w-4 h-4" />
+                  {busy ? <Spinner /> : <Lock className="w-4 h-4" />}
                   <span>
                     {busy ? t('Signing In...') : t('Sign In with Password')}
                   </span>

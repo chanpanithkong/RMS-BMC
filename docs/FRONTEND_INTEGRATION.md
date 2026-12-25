@@ -6,7 +6,7 @@ How the Next.js app in `frontend/` talks to the FastAPI backend in `backend/`.
 
 | Variable (frontend) | Example | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend origin. The client appends `/api/v1`. |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | Backend origin. The client appends `/api/v1`. The Docker build uses `same-origin`: the API is reached through nginx at the address of the page. |
 
 The backend allows the origins listed in its `FRONTEND_URL` setting (CORS with credentials), so `http://localhost:3000` works out of the box.
 

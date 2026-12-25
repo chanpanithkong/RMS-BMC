@@ -59,6 +59,9 @@ def post_txn(ctx: Ctx, *, location_id, ingredient: Ingredient, txn_type: str, qu
     if ingredient.reorder_level and bal.quantity <= ingredient.reorder_level < bal.quantity - quantity:
         notify_permission(ctx.db, ctx.branch_id, "inventory.manage", "Stock", f"Low stock: {ingredient.name_en}",
                           f"On hand {q4(bal.quantity)} {ingredient.stock_uom.code}, reorder level {ingredient.reorder_level}.", "/inventory")  # FR-INV-013
+        from app.services import alerts
+
+        alerts.low_stock(ctx, ingredient, q4(bal.quantity))
     return txn
 
 

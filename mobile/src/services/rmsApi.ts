@@ -608,7 +608,10 @@ export class RmsApiClient {
     if (typeof window === 'undefined' || !this.accessToken) return () => {};
     const host = window.location.hostname;
     const isLocalHost = host === 'localhost' || host === '127.0.0.1';
-    const wsBase = config.wsOrigin.replace(/\/$/, '');
+    const wsBase =
+      config.wsOrigin === 'same-origin'
+        ? window.location.origin.replace(/^http/, 'ws')
+        : config.wsOrigin.replace(/\/$/, '');
     const wsTargetsLocal = /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(wsBase);
     // Avoid failing ws://localhost:8000 attempts when tablet opens via LAN IP; polling keeps state synced.
     if (!isLocalHost && wsTargetsLocal) return () => {};

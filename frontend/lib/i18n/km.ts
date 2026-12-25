@@ -11,6 +11,7 @@ import { KM4 } from "./km-4"
 import { KM5 } from "./km-5"
 import { KM6 } from "./km-6"
 import { KM7 } from "./km-7"
+import { KM8 } from "./km-8"
 
 const BASE: Record<string, string> = {
   // ---------------------------------------------------------------- status and type values (also used by tv())
@@ -171,4 +172,4 @@ const BASE: Record<string, string> = {
   "Exit full screen": "ចេញពីពេញអេក្រង់",
 }
 
-export const KM: Record<string, string> = { ...KM0, ...KM1, ...KM2, ...KM3, ...KM4, ...KM5, ...KM6, ...KM7, ...BASE }
+export const KM: Record<string, string> = { ...KM0, ...KM1, ...KM2, ...KM3, ...KM4, ...KM5, ...KM6, ...KM7, ...KM8, ...BASE }

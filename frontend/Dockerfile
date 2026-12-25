@@ -9,8 +9,11 @@ WORKDIR /app
 # Values the browser uses are inlined at build time (NEXT_PUBLIC_*), so they are build arguments.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ARG NEXT_PUBLIC_ONLINE_BRANCH=
+# "development" shows the demo quick-login buttons on the sign-in page.
+ARG NEXT_PUBLIC_APP_ENV=production
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_ONLINE_BRANCH=$NEXT_PUBLIC_ONLINE_BRANCH \
+    NEXT_PUBLIC_APP_ENV=$NEXT_PUBLIC_APP_ENV \
     NEXT_OUTPUT=standalone \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules

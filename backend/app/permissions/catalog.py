@@ -91,6 +91,7 @@ PERMISSIONS: dict[str, tuple[str, str]] = {
     "payments.reconcile": ("BILL", "Reconcile electronic payments with bank or provider statements (FR-BILL-018)"),
     "messages.view": ("NOTIF", "View the text message and email delivery log (FR-NOTIF-013)"),
     "messages.retry": ("NOTIF", "Retry a failed text message or email"),
+    "inbox.use": ("NOTIF", "Read and answer messages sent to the Facebook Page"),
 }
 
 _VIEW_ALL = [p for p in PERMISSIONS if p.endswith(".view") or p in ("report.financial.view", "report.export", "audit.export", "orders.view_all")]
@@ -165,6 +166,9 @@ for _r, _p in {"KMGR": ["suppliers.view"], "ACCT": ["employees.view"]}.items():
 for _r, _p in {"OWNER": ["payments.reconcile"], "GM": ["payments.reconcile", "messages.view", "messages.retry"], "ACCT": ["payments.reconcile"],
                "BRMGR": ["payments.reconcile", "messages.view", "messages.retry"], "SYSADMIN": ["messages.view", "messages.retry"]}.items():
     PHASE2_GRANTS.setdefault(_r, []).extend(_p)
+# Facebook Page inbox: the people who already handle online orders and customers.
+for _r in ("OWNER", "GM", "BRMGR", "SUPV", "CASHIER"):
+    PHASE2_GRANTS.setdefault(_r, []).append("inbox.use")
 for role, extra in PHASE2_GRANTS.items():
     ROLE_GRANTS[role].extend(extra)
 ROLE_GRANTS["AUDITOR"].extend(p for p in ("customers.view", "reservations.view", "recipes.view", "suppliers.view", "purchases.view", "expenses.view", "employees.view", "promotions.view")

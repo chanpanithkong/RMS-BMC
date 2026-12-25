@@ -16,6 +16,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import { Spinner } from '../lib/useBusy';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -783,7 +784,8 @@ export function OrderEntryView({
                       )}
                     {canCreatePayments &&
                       onPayOrder &&
-                      liveOrder.paymentStatus !== 'Paid' && (
+                      liveOrder.paymentStatus !== 'Paid' &&
+                      liveOrder.totals.grandTotal > 0 && (
                         <button
                           type="button"
                           onClick={() =>
@@ -920,6 +922,7 @@ export function OrderEntryView({
                   {canCreatePayments &&
                     liveOrder &&
                     liveOrder.paymentStatus === 'Unpaid' &&
+                    liveOrder.totals.grandTotal > 0 &&
                     selectedTable.draftItems.length === 0 &&
                     onPayOrder && (
                       <button
@@ -951,7 +954,7 @@ export function OrderEntryView({
                           onClick={() => void handleFire(true)}
                           className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                         >
-                          <Receipt className="w-4 h-4" />
+                          {isSubmitting ? <Spinner /> : <Receipt className="w-4 h-4" />}
                           <span>
                             {isSubmitting
                               ? t('Processing...')
@@ -971,7 +974,7 @@ export function OrderEntryView({
                             : 'bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 text-white shadow-xs'
                         }`}
                       >
-                        <Flame className="w-4 h-4" />
+                        {isSubmitting ? <Spinner /> : <Flame className="w-4 h-4" />}
                         <span>
                           {isSubmitting
                             ? t('Sending to Kitchen...')
@@ -990,7 +993,7 @@ export function OrderEntryView({
                   onClick={() => void handleFire(false)}
                   className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
-                  <Flame className="w-4 h-4" />
+                  {isSubmitting ? <Spinner /> : <Flame className="w-4 h-4" />}
                   <span>
                     {isSubmitting
                       ? t('Sending to Kitchen...')

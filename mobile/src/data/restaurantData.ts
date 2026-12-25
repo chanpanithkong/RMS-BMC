@@ -760,10 +760,13 @@ export const INITIAL_TICKETS: KitchenTicket[] = [
   },
 ];
 
+// Behind nginx the tablet, web app and API share one address; otherwise each has its own local port.
+const BEHIND_PROXY = Boolean(process.env.NEXT_PUBLIC_BASE_PATH);
+
 export const DEFAULT_RMS_API_CONFIG: RmsApiConfig = {
   baseUrl: '/api/v1',
-  wsOrigin: 'ws://localhost:8000',
-  webAppUrl: 'http://localhost:3000',
+  wsOrigin: BEHIND_PROXY ? 'same-origin' : 'ws://localhost:8000',
+  webAppUrl: BEHIND_PROXY ? '/' : 'http://localhost:3000',
   loginEndpoint: '/auth/login',
   pinLoginEndpoint: '/auth/pin-login',
   meEndpoint: '/auth/me',

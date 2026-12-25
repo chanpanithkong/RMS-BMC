@@ -1,6 +1,6 @@
 """External message delivery log (FR-NOTIF-013) and personal notification preferences (FR-NOTIF-011).
 
-Delivery log: customer text messages (sms_messages) and emails (email.* outbox events) with status, attempts and the
+Delivery log: customer text messages (sms_messages), emails, Telegram and Messenger messages (outbox events) with status, attempts and the
 last error. Message bodies are not shown for emails (they can hold sign-in links); phone numbers and addresses are
 masked unless the viewer may see customer contact details.
 
@@ -25,6 +25,11 @@ MANDATORY_KINDS = {"Approval": "Approvals waiting for you", "Kitchen": "Items re
 EMAIL_SUBJECTS = {"email.password_reset": "Password reset", "email.purchase_order": "Purchase order to supplier",
                   "email.online_order_confirmation": "Online order confirmation", "email.online_order_rejected": "Online order not accepted",
                   "email.scheduled_report": "Scheduled report ready"}
+ALERT_PURPOSES = {"new_order": "Staff alert: new order", "order_ready": "Staff alert: order ready", "low_stock": "Staff alert: low stock", "daily_summary": "Daily sales summary",
+                  "test": "Test message", "reply": "Automatic reply", "staff_reply": "Reply from staff", "order.accepted": "Order accepted", "order.rejected": "Order not accepted",
+                  "order.ready": "Order ready", "order.out_for_delivery": "Order on its way"}
+# Outbox events people see in the log: channel -> (event types, provider)
+OUTBOX_CHANNELS = {"Email": ("email.%", "SMTP"), "Telegram": ("telegram.message", "Telegram"), "Messenger": ("messenger.message", "Facebook")}
 
 
 # ---------------------------------------------------------------- preferences
@@ -96,14 +101,22 @@ def log(ctx: Ctx, d_from: date, d_to: date, channel: str | None = None, status: 
                         "summary": m.content if full else None, "status": "Failed" if m.status == "Failed" else ("Retrying" if m.status == "Queued" and m.attempts else m.status),
                         "attempts": m.attempts, "max_attempts": SMS_MAX, "last_error": m.last_error, "created_at": m.created_at, "sent_at": m.sent_at,
                         "next_attempt_at": m.next_attempt_at, "provider": m.provider})
-    if channel in (None, "Email"):
-        q = select(OutboxEvent).where(OutboxEvent.event_type.like("email.%"), or_(OutboxEvent.branch_id == ctx.branch_id, OutboxEvent.branch_id.is_(None)),
+    for name, (types, provider) in OUTBOX_CHANNELS.items():
+        if channel not in (None, name):
+            continue
+        q = select(OutboxEvent).where(OutboxEvent.event_type.like(types), or_(OutboxEvent.branch_id == ctx.branch_id, OutboxEvent.branch_id.is_(None)),
                                       OutboxEvent.created_at >= start, OutboxEvent.created_at < end).order_by(OutboxEvent.created_at.desc()).limit(500)
         for e in ctx.db.scalars(q):
-            addr = str((e.payload or {}).get("email") or "")
-            out.append({"id": e.id, "channel": "Email", "to": (addr if full else _mask_email(addr)) if addr else "—", "purpose": EMAIL_SUBJECTS.get(e.event_type, e.event_type[6:]),
+            p = e.payload or {}
+            if name == "Email":
+                addr = str(p.get("email") or "")
+                to = (addr if full else _mask_email(addr)) if addr else "—"
+            else:
+                to = "Staff chat" if p.get("staff") else "•••" + str(p.get("chat_id") or p.get("psid") or "")[-4:]
+            purpose = ALERT_PURPOSES.get(str(p.get("purpose"))) or EMAIL_SUBJECTS.get(e.event_type, e.event_type)
+            out.append({"id": e.id, "channel": name, "to": to, "purpose": purpose,
                         "summary": None, "status": email_status(e, EMAIL_MAX), "attempts": e.attempts, "max_attempts": EMAIL_MAX, "last_error": e.last_error,
-                        "created_at": e.created_at, "sent_at": e.processed_at, "next_attempt_at": e.next_attempt_at, "provider": "SMTP"})
+                        "created_at": e.created_at, "sent_at": e.processed_at, "next_attempt_at": e.next_attempt_at, "provider": provider})
     if status:
         out = [r for r in out if r["status"] == status]
     return sorted(out, key=lambda r: r["created_at"], reverse=True)
@@ -120,7 +133,7 @@ def retry(ctx: Ctx, channel: str, message_id: uuid.UUID) -> dict:
         m.status, m.attempts, m.next_attempt_at, m.last_error = "Queued", 0, None, None
     else:
         e = ctx.db.get(OutboxEvent, message_id)
-        if e is None or not e.event_type.startswith("email.") or e.branch_id not in (ctx.branch_id, None):
+        if e is None or not e.event_type.startswith(OUTBOX_CHANNELS[channel][0].rstrip("%")) or e.branch_id not in (ctx.branch_id, None):
             raise NotFound("Message")
         from app.workers.celery_app import MAX_ATTEMPTS
 

@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import { Spinner, useBusy } from '../lib/useBusy';
 import {
   KitchenHistoryEntry,
   KitchenStationInfo,
@@ -189,7 +190,7 @@ export function KitchenQueueView({
   const [stockSearch, setStockSearch] = useState('');
   const [reasonTargetId, setReasonTargetId] = useState<string | null>(null);
   const [reasonInput, setReasonInput] = useState<string>('Sold out');
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const { run, is: isBusy } = useBusy();
 
   const seenIdsRef = useRef<Set<string> | null>(null);
 
@@ -271,7 +272,13 @@ export function KitchenQueueView({
     for (const tk of stationFilteredTickets) {
       if (tk.status === 'served' || tk.status === 'completed') continue;
       for (const item of tk.items) {
-        const st = item.itemStatus ?? (tk.status === 'queued' ? 'Sent' : tk.status === 'preparing' ? 'InPreparation' : 'Ready');
+        const st =
+          item.itemStatus ??
+          (tk.status === 'queued'
+            ? 'Sent'
+            : tk.status === 'preparing'
+              ? 'InPreparation'
+              : 'Ready');
         if (st === 'Sent' || st === 'InPreparation') {
           counts.set(item.name, (counts.get(item.name) ?? 0) + item.quantity);
         }
@@ -301,6 +308,17 @@ export function KitchenQueueView({
   const openCount = stationFilteredTickets.filter(
     (tk) => tk.status !== 'served' && tk.status !== 'completed',
   ).length;
+
+  // Same station and status rules as the list below, so each number matches what the button shows
+  const statusCounts: Record<'all' | TicketStatus, number> = {
+    all: openCount,
+    queued: 0,
+    preparing: 0,
+    ready: 0,
+    served: 0,
+    completed: 0,
+  };
+  for (const tk of stationFilteredTickets) statusCounts[tk.status] += 1;
 
   const soldOutCount = menuItems.filter((m) => !m.available).length;
 
@@ -413,10 +431,17 @@ export function KitchenQueueView({
                 <span>{t('All Stations')}</span>
                 <span
                   className={`font-mono text-[11px] tabular-nums ${
-                    stationFilter === 'ALL' ? 'text-emerald-50/80' : 'text-zinc-400'
+                    stationFilter === 'ALL'
+                      ? 'text-emerald-50/80'
+                      : 'text-zinc-400'
                   }`}
                 >
-                  {tickets.filter((tk) => tk.status !== 'served' && tk.status !== 'completed').length}
+                  {
+                    tickets.filter(
+                      (tk) =>
+                        tk.status !== 'served' && tk.status !== 'completed',
+                    ).length
+                  }
                 </span>
               </button>
               {stationCodes.map((code) => {
@@ -479,6 +504,15 @@ export function KitchenQueueView({
                   served: 'Served',
                   completed: 'Completed',
                 };
+                const count = statusCounts[status];
+                const countClass: Record<'all' | TicketStatus, string> = {
+                  all: 'bg-zinc-800 text-white',
+                  queued: 'bg-rose-600 text-white',
+                  preparing: 'bg-amber-700 text-white',
+                  ready: 'bg-emerald-800 text-white',
+                  served: 'bg-zinc-300 text-zinc-800',
+                  completed: 'bg-zinc-300 text-zinc-800',
+                };
                 return (
                   <button
                     key={status}
@@ -486,13 +520,20 @@ export function KitchenQueueView({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setFilter(status)}
-                    className={`min-h-[34px] px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 ${
+                    className={`min-h-[34px] px-3 py-1 text-xs font-medium rounded-lg transition-all whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
                       active
                         ? 'bg-white text-zinc-950 shadow-xs'
                         : 'text-zinc-600 hover:text-zinc-950'
                     }`}
                   >
-                    {t(labelMap[status])}
+                    <span>{t(labelMap[status])}</span>
+                    <span
+                      className={`min-w-[20px] px-1.5 py-0.5 rounded-full text-center font-mono text-[11px] font-semibold leading-none tabular-nums ${
+                        count > 0 ? countClass[status] : 'text-zinc-500'
+                      }`}
+                    >
+                      {count}
+                    </span>
                   </button>
                 );
               })}
@@ -547,12 +588,9 @@ export function KitchenQueueView({
                 const critMins = ticket.criticalMinutes ?? 20;
                 const isFinished =
                   ticket.status === 'served' || ticket.status === 'completed';
-                const isCrit =
-                  !isFinished && ticket.elapsedMinutes >= critMins;
+                const isCrit = !isFinished && ticket.elapsedMinutes >= critMins;
                 const isWarn =
-                  !isFinished &&
-                  !isCrit &&
-                  ticket.elapsedMinutes >= warnMins;
+                  !isFinished && !isCrit && ticket.elapsedMinutes >= warnMins;
                 const isRush = (ticket.priority ?? 0) > 0;
                 const canServeThis =
                   canServeOrders &&
@@ -577,11 +615,16 @@ export function KitchenQueueView({
                 return (
                   <article
                     key={ticket.id}
-                    className={`relative overflow-hidden bg-white border ${borderClass} rounded-2xl shadow-2xs flex flex-col justify-between`}
+                    aria-busy={isBusy(ticket.id)}
+                    className={`relative overflow-hidden bg-white border ${borderClass} rounded-2xl shadow-2xs flex flex-col justify-between ${
+                      isBusy(ticket.id) ? 'pos-card-working' : ''
+                    }`}
                   >
                     <span
                       aria-hidden="true"
-                      className={`absolute top-0 left-0 right-0 h-1.5 ${stripeClass}`}
+                      className={`absolute top-0 left-0 right-0 h-1.5 ${
+                        isBusy(ticket.id) ? 'pos-stripe-working' : stripeClass
+                      }`}
                     />
 
                     <div>
@@ -631,12 +674,11 @@ export function KitchenQueueView({
                           {canManageKitchen && !ticket.isSyntheticPass && (
                             <button
                               type="button"
-                              disabled={busyId === ticket.id}
+                              disabled={isBusy(ticket.id)}
                               onClick={() => {
-                                setBusyId(ticket.id);
-                                void Promise.resolve(
+                                void run(ticket.id, 'rush', () =>
                                   onTogglePriority(ticket.id, isRush ? 0 : 5),
-                                ).finally(() => setBusyId(null));
+                                );
                               }}
                               title={isRush ? t('Unrush') : t('Rush')}
                               className={`min-h-[28px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition-colors ${
@@ -645,7 +687,11 @@ export function KitchenQueueView({
                                   : 'bg-white border-zinc-200 text-zinc-600 hover:border-orange-400 hover:text-orange-700'
                               }`}
                             >
-                              <ArrowUpToLine className="w-3 h-3" />
+                              {isBusy(ticket.id, 'rush') ? (
+                                <Spinner className="w-3 h-3" />
+                              ) : (
+                                <ArrowUpToLine className="w-3 h-3" />
+                              )}
                               <span>{t('Rush')}</span>
                             </button>
                           )}
@@ -701,13 +747,12 @@ export function KitchenQueueView({
                             >
                               <button
                                 type="button"
-                                disabled={!canTapItem || busyId === item.lineId}
+                                disabled={!canTapItem || isBusy(item.lineId)}
                                 onClick={() => {
                                   if (!canTapItem) return;
-                                  setBusyId(item.lineId);
-                                  void Promise.resolve(
+                                  void run(item.lineId, 'item', () =>
                                     onToggleItemStatus(ticket.id, item),
-                                  ).finally(() => setBusyId(null));
+                                  );
                                 }}
                                 className={`w-full text-left flex items-baseline justify-between gap-3 ${
                                   canTapItem
@@ -738,6 +783,9 @@ export function KitchenQueueView({
                                           : 'text-zinc-500'
                                   }`}
                                 >
+                                  {isBusy(item.lineId, 'item') && (
+                                    <Spinner className="w-3 h-3 inline mr-1 align-[-2px]" />
+                                  )}
                                   S{item.seatNumber} ·{' '}
                                   {isItemCooking
                                     ? t('Cooking')
@@ -787,30 +835,39 @@ export function KitchenQueueView({
                                   <div className="flex items-center gap-2">
                                     <button
                                       type="button"
-                                      disabled={busyId === item.lineId}
+                                      disabled={isBusy(item.lineId)}
                                       onClick={() => {
-                                        setBusyId(item.lineId);
-                                        void Promise.resolve(
+                                        void run(item.lineId, 'wastage', () =>
                                           onRecordWaste(item.lineId, 'Wastage'),
-                                        ).finally(() => setBusyId(null));
+                                        );
                                       }}
                                       className="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      {isBusy(item.lineId, 'wastage') ? (
+                                        <Spinner className="w-3.5 h-3.5" />
+                                      ) : (
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      )}
                                       <span>{t('Wastage')}</span>
                                     </button>
                                     <button
                                       type="button"
-                                      disabled={busyId === item.lineId}
+                                      disabled={isBusy(item.lineId)}
                                       onClick={() => {
-                                        setBusyId(item.lineId);
-                                        void Promise.resolve(
-                                          onRecordWaste(item.lineId, 'Reusable'),
-                                        ).finally(() => setBusyId(null));
+                                        void run(item.lineId, 'reusable', () =>
+                                          onRecordWaste(
+                                            item.lineId,
+                                            'Reusable',
+                                          ),
+                                        );
                                       }}
                                       className="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-semibold inline-flex items-center justify-center gap-1"
                                     >
-                                      <Recycle className="w-3.5 h-3.5" />
+                                      {isBusy(item.lineId, 'reusable') ? (
+                                        <Spinner className="w-3.5 h-3.5" />
+                                      ) : (
+                                        <Recycle className="w-3.5 h-3.5" />
+                                      )}
                                       <span>{t('Reusable')}</span>
                                     </button>
                                   </div>
@@ -841,16 +898,21 @@ export function KitchenQueueView({
                         {ticket.status === 'queued' && canOperateKitchen && (
                           <button
                             type="button"
-                            disabled={busyId === ticket.id}
+                            disabled={isBusy(ticket.id)}
                             onClick={() => {
-                              setBusyId(ticket.id);
-                              void Promise.resolve(
+                              void run(ticket.id, 'preparing', () =>
                                 onUpdateTicketStatus(ticket.id, 'preparing'),
-                              ).finally(() => setBusyId(null));
+                              );
                             }}
-                            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-800 transition-colors"
+                            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-800 transition-colors inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
+                            aria-busy={isBusy(ticket.id, 'preparing')}
                           >
-                            {t('Start Preparing')}
+                            {isBusy(ticket.id, 'preparing') && <Spinner />}
+                            <span>
+                              {isBusy(ticket.id, 'preparing')
+                                ? t('Starting...')
+                                : t('Start Preparing')}
+                            </span>
                           </button>
                         )}
                         {(ticket.status === 'queued' ||
@@ -859,16 +921,21 @@ export function KitchenQueueView({
                           !ticket.isSyntheticPass && (
                             <button
                               type="button"
-                              disabled={busyId === ticket.id}
+                              disabled={isBusy(ticket.id)}
                               onClick={() => {
-                                setBusyId(ticket.id);
-                                void Promise.resolve(
+                                void run(ticket.id, 'ready', () =>
                                   onUpdateTicketStatus(ticket.id, 'ready'),
-                                ).finally(() => setBusyId(null));
+                                );
                               }}
-                              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs"
+                              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
+                              aria-busy={isBusy(ticket.id, 'ready')}
                             >
-                              {t('Bump / Ready')}
+                              {isBusy(ticket.id, 'ready') && <Spinner />}
+                              <span>
+                                {isBusy(ticket.id, 'ready')
+                                  ? t('Marking ready...')
+                                  : t('Bump / Ready')}
+                              </span>
                             </button>
                           )}
                         {(ticket.status === 'queued' ||
@@ -881,16 +948,21 @@ export function KitchenQueueView({
                         {canServeThis && (
                           <button
                             type="button"
-                            disabled={busyId === ticket.id}
+                            disabled={isBusy(ticket.id)}
                             onClick={() => {
-                              setBusyId(ticket.id);
-                              void Promise.resolve(
+                              void run(ticket.id, 'served', () =>
                                 onUpdateTicketStatus(ticket.id, 'served'),
-                              ).finally(() => setBusyId(null));
+                              );
                             }}
-                            className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs"
+                            className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
+                            aria-busy={isBusy(ticket.id, 'served')}
                           >
-                            {t('Confirm Served')}
+                            {isBusy(ticket.id, 'served') && <Spinner />}
+                            <span>
+                              {isBusy(ticket.id, 'served')
+                                ? t('Saving...')
+                                : t('Confirm Served')}
+                            </span>
                           </button>
                         )}
                         {ticket.status === 'served' && (
@@ -954,18 +1026,20 @@ export function KitchenQueueView({
                     {canOperateKitchen && entry.orderOpen && isLiveMode && (
                       <button
                         type="button"
-                        disabled={busyId === entry.ticketId}
+                        disabled={isBusy(entry.ticketId)}
                         onClick={() => {
-                          setBusyId(entry.ticketId);
-                          void Promise.resolve(onRecallTicket(entry.ticketId))
-                            .then(() => {
-                              setTabMode('active');
-                            })
-                            .finally(() => setBusyId(null));
+                          void run(entry.ticketId, 'recall', async () => {
+                            await onRecallTicket(entry.ticketId);
+                            setTabMode('active');
+                          });
                         }}
                         className="min-h-[34px] px-3 py-1.5 rounded-lg border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1.5"
                       >
-                        <Undo2 className="w-3.5 h-3.5" />
+                        {isBusy(entry.ticketId, 'recall') ? (
+                          <Spinner className="w-3.5 h-3.5" />
+                        ) : (
+                          <Undo2 className="w-3.5 h-3.5" />
+                        )}
                         <span>{t('Recall')}</span>
                       </button>
                     )}
@@ -1044,19 +1118,18 @@ export function KitchenQueueView({
                       </div>
                       <button
                         type="button"
-                        disabled={busyId === item.id}
+                        disabled={isBusy(item.id)}
                         onClick={() => {
                           if (item.available) {
                             setReasonTargetId(item.id);
                             setReasonInput('Sold out');
                             return;
                           }
-                          setBusyId(item.id);
                           setReasonTargetId(null);
                           setReasonInput('Sold out');
-                          void Promise.resolve(
+                          void run(item.id, 'available', () =>
                             onToggleMenuAvailability(item.id, true),
-                          ).finally(() => setBusyId(null));
+                          );
                         }}
                         className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 ${
                           item.available
@@ -1071,7 +1144,11 @@ export function KitchenQueueView({
                           </>
                         ) : (
                           <>
-                            <Check className="w-3.5 h-3.5" />
+                            {isBusy(item.id, 'available') ? (
+                              <Spinner className="w-3.5 h-3.5" />
+                            ) : (
+                              <Check className="w-3.5 h-3.5" />
+                            )}
                             <span>{t('Mark Available')}</span>
                           </>
                         )}
@@ -1106,7 +1183,9 @@ export function KitchenQueueView({
                             type="text"
                             value={reasonInput}
                             onChange={(e) => setReasonInput(e.target.value)}
-                            placeholder={t('Reason (e.g. Out of ingredient)...')}
+                            placeholder={t(
+                              'Reason (e.g. Out of ingredient)...',
+                            )}
                             className="flex-1 min-w-[160px] min-h-[36px] px-3 py-1.5 text-xs bg-white border border-red-200 rounded-lg text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-red-600"
                           />
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -1122,27 +1201,26 @@ export function KitchenQueueView({
                             </button>
                             <button
                               type="button"
-                              disabled={busyId === item.id}
+                              disabled={isBusy(item.id)}
                               onClick={() => {
                                 const trimmed =
                                   reasonInput.trim() || 'Sold out';
-                                setBusyId(item.id);
-                                void Promise.resolve(
-                                  onToggleMenuAvailability(
+                                void run(item.id, 'soldout', async () => {
+                                  await onToggleMenuAvailability(
                                     item.id,
                                     false,
                                     trimmed,
-                                  ),
-                                )
-                                  .then(() => {
-                                    setReasonTargetId(null);
-                                    setReasonInput('Sold out');
-                                  })
-                                  .finally(() => setBusyId(null));
+                                  );
+                                  setReasonTargetId(null);
+                                  setReasonInput('Sold out');
+                                });
                               }}
-                              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold"
+                              className="min-h-[36px] px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                             >
-                              {t('Confirm Sold Out')}
+                              {isBusy(item.id, 'soldout') && (
+                                <Spinner className="w-3.5 h-3.5" />
+                              )}
+                              <span>{t('Confirm Sold Out')}</span>
                             </button>
                           </div>
                         </div>

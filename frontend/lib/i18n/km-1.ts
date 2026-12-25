@@ -137,7 +137,7 @@ export const KM1: Record<string, string> = {
   "Exported {0} rows": "បាននាំចេញ {0} ជួរ",
   "Exporting reports needs the export permission.": "ការនាំចេញរបាយការណ៍ត្រូវការសិទ្ធិនាំចេញ។",
   "Extra charge for {0}": "ថ្លៃបន្ថែមសម្រាប់ {0}",
-  "Failed messages are retried with growing waits; “Logged” means email isn’t set up yet, so it was recorded but not sent.": "សារដែលបរាជ័យនឹងត្រូវព្យាយាមផ្ញើម្តងទៀតដោយរង់ចាំយូរជាងមុនបន្តិចម្តងៗ “បានកត់ត្រាទុក” មានន័យថាអ៊ីមែលមិនទាន់បានកំណត់ ដូច្នេះត្រូវបានកត់ត្រាតែមិនបានផ្ញើ។",
+  "Failed messages are retried with growing waits; “Logged” means that channel isn’t set up yet, so it was recorded but not sent.": "សារដែលបរាជ័យនឹងត្រូវព្យាយាមផ្ញើម្តងទៀតដោយរង់ចាំយូរជាងមុនបន្តិចម្តងៗ “បានកត់ត្រាទុក” មានន័យថាបណ្តាញនោះមិនទាន់បានកំណត់ ដូច្នេះត្រូវបានកត់ត្រាតែមិនបានផ្ញើ។",
   "Failed or voided": "បរាជ័យ ឬបានលុបចោល",
   "Features": "មុខងារ",
   "Fee (USD)": "ថ្លៃ (USD)",

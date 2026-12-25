@@ -8,9 +8,11 @@ from datetime import timedelta
 
 from celery import Celery
 from sqlalchemy import select
+from sqlalchemy.orm import object_session
 
 from app.core.config import get_settings
 from app.core.database import session_factory
+from app.core.logs import quiet_http_logs
 from app.integrations.email import EmailSender
 from app.models import OutboxEvent
 from app.services.messages import failed_filter
@@ -19,6 +21,7 @@ from app.utils.timeutil import utcnow
 
 log = logging.getLogger("rms.worker")
 _broker = get_settings().REDIS_URL or "memory://"
+quiet_http_logs()
 celery = Celery("rms", broker=_broker, backend=None)
 celery.conf.beat_schedule = {
     "outbox": {"task": "app.workers.celery_app.process_outbox", "schedule": 10.0},
@@ -31,6 +34,8 @@ celery.conf.beat_schedule = {
     "analytics-refresh": {"task": "app.workers.celery_app.refresh_analytics", "schedule": 900.0},
     "report-jobs": {"task": "app.workers.celery_app.process_report_jobs", "schedule": 10.0},
     "report-schedules": {"task": "app.workers.celery_app.run_report_schedules", "schedule": 60.0},
+    "telegram-updates": {"task": "app.workers.celery_app.poll_telegram_updates", "schedule": 10.0},
+    "daily-summaries": {"task": "app.workers.celery_app.send_daily_summaries", "schedule": 300.0},
     "recurring-expenses": {"task": "app.workers.celery_app.generate_recurring_expenses", "schedule": 3600.0},
 }
 MAX_ATTEMPTS = int(os.environ.get("OUTBOX_MAX_ATTEMPTS", "8"))  # configurable limit (FR-NOTIF-013)
@@ -60,6 +65,20 @@ def handle(event: OutboxEvent, mailer: EmailSender) -> str | None:
         p = event.payload
         return mailer.send(p["email"], f"Order {p['order_no']} couldn't be accepted – {p['branch']}",
                     f"Sorry, {p['branch']} couldn't accept order {p['order_no']}: {p['reason']}.")
+    elif event.event_type == "email.alert":  # staff alerts and customer order updates; the text was written when it was queued
+        return mailer.send(event.payload["email"], " ".join(event.payload["subject"].split()), event.payload["body"])
+    elif event.event_type == "telegram.message":
+        from app.services import alerts
+
+        return alerts.deliver_telegram(object_session(event), event)
+    elif event.event_type == "messenger.message":
+        from app.services import inbox
+
+        return inbox.deliver(object_session(event), event)
+    elif event.event_type == "messenger.profile":
+        from app.services import inbox
+
+        inbox.fetch_name(object_session(event), event)
     elif event.event_type == "grabfood.order_state":  # manual acceptance answer (within Grab's 5 minutes)
         from app.integrations import grabfood
 
@@ -249,3 +268,28 @@ def generate_recurring_expenses() -> dict:
         out = generate_due(db)
         db.commit()
         return {"created": out["created"], "skipped": out["skipped"]}
+
+
+@celery.task
+def poll_telegram_updates() -> int:
+    """Chats that opened a Telegram link: staff groups and customers following an order."""
+    from app.integrations.telegram import TelegramError
+    from app.services.alerts import poll_telegram
+
+    with session_factory()() as db:
+        try:
+            return poll_telegram(db)
+        except TelegramError as e:  # tried again in 10 seconds
+            log.warning("telegram updates: %s", e)
+            return 0
+
+
+@celery.task
+def send_daily_summaries() -> int:
+    """Daily sales summary to each branch's staff channels, once per business day."""
+    from app.services.alerts import summaries_due
+
+    with session_factory()() as db:
+        n = summaries_due(db)
+        db.commit()
+        return n

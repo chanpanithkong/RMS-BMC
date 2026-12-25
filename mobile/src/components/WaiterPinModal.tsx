@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react';
 import { Delete, KeyRound, Lock, LogOut, Wifi, X } from 'lucide-react';
 import { DEMO_SHARED_PASSWORD } from '../data/restaurantData';
 import { useI18n } from '../lib/i18n';
+import { Spinner } from '../lib/useBusy';
 import { WaiterStaff } from '../types/pos';
 
 interface WaiterPinModalProps {
@@ -344,7 +345,7 @@ export function WaiterPinModal({
                   onClick={() => void submitPin(username, pin)}
                   className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Wifi className="w-4 h-4" />
+                  {busy ? <Spinner /> : <Wifi className="w-4 h-4" />}
                   <span>{busy ? t('Signing In...') : t('Connect with PIN')}</span>
                 </button>
               </div>
@@ -368,7 +369,7 @@ export function WaiterPinModal({
                   disabled={busy}
                   className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Lock className="w-4 h-4" />
+                  {busy ? <Spinner /> : <Lock className="w-4 h-4" />}
                   <span>
                     {busy ? t('Signing In...') : t('Sign In with Password')}
                   </span>

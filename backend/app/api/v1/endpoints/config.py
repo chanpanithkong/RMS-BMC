@@ -47,6 +47,10 @@ def put_settings_group(key: str, body: SettingIn, ctx: Manage):
         raise BusinessRuleError("SETTING_UNKNOWN", f"Unknown settings: {', '.join(sorted(unknown))}")
     if key == "billing" and Decimal(str(body.value.get("khr_rounding_increment", "100"))) <= 0:
         raise BusinessRuleError("VALIDATION_ERROR", "The rounding increment must be positive.")
+    if key == "alerts":
+        from app.services.alerts import check_settings
+
+        check_settings(ctx, body.value, body.branch_scoped)
     branch_id = ctx.branch_id if body.branch_scoped else None
     row = ctx.db.scalar(select(Setting).where(Setting.key == key, Setting.branch_id == branch_id if branch_id else Setting.branch_id.is_(None)).with_for_update())
     before = row.value if row else None

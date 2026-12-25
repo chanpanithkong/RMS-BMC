@@ -22,9 +22,19 @@ python -m uvicorn app.main:app --reload --port 8000
 ```
 
 Or the whole stack with Docker from this folder: `docker compose --env-file backend/.env up -d --build` (configure `backend/.env` first; see `backend/.env.example`).
-This builds and starts the web app at `http://localhost:3000` and mobile app at `http://localhost:3001` alongside the API.
+This starts everything behind nginx, the only service with a published port:
 
-Docs: [implementation plan](docs/IMPLEMENTATION_PLAN.md), [frontend integration](docs/FRONTEND_INTEGRATION.md), [requirements traceability](docs/TRACEABILITY.md).
+| Address | Service |
+|---|---|
+| `http://localhost:8080/` | Web app |
+| `http://localhost:8080/tablet` | Waiter tablet |
+| `http://localhost:8080/api/v1` | API (including WebSocket) |
+
+Change the port with `HTTP_PORT`. It listens on this computer only; set `HTTP_BIND=0.0.0.0` to let devices on the local network connect, and `PUBLIC_URL` to the address they open. Routing is in [nginx/default.conf](nginx/default.conf).
+
+With `APP_ENV=development` the web sign-in page has demo quick-login buttons. They are left out of other builds; rebuild after changing it.
+
+Docs: [implementation plan](docs/IMPLEMENTATION_PLAN.md), [frontend integration](docs/FRONTEND_INTEGRATION.md), [requirements traceability](docs/TRACEABILITY.md), [Telegram, Facebook and email setup](docs/ALERTS_AND_CHANNELS.md).
 
 ## Run the frontend
 

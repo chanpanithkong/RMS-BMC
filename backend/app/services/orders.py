@@ -150,9 +150,13 @@ def refresh_statuses(ctx: Ctx, order: Order) -> None:
     else:
         order.kitchen_status = "InProgress"
     if order.kitchen_status == "Ready" and was_kitchen != "Ready" and order.channel == "Online" and order.order_type == "Takeaway":
-        from app.services import sms
+        from app.services import alerts
 
-        sms.order_update(ctx.db, order, "ready")  # once per order (dedupe key)
+        alerts.order_update(ctx.db, order, "ready")  # once per order (dedupe key)
+    if order.kitchen_status == "Ready" and was_kitchen != "Ready":
+        from app.services import alerts
+
+        alerts.order_ready(ctx.db, order, len(items))
     if order.kitchen_status == "Ready" and was_kitchen != "Ready" and order.channel == "Platform":
         from app.services import grabfood
 
@@ -198,6 +202,20 @@ TABLE_TRANSITIONS = {
 }
 
 
+def cancel_empty_orders(ctx: Ctx, table: RestaurantTable) -> list[Order]:
+    """Seating a table opens an order. If nobody ordered, it is cancelled when the table closes, so it can't
+    stay attached to the table for the next guests or count as open at day end."""
+    has_items = select(OrderItem.id).where(OrderItem.order_id == Order.id, OrderItem.item_status != "Cancelled").exists()
+    empty = list(ctx.db.scalars(select(Order).where(Order.table_id == table.id, Order.order_status == "Draft", ~has_items)
+                                .with_for_update(skip_locked=True, of=Order)))  # a locked order is being used right now
+    reason = "Table closed without an order"
+    for order in empty:
+        order.order_status, order.cancelled_at, order.cancel_reason = "Cancelled", utcnow(), reason
+        log_event(ctx, order, "cancelled", {"reason": reason})
+        audit(ctx.db, ctx, "order.cancel", "Order", order.id, before={"status": "Draft"}, after={"status": "Cancelled"}, reason=reason)
+    return empty
+
+
 def set_table_state(ctx: Ctx, table: RestaurantTable, new: str, force: bool = False) -> None:
     if table.service_state == new:
         return
@@ -207,6 +225,7 @@ def set_table_state(ctx: Ctx, table: RestaurantTable, new: str, force: bool = Fa
     old = table.service_state
     table.service_state = new
     if new in ("Available", "Cleaning"):
+        cancel_empty_orders(ctx, table)
         table.guest_count, table.server_user_id, table.seated_at = 0, None, None
         if new == "Available":
             table.current_group_id = None
@@ -454,6 +473,7 @@ def cancel_item(ctx: Ctx, order: Order, item: OrderItem, reason: str, approval_i
         recalc(ctx, order)
         if paid_total(db, order) > order.grand_total:
             raise Conflict("REFUND_REQUIRED", "Payments already exceed the new total. Refund first, then cancel the item.")
+        maybe_complete(ctx, order)
         log_event(ctx, order, "item_cancelled", {"item_id": item.id, "status_was": status, "combo_items": len(kids), "reason": reason})
         audit(db, ctx, "order.item_void", "OrderItem", item.id, before={"status": status}, after={"status": "Cancelled", "combo_items": [str(k.id) for k in kids], "approved_by": approver}, reason=reason)
         return
@@ -472,6 +492,7 @@ def cancel_item(ctx: Ctx, order: Order, item: OrderItem, reason: str, approval_i
     paid = paid_total(db, order)
     if paid > order.grand_total:
         raise Conflict("REFUND_REQUIRED", "Payments already exceed the new total. Refund first, then cancel the item.")
+    maybe_complete(ctx, order)
     log_event(ctx, order, "item_cancelled", {"item_id": item.id, "status_was": status, "void_type": void_type, "reason": reason})
     audit(db, ctx, "order.item_void", "OrderItem", item.id, before={"status": status}, after={"status": "Cancelled", "void_type": void_type, "approved_by": approver}, reason=reason)
 
@@ -618,10 +639,10 @@ def transfer(ctx: Ctx, order: Order, table_id: uuid.UUID) -> None:
     target.service_state, target.guest_count = source.service_state if source else "Seated", (source.guest_count if source else order.guest_count or 1)
     target.server_user_id, target.seated_at = (source.server_user_id, source.seated_at) if source else (ctx.user_id, utcnow())
     emit(db, f"tables:{ctx.branch_id}", "table.state", {"table_id": str(target.id), "to": target.service_state})
+    order.table_id = target.id
+    db.flush()  # moved first, so closing the old table doesn't cancel it when it is still empty
     if source:
         set_table_state(ctx, source, "Cleaning", force=True)
-    order.table_id = target.id
-    db.flush()
     assert order.grand_total == total_before  # BR-032
     log_event(ctx, order, "transferred", {"from": source.table_code if source else None, "to": target.table_code})
     audit(db, ctx, "order.transfer", "Order", order.id, before={"table": source.table_code if source else None}, after={"table": target.table_code})

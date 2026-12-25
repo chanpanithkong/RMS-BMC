@@ -63,6 +63,16 @@ class Settings(BaseSettings):
     PLASGATE_SECRET: str = ""
     PLASGATE_SENDER: str = ""  # sender ID agreed with PlasGate
 
+    # Telegram bot (from @BotFather). RMS reads the bot's messages by polling, so no public address is needed.
+    TELEGRAM_BOT_TOKEN: str = ""
+
+    # Facebook Page messages (Meta app with Messenger). The webhook needs a public https address.
+    FACEBOOK_PAGE_ID: str = ""
+    FACEBOOK_PAGE_TOKEN: str = ""
+    FACEBOOK_APP_SECRET: str = ""  # checks that webhook calls come from Facebook
+    FACEBOOK_VERIFY_TOKEN: str = ""  # any random text; enter the same text in the Meta app
+    FACEBOOK_GRAPH_VERSION: str = "v27.0"
+
     # GrabFood partner integration. Grab calls RMS with the client ID/secret below (we issue them to Grab in the Grab
     # developer portal); RMS calls Grab with the OAuth client Grab issues to us. Confirm the auth URL in the portal.
     GRABFOOD_PARTNER_CLIENT_ID: str = ""

@@ -10,9 +10,11 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.exceptions import register_exception_handlers
+from app.core.logs import quiet_http_logs
 from app.core.realtime import hub
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+quiet_http_logs()
 
 
 @asynccontextmanager

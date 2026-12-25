@@ -400,6 +400,19 @@ MESSAGES.update({
     "{0} needs at least as many items as can be chosen.": "{0} ត្រូវមានមុខម្ហូបយ៉ាងហោចណាស់ស្មើនឹងចំនួនដែលអាចជ្រើសរើសបាន។",
     "{0} orders are paid before they go to the kitchen.": "ការកុម្ម៉ង់ {0} ត្រូវបង់ប្រាក់ មុនពេលបញ្ជូនទៅផ្ទះបាយ។",
     "{0} row(s) couldn't be read. Nothing was imported.": "មិនអាចអាន {0} ជួរបានទេ។ គ្មានទិន្នន័យណាត្រូវបាននាំចូលទេ។",
+    # Telegram, Facebook and email channels
+    "Conversation not found.": "រកមិនឃើញការសន្ទនាទេ។",
+    "Facebook only allows a reply within 24 hours of the customer's last message.": "Facebook អនុញ្ញាតឱ្យឆ្លើយតបតែក្នុងរយៈពេល 24 ម៉ោង បន្ទាប់ពីសារចុងក្រោយរបស់អតិថិជន។",
+    "Telegram isn't set up, or the bot token isn't accepted.": "Telegram មិនទាន់បានរៀបចំ ឬ bot token មិនត្រឹមត្រូវ។",
+    "The webhook body isn't valid JSON.": "ទិន្នន័យ webhook មិនមែនជា JSON ត្រឹមត្រូវទេ។",
+    "The webhook signature is invalid.": "ហត្ថលេខា webhook មិនត្រឹមត្រូវ។",
+    "The webhook verify token doesn't match.": "verify token របស់ webhook មិនត្រូវគ្នា។",
+    "Turn on Telegram or email and add where alerts go first.": "សូមបើក Telegram ឬអ៊ីមែល ហើយកំណត់កន្លែងទទួលការជូនដំណឹងជាមុនសិន។",
+    "The summary hour must be from 0 to 23.": "ម៉ោងផ្ញើសេចក្តីសង្ខេបត្រូវនៅចន្លោះ 0 ដល់ 23។",
+    "Choose English or Khmer.": "សូមជ្រើសរើសភាសាអង់គ្លេស ឬខ្មែរ។",
+    "Enter up to 20 valid email addresses, separated by commas.": "សូមបញ្ចូលអ៊ីមែលត្រឹមត្រូវ មិនលើសពី 20 ដោយបំបែកដោយសញ្ញាក្បៀស។",
+    "Connect Telegram with the connection link.": "សូមភ្ជាប់ Telegram តាមតំណភ្ជាប់។",
+    "This setting is either on or off.": "ការកំណត់នេះមានតែបើក ឬបិទ។",
 })
 
 # Status and type words that are inserted into messages ({0}); names, codes and amounts are left as they are.

@@ -19,7 +19,8 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { safeNext, signIn, signInMessage } from "@/lib/api/session"
+import { QuickLogin, type DemoAccount } from "@/components/quick-login"
+import { pinSignIn, safeNext, signIn, signInMessage } from "@/lib/api/session"
 import { t } from "@/lib/i18n"
 
 export function LoginForm() {
@@ -42,6 +43,18 @@ export function LoginForm() {
     } catch (err) {
       setError(signInMessage(err))
       setPassword("")
+      setBusy(false)
+    }
+  }
+
+  const quickLogin = async (account: DemoAccount) => {
+    setError("")
+    setBusy(true)
+    try {
+      const me = await pinSignIn(account.username, account.pin)
+      router.replace(me.must_change_password ? "/change-password" : next === "/" ? account.home : next)
+    } catch (err) {
+      setError(signInMessage(err))
       setBusy(false)
     }
   }
@@ -97,6 +110,7 @@ export function LoginForm() {
             </Field>
           </FieldGroup>
         </form>
+        <QuickLogin disabled={busy} onPick={(a) => void quickLogin(a)} />
       </CardContent>
     </Card>
   )

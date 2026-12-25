@@ -761,10 +761,20 @@ export default function WaiterTabletPage() {
           });
           return false;
         }
+        // The server answers 404 for an order that belongs to another waiter.
+        const ownedByOther =
+          err instanceof RmsApiError &&
+          err.status === 404 &&
+          Boolean(targetTable.openOrderId) &&
+          !liveOrders.some((o) => o.id === targetTable.openOrderId);
         setApiError(
-          err instanceof Error
-            ? err.message
-            : 'Failed to fire order to RMS-BMC.',
+          ownedByOther
+            ? t(
+                "Another staff member opened this table's order. Ask them, a cashier or a supervisor to add items.",
+              )
+            : err instanceof Error
+              ? err.message
+              : 'Failed to fire order to RMS-BMC.',
         );
         return false;
       } finally {

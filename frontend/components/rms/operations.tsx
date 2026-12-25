@@ -291,7 +291,7 @@ export function ReconciliationTab() {
 // ---------------------------------------------------------------- delivery log
 interface LogRow {
   id: string
-  channel: "SMS" | "Email"
+  channel: "SMS" | "Email" | "Telegram" | "Messenger"
   to: string
   purpose: string
   summary: string | null
@@ -318,7 +318,7 @@ export function MessageLogTab() {
         <label className="grid gap-1 text-sm">
           {t("To")}<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-44" />
         </label>
-        <p className="text-xs text-muted-foreground">{t("Failed messages are retried with growing waits; “Logged” means email isn’t set up yet, so it was recorded but not sent.")}</p>
+        <p className="text-xs text-muted-foreground">{t("Failed messages are retried with growing waits; “Logged” means that channel isn’t set up yet, so it was recorded but not sent.")}</p>
       </div>
       <DataTable
         rows={rows.data}
@@ -326,7 +326,7 @@ export function MessageLogTab() {
         emptyTitle={rows.loading ? t("Loading…") : t("No messages in this period")}
         searchValue={(r) => `${r.to} ${r.purpose} ${r.summary ?? ""}`}
         filters={[
-          { key: "channel", label: t("Channel"), options: ["SMS", "Email"] },
+          { key: "channel", label: t("Channel"), options: ["SMS", "Email", "Telegram", "Messenger"] },
           { key: "status", label: t("Status"), options: ["Queued", "Retrying", "Sent", "Logged", "Failed"] },
         ]}
         columns={[

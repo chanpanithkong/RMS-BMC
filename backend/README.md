@@ -163,7 +163,7 @@ From the repository root, configure `backend/.env` first (see `backend/.env.exam
 docker compose --env-file backend/.env up -d --build
 ```
 
-Services: `db` (PostgreSQL 16, data in the `pgdata` volume), `redis`, `api` (runs migrations and the reference seed, then serves on `${API_PORT:-8000}`), and `worker` (Celery with beat). All have health checks, and containers reach each other by service name. The database port isn't published, because a local PostgreSQL usually holds 5432; uncomment `ports` in `docker-compose.yml` to reach it on 5434.
+Services: `db` (PostgreSQL 16, data in the `pgdata` volume), `redis`, `api` (runs migrations and the reference seed, then serves inside the Docker network only), `worker` (Celery with beat), `web`, `mobile`, and `nginx` (the only published port, `${HTTP_PORT:-8080}`; the API is at `http://localhost:8080/api/v1`). All have health checks, and containers reach each other by service name. The database port isn't published, because a local PostgreSQL usually holds 5432; uncomment `ports` in `docker-compose.yml` to reach it on 5434.
 
 Uploaded files (expense receipts) and background report files live in `/app/uploads`, which is the `uploads` volume shared by `api` and `worker`. It survives recreating the containers, but it isn't part of a database dump: back up both together.
 
@@ -241,7 +241,7 @@ Run:
 python -m pytest
 ```
 
-The suite applies the real Alembic migrations, seeds once, snapshots the seeded rows, and restores the snapshot before every test. It covers authentication, authorisation, users, menu, POS, orders, kitchen, billing calculations, payments, refunds, inventory, cashier sessions, audit integrity, configuration, reports, WebSockets, idempotent replays and concurrent payments, plus the Phase 2 acceptance tests (customers, reservations, expenses, cashier expected cash, recipes and food cost, stock counts, transfers, purchasing, promotions including concurrent code redemption, and the advanced reports) and Phase 3 (multi-branch, delivery, platform settlements, online and QR ordering, the sandbox payment callback, rate limiting, loyalty, Bakong KHQR, SMS and phone sign-in, accounting export, GrabFood import and menu sync, customer credit accounts, analytics). 118 tests, a few minutes.
+The suite applies the real Alembic migrations, seeds once, snapshots the seeded rows, and restores the snapshot before every test. It covers authentication, authorisation, users, menu, POS, orders, kitchen, billing calculations, payments, refunds, inventory, cashier sessions, audit integrity, configuration, reports, WebSockets, idempotent replays and concurrent payments, plus the Phase 2 acceptance tests (customers, reservations, expenses, cashier expected cash, recipes and food cost, stock counts, transfers, purchasing, promotions including concurrent code redemption, and the advanced reports) and Phase 3 (multi-branch, delivery, platform settlements, online and QR ordering, the sandbox payment callback, rate limiting, loyalty, Bakong KHQR, SMS and phone sign-in, accounting export, GrabFood import and menu sync, customer credit accounts, analytics), plus the Telegram, Facebook and email channels. A few minutes.
 
 ## Deployment
 

@@ -116,6 +116,11 @@ DEFAULT_SETTINGS: dict[str, dict] = {
     # Customer credit accounts (owner's decisions for D-07): 30-day terms by default; over-limit or overdue charges need a manager.
     "credit": {"enabled": False, "default_terms_days": 30},
     "sms": {"enabled": False, "order_updates": True, "reservations": True, "reservation_reminder_minutes": 120, "customer_session_days": 30},
+    # Telegram and email alerts for staff, and Telegram, Messenger and email updates for online customers. Off until enabled.
+    # The telegram_chat_* values are written when a chat is connected, not typed.
+    "alerts": {"telegram_enabled": False, "telegram_chat_id": None, "telegram_chat_title": None, "telegram_linked_at": None, "email_enabled": False, "email_recipients": [],
+               "new_order": True, "order_ready": True, "low_stock": True, "daily_summary": True, "summary_hour": 22, "language": "English",
+               "customer_telegram": False, "customer_messenger": False, "customer_email": False},
     # Loyalty rules decided by the owner (D-14): 1 point per 1 USD of net sales, 100 points = 1.00 USD off, points expire 12 months after earning.
     "loyalty": {"enabled": False, "points_per_usd": "1", "redeem_step_points": 100, "redeem_step_value": "1.00", "expiry_months": 12,
                 "earn_channels": ["POS", "QR", "Online", "Platform"], "earn_with_promotions": True},

@@ -3,6 +3,7 @@
 import * as React from "react"
 import { useParams } from "next/navigation"
 import { Check } from "lucide-react"
+import { buttonVariants } from "@/components/ui/button"
 import { KhqrPanel } from "@/components/rms/khqr-panel"
 import { LinkButton } from "@/components/rms/kit"
 import * as pub from "@/lib/api/public"
@@ -83,6 +84,23 @@ export default function TrackOrderPage() {
             </li>
           ))}
         </ol>
+      )}
+      {(data.updates.telegram || data.updates.messenger) && (
+        <section className="mt-6 rounded-lg border p-3">
+          <h2 className="text-sm font-medium">{t("Get updates about this order")}</h2>
+          <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2">
+            {data.updates.telegram && (
+              <a className={buttonVariants({ variant: "outline" })} href={data.updates.telegram} target="_blank" rel="noreferrer">
+                Telegram
+              </a>
+            )}
+            {data.updates.messenger && (
+              <a className={buttonVariants({ variant: "outline" })} href={data.updates.messenger} target="_blank" rel="noreferrer">
+                Messenger
+              </a>
+            )}
+          </div>
+        </section>
       )}
       <ul className="mt-6 divide-y rounded-lg border text-sm">
         {data.items.map((i, n) => (

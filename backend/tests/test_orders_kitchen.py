@@ -239,3 +239,32 @@ def test_kitchen_ticket_history(api):
     assert api("rider").get("/kitchen/tickets/history").status_code == 403
     cook.post(f"/kitchen/tickets/{tid}/recall")
     assert cook.get("/kitchen/tickets/history").json() == []  # back on the screen
+
+
+def test_closing_a_table_cancels_its_empty_orders(api):
+    c = api("cashier")
+    m, t = menu(c), tables(c)
+
+    def seat(code):
+        r = c.post(f"/tables/{t[code]['id']}/seat", {"guest_count": 2})
+        assert r.status_code == 200, r.text
+        return r.json()["order_id"]
+
+    def status(oid):
+        return c.get(f"/orders/{oid}").json()["order_status"]
+
+    # guests leave without ordering
+    empty = seat("A1")
+    r = c.post(f"/tables/{t['A1']['id']}/state", {"state": "Available"})
+    assert r.status_code == 200, r.text
+    assert status(empty) == "Cancelled" and r.json()["open_order_id"] is None
+    # an order with items is never cancelled this way
+    kept = seat("A2")
+    assert c.post(f"/orders/{kept}/items", [line(m, "DR-03")]).status_code in (200, 201)
+    c.post(f"/tables/{t['A2']['id']}/state", {"state": "Cleaning"})
+    assert status(kept) == "Draft"
+    # moving a table that hasn't ordered yet keeps its order
+    moved = seat("A3")
+    r = api("supv").post(f"/orders/{moved}/transfer", {"table_id": t["A4"]["id"]})
+    assert r.status_code == 200, r.text
+    assert status(moved) == "Draft"

@@ -117,6 +117,7 @@ export const track = (token: string) =>
     payment_status: string | null
     reject_reason: string | null
     expires_at: string
+    updates: { telegram: string | null; messenger: string | null }
   }>("GET", `/public/track/${token}`)
 
 export const requestCode = (code: string, phone: string) => api<{ message?: string }>("POST", `/public/branches/${code}/account/code`, { body: { phone } })

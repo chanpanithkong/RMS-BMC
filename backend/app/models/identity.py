@@ -193,6 +193,7 @@ class IdempotencyKey(Base):
 
 class OutboxEvent(IdMixin, Base):
     __tablename__ = "outbox_events"
+    __table_args__ = (Index("uq_outbox_events_dedupe", "dedupe_key", unique=True, postgresql_where=text("dedupe_key IS NOT NULL")),)
     branch_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("branches.id"))
     event_type: Mapped[str] = mapped_column(String(60))
     topic: Mapped[str] = mapped_column(String(120))
@@ -204,6 +205,7 @@ class OutboxEvent(IdMixin, Base):
     delivery_status: Mapped[str | None] = mapped_column(String(10))
     last_error: Mapped[str | None] = mapped_column(Text)
     next_attempt_at: Mapped[datetime | None]
+    dedupe_key: Mapped[str | None] = mapped_column(String(160))  # the same alert is queued once
 
 
 class Setting(IdMixin, TimestampMixin, VersionMixin, Base):

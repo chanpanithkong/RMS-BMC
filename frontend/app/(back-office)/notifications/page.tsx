@@ -23,6 +23,7 @@ export default function NotificationsPage() {
     "Approval",
     "Payment",
     "Cash",
+    "Message",
     "System",
   ]
   const shown = notices.filter((n) => kind === "All" || n.kind === kind)

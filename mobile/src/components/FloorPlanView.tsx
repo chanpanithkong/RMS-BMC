@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
+import { Spinner, useBusy } from '../lib/useBusy';
 import {
   DiningTable,
   DiningZone,
@@ -137,7 +138,7 @@ function deriveTableStage(
       (table.rawServiceState === 'Cleaning' && !isUnpaid) ||
       Boolean(
         order &&
-          (order.orderStatus === 'Completed' || order.paymentStatus === 'Paid'),
+        (order.orderStatus === 'Completed' || order.paymentStatus === 'Paid'),
       );
 
     if (isCompleted) return 'completed';
@@ -251,7 +252,8 @@ function getStatusMeta(stage: TableStage, isUnpaid?: boolean) {
         label: 'Awaiting Payment',
         badgeClass: 'bg-red-100 text-red-900 border border-red-200',
         stripeClass: 'bg-red-600',
-        cardClass: 'border-red-300 bg-red-50/50 pos-card-bill border-l-4 border-l-rose-500',
+        cardClass:
+          'border-red-300 bg-red-50/50 pos-card-bill border-l-4 border-l-rose-500',
         dotClass: 'bg-red-600',
         pingClass: 'bg-red-500',
         Icon: Receipt,
@@ -261,7 +263,8 @@ function getStatusMeta(stage: TableStage, isUnpaid?: boolean) {
         label: 'Unpaid Check',
         badgeClass: 'bg-rose-100 text-rose-800 border border-rose-200',
         stripeClass: 'bg-rose-500',
-        cardClass: 'border-rose-300 bg-rose-50/45 pos-card-bill border-l-4 border-l-rose-500',
+        cardClass:
+          'border-rose-300 bg-rose-50/45 pos-card-bill border-l-4 border-l-rose-500',
         dotClass: 'bg-rose-600 animate-pulse',
         pingClass: '',
         Icon: Receipt,
@@ -325,6 +328,7 @@ export function FloorPlanView({
   onServeOrder,
 }: FloorPlanViewProps) {
   const { t, tv } = useI18n();
+  const { run, is: isBusy } = useBusy();
   const [zoneFilter, setZoneFilter] = useState<'All Zones' | DiningZone>(
     'All Zones',
   );
@@ -371,7 +375,9 @@ export function FloorPlanView({
             {t('No tables returned from RMS-BMC')}
           </p>
           <p className="text-sm text-zinc-500 mt-1.5">
-            {t('Seed demo tables or configure dining areas in the Back Office (:3000).')}
+            {t(
+              'Seed demo tables or configure dining areas in the Back Office.',
+            )}
           </p>
         </div>
       </main>
@@ -381,7 +387,7 @@ export function FloorPlanView({
   const selectedOrder = findTableOrder(selectedTable, orders);
   const tableTickets = tickets.filter((k) => k.tableId === selectedTable.id);
   const firedTotal = isLiveMode
-    ? selectedOrder?.totals.grandTotal ?? selectedTable.openOrderTotal ?? 0
+    ? (selectedOrder?.totals.grandTotal ?? selectedTable.openOrderTotal ?? 0)
     : tableTickets.reduce((sum, tk) => sum + tk.subtotal, 0);
   const draftTotal = selectedTable.draftItems.reduce(
     (sum, item) => sum + item.unitPrice * item.quantity,
@@ -413,13 +419,17 @@ export function FloorPlanView({
     <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-white border border-zinc-200/80 rounded-xl px-4 py-3.5 shadow-2xs">
-          <p className="text-xs font-medium text-zinc-500">{t('Active Covers')}</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {t('Active Covers')}
+          </p>
           <p className="font-mono text-2xl font-bold text-zinc-950 mt-1 tabular-nums">
             {activeCoversCount}
           </p>
         </div>
         <div className="bg-white border border-zinc-200/80 rounded-xl px-4 py-3.5 shadow-2xs">
-          <p className="text-xs font-medium text-zinc-500">{t('Available Tables')}</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {t('Available Tables')}
+          </p>
           <p className="font-mono text-2xl font-bold text-zinc-950 mt-1 tabular-nums">
             {openTablesCount}{' '}
             <span className="text-xs font-normal text-zinc-400">
@@ -428,13 +438,17 @@ export function FloorPlanView({
           </p>
         </div>
         <div className="bg-white border border-zinc-200/80 rounded-xl px-4 py-3.5 shadow-2xs">
-          <p className="text-xs font-medium text-zinc-500">{t('Ready at Pass')}</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {t('Ready at Pass')}
+          </p>
           <p className="font-mono text-2xl font-bold text-emerald-800 mt-1 tabular-nums">
             {readyTablesCount}
           </p>
         </div>
         <div className="bg-white border border-zinc-200/80 rounded-xl px-4 py-3.5 shadow-2xs">
-          <p className="text-xs font-medium text-zinc-500">{t('Open Checks')}</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {t('Open Checks')}
+          </p>
           <p className="font-mono text-2xl font-bold text-zinc-950 mt-1 tabular-nums">
             ${openChecksSum.toFixed(2)}
           </p>
@@ -560,7 +574,7 @@ export function FloorPlanView({
             const StatusIcon = meta.Icon;
             const isSelected = table.id === selectedTable.id;
             const tableSum = isLiveMode
-              ? tableOrder?.totals.grandTotal ?? table.openOrderTotal ?? 0
+              ? (tableOrder?.totals.grandTotal ?? table.openOrderTotal ?? 0)
               : tickets
                   .filter((k) => k.tableId === table.id)
                   .reduce((acc, k) => acc + k.subtotal, 0) +
@@ -632,7 +646,7 @@ export function FloorPlanView({
                   <div className="flex items-center justify-between text-xs text-zinc-500 tabular-nums">
                     <span className="truncate">
                       {table.isOutOfService
-                        ? table.outOfServiceReason ?? t('Unavailable')
+                        ? (table.outOfServiceReason ?? t('Unavailable'))
                         : waiter
                           ? waiter.name.split(' ')[0]
                           : table.assignedWaiterId
@@ -675,7 +689,11 @@ export function FloorPlanView({
 
           {(() => {
             const takeawayOrders = orders.filter(
-              (o) => !o.tableId && (o.orderType === 'Takeaway' || !o.tableCode),
+              (o) =>
+                !o.tableId &&
+                (o.orderType === 'Takeaway' || !o.tableCode) &&
+                o.orderStatus !== 'Completed' &&
+                !(o.paymentStatus === 'Paid' && o.kitchenStatus === 'Served'),
             );
             if (takeawayOrders.length === 0) return null;
             return (
@@ -698,8 +716,9 @@ export function FloorPlanView({
                       (i) => i.itemStatus === 'Ready',
                     );
                     const hasPreparing =
-                      activeItems.some((i) => i.itemStatus === 'InPreparation') ||
-                      order.kitchenStatus === 'InProgress';
+                      activeItems.some(
+                        (i) => i.itemStatus === 'InPreparation',
+                      ) || order.kitchenStatus === 'InProgress';
                     const hasQueued =
                       activeItems.some(
                         (i) =>
@@ -716,7 +735,8 @@ export function FloorPlanView({
                             ? 'served'
                             : 'completed';
                     const meta = getStatusMeta(stage, isUnpaid);
-                    const label = order.pickupName || order.customerName || 'Walk-in';
+                    const label =
+                      order.pickupName || order.customerName || 'Walk-in';
                     return (
                       <div
                         key={order.id}
@@ -778,10 +798,23 @@ export function FloorPlanView({
                             {canServeOrders && hasReady && onServeOrder && (
                               <button
                                 type="button"
-                                onClick={() => void onServeOrder(order.id)}
-                                className="px-2.5 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white text-[11px] font-semibold"
+                                disabled={isBusy(order.id)}
+                                aria-busy={isBusy(order.id)}
+                                onClick={() =>
+                                  void run(order.id, 'serve', () =>
+                                    onServeOrder(order.id),
+                                  )
+                                }
+                                className="px-2.5 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 disabled:opacity-70 disabled:cursor-wait text-white text-[11px] font-semibold inline-flex items-center gap-1"
                               >
-                                {t('Mark Served')}
+                                {isBusy(order.id) && (
+                                  <Spinner className="w-3 h-3" />
+                                )}
+                                <span>
+                                  {isBusy(order.id)
+                                    ? t('Saving...')
+                                    : t('Mark Served')}
+                                </span>
                               </button>
                             )}
                             {canCreatePayments &&
@@ -855,7 +888,7 @@ export function FloorPlanView({
               )}
               {canCreatePayments &&
                 selectedOrder &&
-                selectedOrder.paymentStatus !== 'Paid' && (
+                hasUnpaidOrder && (
                   <button
                     type="button"
                     onClick={() =>
@@ -873,17 +906,30 @@ export function FloorPlanView({
               {canOperateTables ? (
                 <button
                   type="button"
-                  disabled={hasUnpaidOrder}
+                  disabled={hasUnpaidOrder || isBusy(selectedTable.id)}
                   title={
                     hasUnpaidOrder
                       ? t('Take payment before closing table')
                       : undefined
                   }
-                  onClick={() => void onCloseTable(selectedTable.id)}
+                  aria-busy={isBusy(selectedTable.id, 'close')}
+                  onClick={() =>
+                    void run(selectedTable.id, 'close', () =>
+                      onCloseTable(selectedTable.id),
+                    )
+                  }
                   className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:opacity-45 disabled:hover:bg-emerald-900 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>{t('Cleaning Done')}</span>
+                  {isBusy(selectedTable.id, 'close') ? (
+                    <Spinner />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isBusy(selectedTable.id, 'close')
+                      ? t('Saving...')
+                      : t('Cleaning Done')}
+                  </span>
                 </button>
               ) : (
                 <p className="text-xs font-medium text-zinc-500">
@@ -1094,7 +1140,7 @@ export function FloorPlanView({
               <div className="space-y-2.5 pt-1">
                 {canCreatePayments &&
                   selectedOrder &&
-                  selectedOrder.paymentStatus !== 'Paid' && (
+                hasUnpaidOrder && (
                     <button
                       type="button"
                       onClick={() =>
@@ -1113,17 +1159,31 @@ export function FloorPlanView({
                 {canServeOrders && selectedHasReadyItems && (
                   <button
                     type="button"
-                    onClick={() => void onServeReady(selectedTable.id)}
+                    disabled={isBusy(selectedTable.id)}
+                    aria-busy={isBusy(selectedTable.id, 'serve')}
+                    onClick={() =>
+                      void run(selectedTable.id, 'serve', () =>
+                        onServeReady(selectedTable.id),
+                      )
+                    }
                     className={`w-full min-h-[48px] px-4 py-3 rounded-xl active:scale-[0.99] text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs ${
                       canCreatePayments &&
                       selectedOrder &&
-                      selectedOrder.paymentStatus !== 'Paid'
+                hasUnpaidOrder
                         ? 'border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900'
                         : 'bg-emerald-900 hover:bg-emerald-800 text-white'
                     }`}
                   >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{t('Mark Served')}</span>
+                    {isBusy(selectedTable.id, 'serve') ? (
+                      <Spinner />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4" />
+                    )}
+                    <span>
+                      {isBusy(selectedTable.id, 'serve')
+                        ? t('Saving...')
+                        : t('Mark Served')}
+                    </span>
                   </button>
                 )}
 
@@ -1135,7 +1195,7 @@ export function FloorPlanView({
                       (canServeOrders && selectedHasReadyItems) ||
                       (canCreatePayments &&
                         selectedOrder &&
-                        selectedOrder.paymentStatus !== 'Paid')
+                hasUnpaidOrder)
                         ? 'border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900'
                         : 'bg-emerald-900 hover:bg-emerald-800 text-white'
                     }`}
@@ -1156,25 +1216,44 @@ export function FloorPlanView({
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
-                        onClick={() => void onRequestBill(selectedTable.id)}
-                        disabled={selectedTable.status === 'bill_requested'}
+                        aria-busy={isBusy(selectedTable.id, 'bill')}
+                        onClick={() =>
+                          void run(selectedTable.id, 'bill', () =>
+                            onRequestBill(selectedTable.id),
+                          )
+                        }
+                        disabled={
+                          selectedTable.status === 'bill_requested' ||
+                          isBusy(selectedTable.id)
+                        }
                         className="min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 disabled:opacity-50 text-xs font-semibold text-zinc-800 transition-colors"
                       >
+                        {isBusy(selectedTable.id, 'bill') && (
+                          <Spinner className="w-3.5 h-3.5 inline mr-1.5 align-[-2px]" />
+                        )}
                         {selectedTable.status === 'bill_requested'
                           ? t('Awaiting Payment')
                           : t('Request Bill')}
                       </button>
                       <button
                         type="button"
-                        disabled={hasUnpaidOrder}
+                        disabled={hasUnpaidOrder || isBusy(selectedTable.id)}
                         title={
                           hasUnpaidOrder
                             ? t('Take payment before closing table')
                             : undefined
                         }
-                        onClick={() => void onCloseTable(selectedTable.id)}
+                        aria-busy={isBusy(selectedTable.id, 'close')}
+                        onClick={() =>
+                          void run(selectedTable.id, 'close', () =>
+                            onCloseTable(selectedTable.id),
+                          )
+                        }
                         className="min-h-[42px] px-3 py-2 rounded-xl border border-zinc-200 bg-white hover:bg-red-50 hover:border-red-300 hover:text-red-800 disabled:opacity-45 disabled:hover:bg-white disabled:hover:border-zinc-200 disabled:hover:text-zinc-800 text-xs font-semibold text-zinc-800 transition-colors"
                       >
+                        {isBusy(selectedTable.id, 'close') && (
+                          <Spinner className="w-3.5 h-3.5 inline mr-1.5 align-[-2px]" />
+                        )}
                         {t('Clear & Close')}
                       </button>
                     </div>
