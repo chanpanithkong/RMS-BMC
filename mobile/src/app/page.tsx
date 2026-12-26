@@ -161,6 +161,19 @@ export default function WaiterTabletPage() {
     [activeWaiter, apiConfig],
   );
 
+  // The session ended while working: show the sign-in screen instead of failing on every sync.
+  useEffect(() => {
+    rmsApiClient.onSessionLost = () => {
+      rmsApiClient.setAuth(null, null);
+      setPaymentModal({ isOpen: false, orderId: null });
+      setIsPinModalOpen(false);
+      setSessionPhase((prev) => (prev === 'live' ? 'signed_out' : prev));
+    };
+    return () => {
+      rmsApiClient.onSessionLost = null;
+    };
+  }, []);
+
   // Restore live or demo session once on initial mount
   useEffect(() => {
     let active = true;

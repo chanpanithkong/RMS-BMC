@@ -377,6 +377,9 @@ const BRANCH_STORAGE_KEY = 'rms_mob_branch_id';
 export class RmsApiClient {
   private accessToken: string | null = null;
   private branchId: string | null = null;
+  private refreshing: Promise<boolean> | null = null;
+  /** Called when the server says the session is over, so the app can show the sign-in screen. */
+  onSessionLost: (() => void) | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -428,12 +431,15 @@ export class RmsApiClient {
     const headers: Record<string, string> = {
       Accept: 'application/json',
       'Accept-Language': getActiveLang(),
+      // Keeps this sign-in apart from the web app, which is served from the same address.
+      'X-Client-App': 'tablet',
     };
     if (opts.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
-    if (this.accessToken) {
-      headers.Authorization = `Bearer ${this.accessToken}`;
+    const usedToken = this.accessToken;
+    if (usedToken) {
+      headers.Authorization = `Bearer ${usedToken}`;
     }
     if (this.branchId) {
       headers['X-Branch-Id'] = this.branchId;
@@ -453,7 +459,10 @@ export class RmsApiClient {
     });
 
     if (res.status === 401 && !opts.skipAuthRefresh && !path.startsWith('/auth/')) {
-      const refreshed = await this.tryRefresh(config);
+      // Another request may have refreshed already while this one was on its way.
+      const refreshed =
+        (this.accessToken !== null && this.accessToken !== usedToken) ||
+        (await this.tryRefresh(config));
       if (refreshed) {
         return this.request<T>(config, method, path, {
           ...opts,
@@ -477,18 +486,35 @@ export class RmsApiClient {
     return res.json() as Promise<T>;
   }
 
-  private async tryRefresh(config: RmsApiConfig): Promise<boolean> {
-    try {
-      const data = await this.request<{ access_token: string }>(
-        config,
-        'POST',
-        '/auth/refresh',
-        { skipAuthRefresh: true },
-      );
-      this.setAuth(data.access_token);
-      return true;
-    } catch {
-      return false;
+  /** One refresh at a time: a sync sends many requests together, and each refresh token works only once. */
+  private tryRefresh(config: RmsApiConfig): Promise<boolean> {
+    this.refreshing ??= this.refreshOnce(config).finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async refreshOnce(config: RmsApiConfig): Promise<boolean> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const data = await this.request<{ access_token: string }>(
+          config,
+          'POST',
+          '/auth/refresh',
+          { skipAuthRefresh: true },
+        );
+        this.setAuth(data.access_token);
+        return true;
+      } catch (err) {
+        if (!(err instanceof RmsApiError)) return false; // no connection: keep the session
+        // Another tab refreshed in the same moment: try again with the cookie it received.
+        if (err.code === 'REFRESH_RACE' && attempt < 3) {
+          await new Promise((done) => setTimeout(done, 300 * (attempt + 1)));
+          continue;
+        }
+        if (err.status === 401) this.onSessionLost?.();
+        return false;
+      }
     }
   }
 

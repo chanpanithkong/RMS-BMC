@@ -6,7 +6,7 @@
  * business date. Permissions shown here only hide what the user can't do; the backend enforces every request.
  */
 import { useSyncExternalStore } from "react"
-import { api, ApiError, login, logout, refreshSession, setAccessToken, setBranch, type Schemas } from "./client"
+import { api, ApiError, login, logout, refreshSession, setAccessToken, setBranch, setSessionLostHandler, type Schemas } from "./client"
 import { applyLanguage, t } from "@/lib/i18n"
 import { rms } from "@/lib/rms/store"
 import type { Role } from "@/lib/rms/types"
@@ -37,6 +37,13 @@ export function useSession() {
     () => initial
   )
 }
+
+// The session ended while working (signed out elsewhere, or expired): the auth guard then shows the sign-in page.
+setSessionLostHandler(() => {
+  if (state.status !== "authenticated") return
+  setAccessToken(null)
+  set({ status: "anonymous", me: null })
+})
 
 /** The order in which a user's roles decide the main (displayed) role. */
 const ROLE_ORDER: Role[] = ["OWNER", "GM", "BRMGR", "SYSADMIN", "ACCT", "AUDITOR", "SUPV", "KMGR", "CASHIER", "WAITER", "COOK", "BAR", "INVOFF", "PUROFF"]

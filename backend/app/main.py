@@ -40,7 +40,7 @@ def create_app() -> FastAPI:
         allow_origins=s.cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "If-Match", "X-Branch-Id", "Accept-Language"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "If-Match", "X-Branch-Id", "X-Client-App", "Accept-Language"],
         expose_headers=["X-Correlation-Id"],
     )
 

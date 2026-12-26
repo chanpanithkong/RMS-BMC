@@ -102,11 +102,22 @@ def pin_login(db: Session, device_token: str | None, username: str, pin: str, ip
     return _issue(db, user, ip, None, device.id if device else None)
 
 
+# Two tabs of one browser share the cookie and may refresh in the same moment. The later one gets a "try again" with
+# the cookie the first one received; it never gets a token for the old one.
+REFRESH_RACE_SECONDS = 10
+
+
 def refresh(db: Session, refresh_token: str, ip: str | None, user_agent: str | None) -> dict:
-    session = db.scalar(select(UserSession).where(UserSession.refresh_token_hash == token_digest(refresh_token)).with_for_update())
+    """Rotates the token inside the same session, so other tabs keep working with their access token. The old token's
+    hash stays behind as a revoked row: if it is used again later, that is treated as theft."""
+    old_hash = token_digest(refresh_token)
+    find = select(UserSession).where(UserSession.refresh_token_hash == old_hash).with_for_update()
+    session = db.scalar(find) or db.scalar(find)  # second look: a parallel refresh may have moved this hash while we waited
     if session is None:
         raise Unauthorized("Sign in again.", code="REFRESH_INVALID")
     if session.revoked_at is not None:
+        if session.revoked_at > utcnow() - timedelta(seconds=REFRESH_RACE_SECONDS):
+            raise Unauthorized("Sign in again.", code="REFRESH_RACE")
         # Reuse of a rotated token: revoke every session of the user (token theft response).
         db.execute(update(UserSession).where(UserSession.user_id == session.user_id, UserSession.revoked_at.is_(None)).values(revoked_at=utcnow()))
         db.commit()
@@ -116,8 +127,14 @@ def refresh(db: Session, refresh_token: str, ip: str | None, user_agent: str | N
     user = db.get(User, session.user_id)
     if user is None or user.status != "Active":
         raise Unauthorized("This account is not active.", code="ACCOUNT_INACTIVE")
-    session.revoked_at = utcnow()
-    return _issue(db, user, ip, user_agent, session.device_id)
+    now, new_token = utcnow(), new_opaque_token()
+    session.refresh_token_hash = token_digest(new_token)
+    session.ip, session.user_agent, session.last_used_at = ip, user_agent, now
+    session.expires_at = now + timedelta(days=get_settings().REFRESH_TOKEN_EXPIRE_DAYS)
+    db.flush()  # frees the old hash for the row below
+    db.add(UserSession(user_id=user.id, refresh_token_hash=old_hash, ip=ip, user_agent=user_agent, device_id=session.device_id, expires_at=now, revoked_at=now))
+    access, expires_in = create_access_token(user.id, session.id, [b.id for b in user.branches])
+    return {"access_token": access, "token_type": "bearer", "expires_in": expires_in, "refresh_token": new_token, "must_change_password": user.must_change_password}
 
 
 def logout(db: Session, session_id: uuid.UUID, user: User, ip: str | None) -> None:

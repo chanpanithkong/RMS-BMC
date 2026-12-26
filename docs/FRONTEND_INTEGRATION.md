@@ -31,7 +31,7 @@ The other screens still read the demo store in `lib/rms/` (the session feeds it 
 
 1. `login(username, password)` calls `POST /api/v1/auth/login`. The access token comes back in the body and is kept in memory by the client. The refresh token is set as an HttpOnly cookie that JavaScript can't read.
 2. Every request sends `Authorization: Bearer <access token>`.
-3. On a 401 the client calls `POST /auth/refresh` once (the cookie goes automatically because requests use `credentials: "include"`) and retries.
+3. On a 401 the client calls `POST /auth/refresh` once (the cookie goes automatically because requests use `credentials: "include"`) and retries. `REFRESH_RACE` means another tab refreshed in the same moment: wait briefly and try again. The waiter tablet sends `X-Client-App: tablet`, which gives it its own cookie, so the two apps can be signed in as different users in one browser.
 4. `GET /auth/me` returns the user's roles, permissions, approval limits, branches, current branch and business date. Use `permissions` to hide what the user can't do. The backend still enforces everything.
 5. Shared terminals: register the device (`POST /devices`, keep the returned `device_token` on the device), then `POST /auth/pin-login`.
 

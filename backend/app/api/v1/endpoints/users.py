@@ -167,7 +167,7 @@ def reset_credentials(user_id: uuid.UUID, body: ResetCredentialIn, ctx: Manage):
 @router.get("/{user_id}/sessions", response_model=list[SessionOut])
 def sessions(user_id: uuid.UUID, ctx: View):
     _user(ctx, user_id)
-    return ctx.db.scalars(select(UserSession).where(UserSession.user_id == user_id).order_by(UserSession.created_at.desc()).limit(50)).all()
+    return ctx.db.scalars(select(UserSession).where(UserSession.user_id == user_id).order_by(UserSession.revoked_at.is_not(None), UserSession.created_at.desc()).limit(50)).all()
 
 
 @router.delete("/sessions/{session_id}", response_model=Message)

@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel
 
-from fastapi import APIRouter, Cookie, Request, Response
+from fastapi import APIRouter, Header, Request, Response
 from sqlalchemy import select
 
 from app.core.config import get_settings
@@ -17,9 +17,19 @@ from app.services.platform import grant_approval
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _set_refresh_cookie(response: Response, token: str) -> None:
+# The web app and the waiter tablet are served from one address, so each needs its own cookie: with a shared one,
+# signing in or refreshing in one app would take over or end the session of the other.
+ClientApp = Annotated[Literal["web", "tablet"], Header(alias="X-Client-App")]
+
+
+def _cookie_name(app: str) -> str:
+    name = get_settings().REFRESH_COOKIE_NAME
+    return name if app == "web" else f"{name}_{app}"
+
+
+def _set_refresh_cookie(response: Response, token: str, app: str) -> None:
     s = get_settings()
-    response.set_cookie(s.REFRESH_COOKIE_NAME, token, httponly=True, secure=s.APP_ENV not in ("development", "test"), samesite="strict",
+    response.set_cookie(_cookie_name(app), token, httponly=True, secure=s.APP_ENV not in ("development", "test"), samesite="strict",
                         max_age=s.REFRESH_TOKEN_EXPIRE_DAYS * 86400, path="/api/v1/auth")
 
 
@@ -28,36 +38,36 @@ def _client(request: Request) -> tuple[str | None, str | None]:
 
 
 @router.post("/login", response_model=TokenOut, summary="Sign in with username or email and password")
-def login(body: LoginIn, request: Request, response: Response, db: DbSession):
+def login(body: LoginIn, request: Request, response: Response, db: DbSession, client_app: ClientApp = "web"):
     ip, ua = _client(request)
     result = svc.login(db, body.username, body.password, ip, ua)
-    _set_refresh_cookie(response, result.pop("refresh_token"))
+    _set_refresh_cookie(response, result.pop("refresh_token"), client_app)
     return result
 
 
 @router.post("/pin-login", response_model=TokenOut, summary="Quick user switch by username and PIN (device token optional)")
-def pin_login(body: PinLoginIn, request: Request, response: Response, db: DbSession):
+def pin_login(body: PinLoginIn, request: Request, response: Response, db: DbSession, client_app: ClientApp = "web"):
     result = svc.pin_login(db, body.device_token, body.username, body.pin, _client(request)[0])
-    _set_refresh_cookie(response, result.pop("refresh_token"))
+    _set_refresh_cookie(response, result.pop("refresh_token"), client_app)
     return result
 
 
 @router.post("/refresh", response_model=TokenOut, summary="Rotate the refresh token (HttpOnly cookie) and get a new access token")
 def refresh(request: Request, response: Response, db: DbSession, body: RefreshIn | None = None,
-            rms_refresh: Annotated[str | None, Cookie()] = None):
-    token = (body.refresh_token if body else None) or rms_refresh
+            client_app: ClientApp = "web"):
+    token = (body.refresh_token if body else None) or request.cookies.get(_cookie_name(client_app))
     if not token:
         raise Unauthorized("Sign in again.", code="REFRESH_MISSING")
     ip, ua = _client(request)
     result = svc.refresh(db, token, ip, ua)
-    _set_refresh_cookie(response, result.pop("refresh_token"))
+    _set_refresh_cookie(response, result.pop("refresh_token"), client_app)
     return result
 
 
 @router.post("/logout", response_model=Message)
-def logout(ctx: CurrentCtx, response: Response):
+def logout(ctx: CurrentCtx, response: Response, client_app: ClientApp = "web"):
     svc.logout(ctx.db, ctx.session_id, ctx.user, ctx.ip)
-    response.delete_cookie(get_settings().REFRESH_COOKIE_NAME, path="/api/v1/auth")
+    response.delete_cookie(_cookie_name(client_app), path="/api/v1/auth")
     return {"message": "Signed out."}
 
 

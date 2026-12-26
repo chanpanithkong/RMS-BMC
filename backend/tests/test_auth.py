@@ -8,7 +8,7 @@ def test_health_reaches_database(client):
     assert r.status_code == 200 and r.json() == {"status": "ok", "database": "ok"}
 
 
-def test_login_me_and_refresh_rotation(client):
+def test_login_me_and_refresh_rotation(client, engine):
     r = client.post("/api/v1/auth/login", json={"username": "cashier", "password": PASSWORD})
     assert r.status_code == 200
     assert "refresh_token" not in r.json()  # refresh token only travels in the HttpOnly cookie
@@ -19,9 +19,45 @@ def test_login_me_and_refresh_rotation(client):
     old_cookie = client.cookies.get("rms_refresh")
     r2 = client.post("/api/v1/auth/refresh")
     assert r2.status_code == 200 and client.cookies.get("rms_refresh") != old_cookie
-    # Reusing the rotated token revokes every session (theft response).
+    # Refreshing keeps the session, so another tab's access token still works.
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    # A second tab that sent the old token in the same moment gets no token, and nobody is signed out.
     r3 = client.post("/api/v1/auth/refresh", json={"refresh_token": old_cookie})
-    assert r3.status_code == 401 and r3.json()["error"]["code"] == "REFRESH_REUSED"
+    assert r3.status_code == 401 and r3.json()["error"]["code"] == "REFRESH_RACE" and "set-cookie" not in r3.headers
+    assert client.post("/api/v1/auth/refresh").status_code == 200
+    # Reusing the rotated token later revokes every session (theft response).
+    with engine.begin() as conn:
+        conn.execute(text("update user_sessions set revoked_at = revoked_at - interval '1 minute' where revoked_at is not null"))
+    r4 = client.post("/api/v1/auth/refresh", json={"refresh_token": old_cookie})
+    assert r4.status_code == 401 and r4.json()["error"]["code"] == "REFRESH_REUSED"
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).json()["error"]["code"] == "SESSION_REVOKED"
+
+
+def test_parallel_refresh_signs_nobody_out(client):
+    from concurrent.futures import ThreadPoolExecutor
+
+    client.post("/api/v1/auth/login", json={"username": "cashier", "password": PASSWORD})
+    old = {"refresh_token": client.cookies.get("rms_refresh")}
+    with ThreadPoolExecutor(6) as pool:
+        results = list(pool.map(lambda _: client.post("/api/v1/auth/refresh", json=old), range(6)))
+    ok = [r for r in results if r.status_code == 200]
+    assert len(ok) == 1
+    assert {r.json()["error"]["code"] for r in results if r.status_code != 200} == {"REFRESH_RACE"}
+    assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {ok[0].json()['access_token']}"}).status_code == 200
+
+
+def test_web_and_tablet_sessions_are_separate(client):
+    tablet = {"X-Client-App": "tablet"}
+
+    def who(r):
+        return client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {r.json()['access_token']}"}).json()["username"]
+
+    client.post("/api/v1/auth/login", json={"username": "gm", "password": PASSWORD})
+    assert client.post("/api/v1/auth/refresh", headers=tablet).json()["error"]["code"] == "REFRESH_MISSING"  # never borrows the web sign-in
+    t = client.post("/api/v1/auth/pin-login", json={"username": "waiter", "pin": "8642"}, headers=tablet)
+    assert who(client.post("/api/v1/auth/refresh")) == "gm" and who(client.post("/api/v1/auth/refresh", headers=tablet)) == "waiter"
+    client.post("/api/v1/auth/logout", headers={**tablet, "Authorization": f"Bearer {t.json()['access_token']}"})
+    assert who(client.post("/api/v1/auth/refresh")) == "gm"
 
 
 def test_wrong_password_is_generic_and_locks_after_five(client):

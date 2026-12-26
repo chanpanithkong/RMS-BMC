@@ -64,14 +64,29 @@ export const newIdempotencyKey = (): string => {
 
 let refreshing: Promise<boolean> | null = null
 
+let onSessionLost: () => void = () => undefined
+/** Called when the server says the session is over, so the app can show the sign-in page. */
+export const setSessionLostHandler = (handler: () => void) => (onSessionLost = handler)
+
 /** Exchange the HttpOnly refresh cookie for a new access token. Concurrent callers share one request (the backend rotates refresh tokens). */
 async function refresh(): Promise<boolean> {
   refreshing ??= (async () => {
     try {
-      const r = await fetch(`${API_URL}/api/v1/auth/refresh`, { method: "POST", credentials: "include" })
-      if (!r.ok) return false
-      accessToken = (await r.json()).access_token
-      return true
+      for (let attempt = 0; ; attempt++) {
+        const r = await fetch(`${API_URL}/api/v1/auth/refresh`, { method: "POST", credentials: "include" })
+        if (r.ok) {
+          accessToken = (await r.json()).access_token
+          return true
+        }
+        const code = (await r.json().catch(() => null))?.error?.code
+        // Another tab refreshed in the same moment: the browser now has its new cookie, so try again with that.
+        if (code === "REFRESH_RACE" && attempt < 3) {
+          await new Promise((done) => setTimeout(done, 300 * (attempt + 1)))
+          continue
+        }
+        if (r.status === 401) onSessionLost()
+        return false
+      }
     } finally {
       setTimeout(() => (refreshing = null), 0)
     }
