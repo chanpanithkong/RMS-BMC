@@ -107,7 +107,7 @@ def check_minimum(ctx: Ctx, order: Order) -> None:
 # ---------------------------------------------------------------- riders and status (FR-DLV-004, FR-DLV-005, FR-DLV-009)
 def _move(ctx: Ctx, d: Delivery, to: str) -> None:
     if to not in FLOW[d.status]:
-        raise Conflict("DELIVERY_STATUS_INVALID", f"A {d.status} delivery can't become {to}.")
+        raise Conflict("DELIVERY_STATUS_INVALID", "Someone already changed this delivery. Look at it again.")
     d.status = to
 
 
@@ -117,6 +117,16 @@ def _can_act(ctx: Ctx, d: Delivery) -> None:
     if ctx.can("delivery.operate") and d.rider_user_id == ctx.user_id:
         return
     raise Forbidden("Only the assigned rider or a manager can update this delivery.", code="NOT_YOUR_DELIVERY")
+
+
+def riders(ctx: Ctx) -> list[dict]:
+    """Who can deliver for this branch, and how many deliveries each has now."""
+    from app.core.dependencies import load_permissions
+
+    users = ctx.db.scalars(select(User).where(User.status == "Active", User.branches.any(id=ctx.branch_id)).order_by(User.full_name)).all()
+    busy = dict(ctx.db.execute(select(Delivery.rider_user_id, func.count()).where(Delivery.branch_id == ctx.branch_id, Delivery.status.in_(("Assigned", "OutForDelivery")))
+                               .group_by(Delivery.rider_user_id)).all())
+    return [{"id": u.id, "name": u.full_name, "active": busy.get(u.id, 0)} for u in users if "delivery.operate" in load_permissions(ctx.db, u)[0]]
 
 
 def assign(ctx: Ctx, d: Delivery, rider_id: uuid.UUID) -> Delivery:
@@ -203,6 +213,7 @@ def delivery_out(ctx: Ctx, d: Delivery, order: Order | None = None) -> dict:
     return {**{k: getattr(d, k) for k in ("id", "order_id", "zone_id", "address", "landmark", "latitude", "longitude", "phone", "fee", "fee_rule", "status", "rider_user_id",
                                           "assigned_at", "out_at", "delivered_at", "failed_at", "failure_reason", "recipient_name")},
             "order_no": order.order_no, "customer_name": order.customer_name, "scheduled_at": order.scheduled_at, "order_total": order.grand_total,
+            "rider_name": ctx.db.get(User, d.rider_user_id).full_name if d.rider_user_id else None,
             "amount_due": max(order.grand_total - paid_total(ctx.db, order), ZERO), "kitchen_status": order.kitchen_status}
 
 

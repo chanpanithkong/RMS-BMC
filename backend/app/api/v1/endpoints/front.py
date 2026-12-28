@@ -152,6 +152,15 @@ class ReservationPatch(Strict):
     notes: str | None = None
 
 
+class SeatIn(Strict):
+    table_ids: list[uuid.UUID] = Field(min_length=1, max_length=10, description="Other tables than the ones reserved")
+
+
+class WaitSeatIn(Strict):
+    table_ids: list[uuid.UUID] = Field(min_length=1, max_length=10)
+    override_reservation: bool = False
+
+
 def rsv_out(r: Reservation) -> dict:
     return {"id": r.id, "guest_name": r.guest_name, "guest_phone": r.guest_phone, "customer_id": r.customer_id, "reserved_at": r.reserved_at, "party_size": r.party_size,
             "duration_minutes": r.duration_minutes, "status": r.status, "notes": r.notes, "cancel_reason": r.cancel_reason, "order_id": r.order_id,
@@ -192,9 +201,9 @@ def cancel(reservation_id: uuid.UUID, body: ReasonIn, ctx: RManage):
 
 
 @reservations.post("/reservations/{reservation_id}/seat", summary="Seat the party and open the order in one step (FR-RSV-007)")
-def seat(reservation_id: uuid.UUID, ctx: Annotated[Ctx, Depends(require("reservations.manage", "orders.create"))]):
+def seat(reservation_id: uuid.UUID, ctx: Annotated[Ctx, Depends(require("reservations.manage", "orders.create"))], body: SeatIn | None = None):
     r = svc.get_reservation(ctx, reservation_id, lock=True)
-    order = svc.seat_reservation(ctx, r)
+    order = svc.seat_reservation(ctx, r, body.table_ids if body else None)
     return {**rsv_out(r), "order_id": order.id}
 
 
@@ -230,6 +239,12 @@ def waitlist(ctx: RView, include_closed: bool = False):
 def add_wait(body: WaitIn, ctx: RManage):
     w = svc.add_waiting(ctx, body.model_dump())
     return {"id": w.id, "quoted_minutes": w.quoted_minutes, "status": w.status}
+
+
+@reservations.post("/waitlist/{entry_id}/seat-at", summary="Seat the party at these tables and open the order in one step")
+def wait_seat(entry_id: uuid.UUID, body: WaitSeatIn, ctx: Annotated[Ctx, Depends(require("reservations.manage", "orders.create"))]):
+    w, order = svc.seat_waiting(ctx, entry_id, body.table_ids, body.override_reservation)
+    return {"id": w.id, "status": w.status, "seated_at": w.seated_at, "order_id": order.id}
 
 
 @reservations.post("/waitlist/{entry_id}/{action}", summary="action: notify, seat or left")

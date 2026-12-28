@@ -1,7 +1,8 @@
 """Recipes, food cost and ingredient consumption (SRS §6.11; BR-014, BR-015, BR-041) and advanced inventory (§6.10)."""
 import uuid
 from collections import defaultdict
-from datetime import datetime, timedelta
+from collections.abc import Iterator
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -9,7 +10,7 @@ from sqlalchemy import func, select
 from app.core.dependencies import Ctx
 from app.core.exceptions import BusinessRuleError, Conflict, Forbidden, NotFound
 from app.models import (Ingredient, InventoryLocation, InventoryTransaction, MenuItem, MenuItemVariant, Modifier, Order, OrderItem, OrderItemModifier, Recipe,
-                        RecipeIngredient, RecipeVersion, StockBalance, StockBatch, StockCount, StockCountLine, StockTransfer, StockTransferLine)
+                        RecipeIngredient, RecipeVersion, ProductionBatch, StockBalance, StockBatch, StockCount, StockCountLine, StockTransfer, StockTransferLine)
 from app.services import inventory as inv
 from app.services import menu as menu_svc
 from app.services.platform import audit, get_setting, next_number
@@ -28,13 +29,19 @@ def get_recipe(ctx: Ctx, recipe_id: uuid.UUID) -> Recipe:
     return r
 
 
-def create_recipe(ctx: Ctx, variant_id: uuid.UUID | None, modifier_id: uuid.UUID | None) -> Recipe:
-    if (variant_id is None) == (modifier_id is None):
-        raise BusinessRuleError("RECIPE_TARGET", "A recipe belongs to exactly one menu item variant or one modifier.")
+def create_recipe(ctx: Ctx, variant_id: uuid.UUID | None, modifier_id: uuid.UUID | None, ingredient_id: uuid.UUID | None = None) -> Recipe:
+    if sum(x is not None for x in (variant_id, modifier_id, ingredient_id)) != 1:
+        raise BusinessRuleError("RECIPE_TARGET", "A recipe belongs to exactly one menu item size, modifier or prepared item.")
     if variant_id:
         v, item = menu_svc.variant_or_404(ctx.db, variant_id)
         name = f"{item.name_en} ({v.name_en})"
         existing = ctx.db.scalar(select(Recipe).where(Recipe.variant_id == variant_id))
+    elif ingredient_id:
+        ing = ctx.db.get(Ingredient, ingredient_id)
+        if ing is None or not ing.is_active:
+            raise NotFound("Ingredient")
+        name = f"Prepared: {ing.name_en}"
+        existing = ctx.db.scalar(select(Recipe).where(Recipe.ingredient_id == ingredient_id))
     else:
         m = ctx.db.get(Modifier, modifier_id)
         if m is None:
@@ -43,14 +50,33 @@ def create_recipe(ctx: Ctx, variant_id: uuid.UUID | None, modifier_id: uuid.UUID
         existing = ctx.db.scalar(select(Recipe).where(Recipe.modifier_id == modifier_id))
     if existing:
         raise Conflict("RECIPE_EXISTS", "This item already has a recipe. Add a new version instead.", recipe_id=str(existing.id))
-    r = Recipe(variant_id=variant_id, modifier_id=modifier_id, name=name)
+    r = Recipe(variant_id=variant_id, modifier_id=modifier_id, ingredient_id=ingredient_id, name=name)
     ctx.db.add(r)
     ctx.db.flush()
     audit(ctx.db, ctx, "recipe.create", "Recipe", r.id, after={"name": name})
     return r
 
 
-def _validate_lines(ctx: Ctx, lines: list[dict]) -> None:
+def prepared_recipe(db, ingredient_id: uuid.UUID) -> Recipe | None:
+    return db.scalar(select(Recipe).where(Recipe.ingredient_id == ingredient_id))
+
+
+def _uses(ctx: Ctx, ingredient_id: uuid.UUID, target: uuid.UUID, seen: set[uuid.UUID]) -> bool:
+    """Whether making this ingredient needs the target, directly or through other prepared items (any version, so a later publish can't close a loop)."""
+    if ingredient_id == target:
+        return True
+    if ingredient_id in seen:
+        return False
+    seen.add(ingredient_id)
+    r = prepared_recipe(ctx.db, ingredient_id)
+    return bool(r) and any(_uses(ctx, ln.ingredient_id, target, seen) for v in r.versions for ln in v.lines)
+
+
+def _validate_lines(ctx: Ctx, recipe: Recipe, lines: list[dict]) -> None:
+    if recipe.ingredient_id:
+        ctx.db.execute(select(Recipe.id).where(Recipe.ingredient_id.is_not(None)).order_by(Recipe.id).with_for_update())  # two people can't close a loop together
+        if any(_uses(ctx, ln["ingredient_id"], recipe.ingredient_id, set()) for ln in lines):
+            raise BusinessRuleError("RECIPE_LOOP", "A prepared item can't be made from itself, also not through another prepared item.")
     for ln in lines:
         ing = ctx.db.get(Ingredient, ln["ingredient_id"])
         if ing is None:
@@ -59,7 +85,7 @@ def _validate_lines(ctx: Ctx, lines: list[dict]) -> None:
 
 
 def add_version(ctx: Ctx, recipe: Recipe, yield_qty: Decimal, lines: list[dict], method_text: str | None) -> RecipeVersion:
-    _validate_lines(ctx, lines)
+    _validate_lines(ctx, recipe, lines)
     no = (max((v.version_no for v in recipe.versions), default=0)) + 1
     v = RecipeVersion(recipe_id=recipe.id, version_no=no, yield_qty=yield_qty, method_text=method_text, created_by=ctx.user_id)
     ctx.db.add(v)
@@ -75,7 +101,7 @@ def update_draft(ctx: Ctx, v: RecipeVersion, yield_qty: Decimal | None, lines: l
     if v.status != "Draft":
         raise Conflict("VERSION_PUBLISHED", "Published versions can't be changed. Create a new version.")  # FR-RCP-003
     if lines is not None:
-        _validate_lines(ctx, lines)
+        _validate_lines(ctx, get_recipe(ctx, v.recipe_id), lines)
         for old in list(v.lines):
             ctx.db.delete(old)
         ctx.db.flush()
@@ -110,11 +136,12 @@ def active_version(db, recipe_id: uuid.UUID, at: datetime | None = None) -> Reci
                      .order_by(RecipeVersion.effective_from.desc()).limit(1))
 
 
-def gross_per_portion(ctx: Ctx, v: RecipeVersion, line: RecipeIngredient) -> Decimal:
-    """BR-015 / FR-RCP-005: gross = net ÷ ((1 − prep loss)(1 − cook loss)), in stock unit, 4 dp."""
+def gross_per_portion(ctx: Ctx, v: RecipeVersion, line: RecipeIngredient, portions: Decimal = Decimal(1)) -> Decimal:
+    """BR-015 / FR-RCP-005: gross = net ÷ ((1 − prep loss)(1 − cook loss)), in stock unit, 4 dp.
+    Prepared items ask for the whole amount at once: one gram of sauce holds too little salt to survive rounding."""
     ing = ctx.db.get(Ingredient, line.ingredient_id)
     retained = (1 - line.prep_loss_pct / HUNDRED) * (1 - line.cook_loss_pct / HUNDRED)
-    gross = line.quantity / retained / v.yield_qty
+    gross = line.quantity / retained / v.yield_qty * portions
     return inv.to_stock_qty(ctx, ing, gross, line.uom_id)
 
 
@@ -127,12 +154,23 @@ def branch_avg_cost(ctx: Ctx, ingredient_id: uuid.UUID) -> Decimal | None:
     return last
 
 
+def ingredient_cost(ctx: Ctx, ingredient_id: uuid.UUID) -> Decimal | None:
+    """Average stock cost; a prepared item that was never made yet costs what its own recipe costs (FR-RCP-002)."""
+    cost = branch_avg_cost(ctx, ingredient_id)
+    if cost is None and (r := prepared_recipe(ctx.db, ingredient_id)) and (v := active_version(ctx.db, r.id)):
+        parts = [(gross_per_portion(ctx, v, ln, v.yield_qty), ingredient_cost(ctx, ln.ingredient_id)) for ln in v.lines]
+        if all(c is not None for _, c in parts):
+            return (sum((qty * c for qty, c in parts), ZERO) / v.yield_qty).quantize(Decimal("0.000001"))
+    return cost
+
+
 def version_cost(ctx: Ctx, v: RecipeVersion) -> dict:
     """FR-RCP-007: cost per portion from current weighted average costs, with the calculation time."""
     lines, total, incomplete = [], ZERO, False
+    prepared = get_recipe(ctx, v.recipe_id).ingredient_id is not None  # shown for one batch, with the cost of one stock unit
     for ln in v.lines:
-        qty = gross_per_portion(ctx, v, ln)
-        cost = branch_avg_cost(ctx, ln.ingredient_id)
+        qty = gross_per_portion(ctx, v, ln, v.yield_qty if prepared else Decimal(1))
+        cost = ingredient_cost(ctx, ln.ingredient_id)
         if cost is None:
             incomplete = True
         line_cost = q4(qty * (cost or ZERO))
@@ -140,7 +178,8 @@ def version_cost(ctx: Ctx, v: RecipeVersion) -> dict:
         ing = ctx.db.get(Ingredient, ln.ingredient_id)
         lines.append({"ingredient_id": ln.ingredient_id, "ingredient": ing.name_en, "gross_qty_stock_unit": qty, "stock_unit": ing.stock_uom.code, "avg_cost": cost,
                       "cost": line_cost, "cost_missing": cost is None})
-    return {"version_id": v.id, "version_no": v.version_no, "cost_per_portion": q(total), "incomplete": incomplete, "lines": lines, "calculated_at": utcnow()}
+    return {"version_id": v.id, "version_no": v.version_no, "cost_per_portion": (total / v.yield_qty).quantize(Decimal("0.000001")) if prepared else q(total),
+            "batch_cost": q(total) if prepared else None, "incomplete": incomplete, "lines": lines, "calculated_at": utcnow()}
 
 
 def food_cost(ctx: Ctx, recipe: Recipe) -> dict:
@@ -201,6 +240,22 @@ def _recipe_lines_for_item(ctx: Ctx, item: OrderItem) -> list[tuple[RecipeVersio
     return out
 
 
+def _draw(ctx: Ctx, ing: Ingredient, qty: Decimal, key: str, at: datetime | None = None) -> Iterator[tuple[Ingredient, Decimal, str]]:
+    """What leaves the stock. A prepared item comes from its own stock first; what is missing was made without recording a batch,
+    so its ingredients are used instead. Post each result before asking for the next, because balances change."""
+    r = prepared_recipe(ctx.db, ing.id)
+    v = active_version(ctx.db, r.id, at) if r else None
+    if v is None:
+        yield ing, qty, key
+        return
+    have = min(max(inv.lock_balance(ctx, consumption_location(ctx, ing), ing.id).quantity, ZERO), qty)
+    if have:
+        yield ing, have, key
+    if qty > have:
+        for ln in v.lines:
+            yield from _draw(ctx, ctx.db.get(Ingredient, ln.ingredient_id), gross_per_portion(ctx, v, ln, qty - have), f"{key}>{ln.id}", at)
+
+
 def post_consumption(ctx: Ctx, items: list[OrderItem]) -> int:
     """Posted exactly once per order item and ingredient (unique source line). Items without a recipe are reported as unmapped."""
     if get_setting(ctx.db, "inventory", ctx.branch_id).get("consumption_point", "Send") != "Send":
@@ -213,14 +268,14 @@ def post_consumption(ctx: Ctx, items: list[OrderItem]) -> int:
         for v, ln, mult, key in _recipe_lines_for_item(ctx, item):
             totals[(ln.ingredient_id, key)] += gross_per_portion(ctx, v, ln) * mult
             versions[key] = v.version_no
-        for (ing_id, key), qty in totals.items():
-            ing = ctx.db.get(Ingredient, ing_id)
-            source_line = uuid.uuid5(NS, f"{item.id}:{ing_id}:{key}")
-            if ctx.db.scalar(select(InventoryTransaction.id).where(InventoryTransaction.source_type == "OrderItem", InventoryTransaction.source_line_id == source_line,
+        draws = (d for (ing_id, key), total in totals.items() for d in _draw(ctx, ctx.db.get(Ingredient, ing_id), total, key, item.sent_at))
+        for ing, qty, key in draws:
+            source_line = uuid.uuid5(NS, f"{item.id}:{ing.id}:{key}")
+            if not q4(qty) or ctx.db.scalar(select(InventoryTransaction.id).where(InventoryTransaction.source_type == "OrderItem", InventoryTransaction.source_line_id == source_line,
                                                                    InventoryTransaction.txn_type == "SALE_CONSUMPTION")):
                 continue
             inv.post_txn(ctx, location_id=consumption_location(ctx, ing), ingredient=ing, txn_type="SALE_CONSUMPTION", quantity=-q4(qty), unit_cost=None,
-                         source_type="OrderItem", source_id=item.id, source_line_id=source_line, reason=f"Recipe v{versions[key]}", allow_negative=allow_negative)
+                         source_type="OrderItem", source_id=item.id, source_line_id=source_line, reason=f"Recipe v{versions[key.split('>')[0]]}", allow_negative=allow_negative)
             posted += 1
     return posted
 
@@ -228,14 +283,19 @@ def post_consumption(ctx: Ctx, items: list[OrderItem]) -> int:
 def reverse_consumption(ctx: Ctx, item: OrderItem, reason: str) -> int:
     """BR-014: cancellation before preparation (or a reusable prepared item) puts the ingredients back."""
     n = 0
-    for t in ctx.db.scalars(select(InventoryTransaction).where(InventoryTransaction.source_type == "OrderItem", InventoryTransaction.source_id == item.id,
+    # A line that was split (order_moves) shares the ingredients posted for the first line: each part returns its own share.
+    root = item.split_from_id or item.id
+    sent = ctx.db.scalar(select(func.sum(OrderItem.quantity)).where((OrderItem.id == root) | (OrderItem.split_from_id == root)))
+    whole = sent == item.quantity
+    for t in ctx.db.scalars(select(InventoryTransaction).where(InventoryTransaction.source_type == "OrderItem", InventoryTransaction.source_id == root,
                                                                InventoryTransaction.txn_type == "SALE_CONSUMPTION")):
-        if ctx.db.scalar(select(InventoryTransaction.id).where(InventoryTransaction.source_type == "OrderItem", InventoryTransaction.source_line_id == t.source_line_id,
+        line_id = t.source_line_id if whole else uuid.uuid5(NS, f"{t.source_line_id}:{item.id}")
+        if ctx.db.scalar(select(InventoryTransaction.id).where(InventoryTransaction.source_type == "OrderItem", InventoryTransaction.source_line_id == line_id,
                                                                InventoryTransaction.txn_type == "SALE_REVERSAL")):
             continue
         ing = ctx.db.get(Ingredient, t.ingredient_id)
-        inv.post_txn(ctx, location_id=t.location_id, ingredient=ing, txn_type="SALE_REVERSAL", quantity=-t.quantity, unit_cost=t.unit_cost, source_type="OrderItem",
-                     source_id=item.id, source_line_id=t.source_line_id, reason=reason, allow_negative=True)
+        inv.post_txn(ctx, location_id=t.location_id, ingredient=ing, txn_type="SALE_REVERSAL", quantity=-t.quantity if whole else q4(-t.quantity * item.quantity / sent), unit_cost=t.unit_cost, source_type="OrderItem",
+                     source_id=item.id, source_line_id=line_id, reason=reason, allow_negative=True)
         n += 1
     return n
 
@@ -251,12 +311,69 @@ def menu_item_wastage(ctx: Ctx, variant_id: uuid.UUID, quantity: Decimal, reason
     doc_id = uuid.uuid4()
     txns = []
     for ln in v.lines:
-        ing = ctx.db.get(Ingredient, ln.ingredient_id)
-        qty = q4(gross_per_portion(ctx, v, ln) * variant.portion_factor * quantity)
-        txns.append(inv.post_txn(ctx, location_id=consumption_location(ctx, ing), ingredient=ing, txn_type="WASTE", quantity=-qty, unit_cost=None, source_type="MenuItemWastage",
-                                 source_id=doc_id, source_line_id=uuid.uuid5(NS, f"{doc_id}:{ln.id}"), reason=reason, allow_negative=True))
+        for ing, qty, key in _draw(ctx, ctx.db.get(Ingredient, ln.ingredient_id), gross_per_portion(ctx, v, ln) * variant.portion_factor * quantity, str(ln.id)):
+            if q4(qty):
+                txns.append(inv.post_txn(ctx, location_id=consumption_location(ctx, ing), ingredient=ing, txn_type="WASTE", quantity=-q4(qty), unit_cost=None, source_type="MenuItemWastage",
+                                         source_id=doc_id, source_line_id=uuid.uuid5(NS, f"{doc_id}:{key}"), reason=reason, allow_negative=True))
     audit(ctx.db, ctx, "inventory.menu_wastage", "MenuItemVariant", variant_id, after={"quantity": quantity, "ingredients": len(txns)}, reason=reason)
     return txns
+
+
+# ---------------------------------------------------------------- production of prepared items (FR-RCP-012)
+def produce(ctx: Ctx, recipe: Recipe, batches: Decimal, made: Decimal | None, location_id: uuid.UUID | None, expiry_date: date | None, note: str | None) -> ProductionBatch:
+    """Uses the ingredients of the recipe and adds what was really made, at the cost of those ingredients."""
+    if recipe.ingredient_id is None:
+        raise Conflict("NOT_PREPARED_ITEM", "Only recipes of prepared items can be produced in batches.")
+    v = active_version(ctx.db, recipe.id)
+    if v is None:
+        raise Conflict("NO_ACTIVE_VERSION", "This recipe has no published version in effect.")
+    item = ctx.db.get(Ingredient, recipe.ingredient_id)
+    location_id = location_id or consumption_location(ctx, item)
+    loc = ctx.db.get(InventoryLocation, location_id)
+    if loc is None or loc.branch_id != ctx.branch_id or not loc.is_active:
+        raise NotFound("Location")
+    expected = q4(v.yield_qty * batches)
+    quantity = q4(made) if made is not None else expected
+    b = ProductionBatch(id=uuid.uuid4(), branch_id=ctx.branch_id, business_date=ctx.business_date(), batch_no=f"PRD-{next_number(ctx.db, ctx.branch_id, 'PRODUCTION', 'S'):06d}",
+                        ingredient_id=item.id, version_id=v.id, location_id=location_id, expected_quantity=expected, quantity=quantity, total_cost=ZERO, expiry_date=expiry_date,
+                        note=note, produced_by=ctx.user_id)
+    ctx.db.add(b)
+    ctx.db.flush()
+    needs: dict[uuid.UUID, Decimal] = defaultdict(lambda: ZERO)
+    for ln in v.lines:
+        needs[ln.ingredient_id] += gross_per_portion(ctx, v, ln, expected)
+    cost = ZERO
+    for ing_id, qty in sorted(needs.items()):  # one lock order for everyone
+        ing = ctx.db.get(Ingredient, ing_id)
+        if q4(qty):
+            cost -= inv.post_txn(ctx, location_id=consumption_location(ctx, ing), ingredient=ing, txn_type="PRODUCTION_OUT", quantity=-q4(qty), unit_cost=None, source_type="Production",
+                                 source_id=b.id, source_line_id=uuid.uuid5(NS, f"{b.id}:{ing_id}"), reason=f"{b.batch_no} {item.name_en}").total_cost
+    inv.post_txn(ctx, location_id=location_id, ingredient=item, txn_type="PRODUCTION_IN", quantity=quantity, unit_cost=(cost / quantity).quantize(Decimal("0.000001")),
+                 source_type="Production", source_id=b.id, source_line_id=b.id, reason=b.batch_no)
+    b.total_cost = q4(cost)
+    if expiry_date:
+        record_batch(ctx, location_id, item.id, b.batch_no, expiry_date, quantity, "Production", b.id)
+    ctx.db.flush()
+    audit(ctx.db, ctx, "inventory.production", "ProductionBatch", b.id, after={"batch_no": b.batch_no, "item": item.name_en, "quantity": quantity, "expected": expected, "cost": b.total_cost},
+          reason=note)
+    return b
+
+
+def undo_production(ctx: Ctx, batch_id: uuid.UUID, reason: str) -> ProductionBatch:
+    """For mistakes: the prepared item goes out again and its ingredients come back. Not possible once it has been used."""
+    b = ctx.db.scalar(select(ProductionBatch).where(ProductionBatch.id == batch_id, ProductionBatch.branch_id == ctx.branch_id).with_for_update())
+    if b is None:
+        raise NotFound("Production batch")
+    if b.undone_at:
+        raise Conflict("ALREADY_REVERSED", "This batch was already undone.")
+    for t in ctx.db.scalars(select(InventoryTransaction).where(InventoryTransaction.source_type == "Production", InventoryTransaction.source_id == b.id).order_by(InventoryTransaction.ingredient_id)).all():
+        inv.post_txn(ctx, location_id=t.location_id, ingredient=ctx.db.get(Ingredient, t.ingredient_id), txn_type="REVERSAL", quantity=-t.quantity, unit_cost=t.unit_cost,
+                     source_type="Reversal", source_id=t.id, source_line_id=t.id, reason=reason, reverses=t.id)
+    for sb in ctx.db.scalars(select(StockBatch).where(StockBatch.source_line_id == b.id)):
+        ctx.db.delete(sb)
+    b.undone_at = utcnow()
+    audit(ctx.db, ctx, "inventory.production_undo", "ProductionBatch", b.id, after={"batch_no": b.batch_no}, reason=reason)
+    return b
 
 
 # ---------------------------------------------------------------- stock counts (FR-INV-010, AT-INV-03)

@@ -36,7 +36,9 @@ import {
   RmsApiConfig,
   WaiterStaff,
 } from '../types/pos';
+import { OrderSwitcher } from './OrderSwitcher';
 import { ModifierModal } from './ModifierModal';
+import { MoveItemsModal, MoveRequest } from './MoveItemsModal';
 
 interface OrderEntryViewProps {
   tables: DiningTable[];
@@ -65,6 +67,10 @@ interface OrderEntryViewProps {
   ) => Promise<boolean> | void;
   onServeReady?: (tableId: string) => Promise<void> | void;
   onPayOrder?: (orderId: string, label: string) => void;
+  /** Tables with separate bills: which order of the table is shown. */
+  onSelectOrder?: (tableId: string, orderId: string) => void;
+  /** Given only to staff who may split and merge orders. */
+  onMoveItems?: (orderId: string, request: MoveRequest) => Promise<boolean>;
 }
 
 const COURSE_ORDER: CourseType[] = ['Drinks', 'Starters', 'Mains', 'Desserts'];
@@ -93,6 +99,8 @@ export function OrderEntryView({
   onFireOrder,
   onServeReady,
   onPayOrder,
+  onSelectOrder,
+  onMoveItems,
 }: OrderEntryViewProps) {
   const { lang, t, tv } = useI18n();
   const [category, setCategory] = useState<'All' | MenuCategory>('All');
@@ -101,6 +109,7 @@ export function OrderEntryView({
   const [customizingItem, setCustomizingItem] = useState<MenuItem | null>(null);
   const [firedNotice, setFiredNotice] = useState<string | null>(null);
   const [showPhotos, setShowPhotos] = useState(true);
+  const [movingItems, setMovingItems] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const categories: ('All' | MenuCategory)[] = [
@@ -132,7 +141,7 @@ export function OrderEntryView({
 
   if (!selectedTable) {
     return (
-      <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10">
+      <main className="px-3 sm:px-4 py-10">
         <div className="bg-white border border-zinc-200 rounded-2xl p-10 text-center">
           <p className="text-base font-semibold text-zinc-900">
             {t('No tables available for order entry')}
@@ -145,6 +154,9 @@ export function OrderEntryView({
   const liveOrder = selectedTable.openOrderId
     ? orders.find((o) => o.id === selectedTable.openOrderId)
     : orders.find((o) => o.tableId === selectedTable.id);
+  const tableOrders = isTakeawayMode
+    ? []
+    : orders.filter((o) => o.tableId === selectedTable.id);
   const isPaymentStarted = Boolean(
     liveOrder && liveOrder.paymentStatus !== 'Unpaid',
   );
@@ -234,7 +246,7 @@ export function OrderEntryView({
   ).slice(0, 6);
 
   return (
-    <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5">
+    <main className="px-3 sm:px-4 py-3">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section
           aria-label="Menu catalog"
@@ -280,7 +292,7 @@ export function OrderEntryView({
                       }}
                       className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all ${
                         isTakeawayMode
-                          ? 'bg-emerald-900 text-white shadow-xs'
+                          ? 'bg-brand-900 text-white shadow-xs'
                           : 'text-zinc-600 hover:text-zinc-950'
                       }`}
                     >
@@ -298,7 +310,7 @@ export function OrderEntryView({
                     <DropdownMenuTrigger
                       id="active-table-select"
                       aria-label={isTakeawayMode ? t('Takeaway') : t('Table')}
-                      className="inline-flex items-center justify-between gap-2.5 min-h-[40px] w-full sm:w-auto min-w-0 sm:min-w-[190px] px-3 py-1.5 text-sm font-semibold font-mono bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg text-zinc-900 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+                      className="inline-flex items-center justify-between gap-2.5 min-h-[40px] w-full sm:w-auto min-w-0 sm:min-w-[190px] px-3 py-1.5 text-sm font-semibold bg-white border border-zinc-200 hover:bg-zinc-50 rounded-lg text-zinc-900 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800"
                     >
                       <span className="truncate">
                         {isTakeawayMode
@@ -331,7 +343,7 @@ export function OrderEntryView({
                               onSelectTable(tb.id);
                               setActiveSeat(1);
                             }}
-                            className="font-mono"
+                            className="tabular-nums"
                           >
                             {label}
                           </DropdownMenuItem>
@@ -350,7 +362,7 @@ export function OrderEntryView({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('Search dish, ខ្មែរ, or code...')}
-                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                    className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand-800"
                   />
                 </div>
 
@@ -385,7 +397,7 @@ export function OrderEntryView({
                     value={pickupName}
                     onChange={(e) => onChangePickupName?.(e.target.value)}
                     placeholder={t('Pickup name and phone number')}
-                    className="min-h-[38px] flex-1 min-w-[160px] sm:max-w-xs px-3 py-1.5 text-xs font-medium bg-zinc-50 border border-zinc-200 rounded-xl text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                    className="min-h-[38px] flex-1 min-w-[160px] sm:max-w-xs px-3 py-1.5 text-xs font-medium bg-zinc-50 border border-zinc-200 rounded-xl text-zinc-900 placeholder:text-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-800"
                   />
                   <button
                     type="button"
@@ -406,9 +418,9 @@ export function OrderEntryView({
                     key={seat}
                     type="button"
                     onClick={() => setActiveSeat(seat)}
-                    className={`min-w-[36px] min-h-[34px] rounded-lg font-mono text-xs font-semibold tabular-nums transition-colors ${
+                    className={`min-w-[36px] min-h-[34px] rounded-lg text-xs font-semibold tabular-nums transition-colors ${
                       activeSeat === seat
-                        ? 'bg-emerald-900 text-white'
+                        ? 'bg-brand-900 text-white'
                         : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
                     }`}
                   >
@@ -447,14 +459,14 @@ export function OrderEntryView({
                   onClick={() => setCategory(cat)}
                   className={`min-h-[40px] px-3.5 py-2 text-xs sm:text-sm font-medium rounded-xl border transition-all whitespace-nowrap shrink-0 flex items-center gap-2 ${
                     active
-                      ? 'bg-emerald-900 text-white border-emerald-900 shadow-xs'
+                      ? 'bg-brand-900 text-white border-brand-900 shadow-xs'
                       : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
                   }`}
                 >
                   <span>{label}</span>
                   <span
-                    className={`font-mono text-[11px] tabular-nums ${
-                      active ? 'text-emerald-50/80' : 'text-zinc-400'
+                    className={`text-[11px] tabular-nums ${
+                      active ? 'text-brand-50/80' : 'text-zinc-400'
                     }`}
                   >
                     {count}
@@ -500,21 +512,21 @@ export function OrderEntryView({
                           className="w-full h-full object-cover"
                         />
                         {item.stationCode && (
-                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-zinc-950/75 text-white font-mono text-[10px] font-semibold backdrop-blur-xs">
+                          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md bg-zinc-950/75 text-white text-[11px] font-semibold backdrop-blur-xs">
                             {item.stationCode}
                           </span>
                         )}
                       </div>
                     ) : (
                       <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between border-b border-zinc-100 bg-zinc-50/70">
-                        <span className="font-mono text-[11px] font-medium text-zinc-500 tabular-nums">
+                        <span className="text-[11px] font-medium text-zinc-500 tabular-nums">
                           {item.sku} ·{' '}
                           {lang === 'km' && item.categoryKm
                             ? item.categoryKm
                             : tv(item.category)}
                         </span>
                         {item.stationCode ? (
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 text-zinc-700 font-mono text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-zinc-200/70 text-zinc-700 text-[11px] font-semibold">
                             {item.stationCode}
                           </span>
                         ) : (
@@ -541,7 +553,7 @@ export function OrderEntryView({
                             {item.price.toFixed(2)}
                           </span>
                           {item.regularPrice !== undefined && (
-                            <p className="font-mono text-[11px] text-zinc-400 line-through tabular-nums">
+                            <p className="text-[11px] text-zinc-400 line-through tabular-nums">
                               {apiConfig.currencySymbol}
                               {item.regularPrice.toFixed(2)}
                             </p>
@@ -571,7 +583,7 @@ export function OrderEntryView({
                           type="button"
                           disabled={!item.available}
                           onClick={() => handleQuickAdd(item)}
-                          className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                          className="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-zinc-300 text-white text-xs font-semibold transition-colors whitespace-nowrap"
                         >
                           {item.available
                             ? isTakeawayMode
@@ -608,11 +620,11 @@ export function OrderEntryView({
 
         <aside
           aria-label="Current order ticket"
-          className="lg:col-span-4 min-w-0 bg-white border border-zinc-200/90 rounded-2xl shadow-xs flex flex-col lg:sticky lg:top-20 lg:max-h-[calc(100vh-6.25rem)]"
+          className="lg:col-span-4 min-w-0 bg-white border border-zinc-200/90 rounded-2xl shadow-xs flex flex-col lg:sticky lg:top-[var(--bar)] lg:max-h-[calc(100dvh-var(--bar)-12px)]"
         >
           <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-mono text-lg font-bold text-zinc-950 tabular-nums">
+              <h2 className="text-lg font-bold text-zinc-950 tabular-nums">
                 {t('{table} Ticket', { table: selectedTable.number })}
               </h2>
               <p className="text-xs text-zinc-500">
@@ -633,9 +645,20 @@ export function OrderEntryView({
           </div>
 
           {firedNotice && (
-            <div className="mx-5 mt-4 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center gap-2">
-              <Check className="w-4 h-4 shrink-0 text-emerald-800" />
+            <div className="mx-5 mt-4 px-3.5 py-2.5 rounded-xl bg-brand-50 border border-brand-200 text-brand-900 text-xs font-medium flex items-center gap-2">
+              <Check className="w-4 h-4 shrink-0 text-brand-800" />
               <span>{firedNotice}</span>
+            </div>
+          )}
+
+          {tableOrders.length > 1 && onSelectOrder && (
+            <div className="px-5 pt-4">
+              <OrderSwitcher
+                orders={tableOrders}
+                currentId={liveOrder?.id}
+                currencySymbol={apiConfig.currencySymbol}
+                onSelect={(id) => onSelectOrder(selectedTable.id, id)}
+              />
             </div>
           )}
 
@@ -664,7 +687,7 @@ export function OrderEntryView({
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                         {t(courseName)}
                       </span>
-                      <span className="font-mono text-xs text-zinc-400 tabular-nums">
+                      <span className="text-xs text-zinc-400 tabular-nums">
                         {itemsInCourse.reduce((s, i) => s + i.quantity, 0)}
                       </span>
                     </div>
@@ -734,7 +757,7 @@ export function OrderEntryView({
                               >
                                 <Minus className="w-3.5 h-3.5" />
                               </button>
-                              <span className="w-7 text-center font-mono text-sm font-semibold tabular-nums">
+                              <span className="w-7 text-center text-sm font-semibold tabular-nums">
                                 {line.quantity}
                               </span>
                               <button
@@ -771,13 +794,22 @@ export function OrderEntryView({
                     })}
                   </p>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {onMoveItems && !isPaymentStarted && (
+                      <button
+                        type="button"
+                        onClick={() => setMovingItems(true)}
+                        className="px-2.5 py-1 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-800 text-[11px] font-semibold transition-colors"
+                      >
+                        {t('Split or merge')}
+                      </button>
+                    )}
                     {canServeOrders &&
                       onServeReady &&
                       liveOrder.items.some((i) => i.itemStatus === 'Ready') && (
                         <button
                           type="button"
                           onClick={() => void onServeReady(selectedTable.id)}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white text-[11px] font-semibold transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-[11px] font-semibold transition-colors"
                         >
                           {t('Mark Served')}
                         </button>
@@ -794,7 +826,7 @@ export function OrderEntryView({
                               `${selectedTable.number} · #${liveOrder.orderNo}`,
                             )
                           }
-                          className="px-2.5 py-1 rounded-lg border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900 text-[11px] font-semibold transition-colors"
+                          className="px-2.5 py-1 rounded-lg border border-brand-800 bg-white hover:bg-brand-50 text-brand-900 text-[11px] font-semibold transition-colors"
                         >
                           {t('Pay')}
                         </button>
@@ -835,7 +867,7 @@ export function OrderEntryView({
                       <button
                         type="button"
                         onClick={() => void onServeReady(selectedTable.id)}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white text-[11px] font-semibold transition-colors shrink-0"
+                        className="px-2.5 py-1 rounded-lg bg-brand-900 hover:bg-brand-800 text-white text-[11px] font-semibold transition-colors shrink-0"
                       >
                         {t('Mark Served')}
                       </button>
@@ -896,7 +928,7 @@ export function OrderEntryView({
                 </dd>
               </div>
               {isLiveMode && liveOrder && (
-                <div className="flex justify-between text-xs font-semibold text-emerald-900 pt-1">
+                <div className="flex justify-between text-xs font-semibold text-brand-900 pt-1">
                   <dt>{t('Server Check Total')}</dt>
                   <dd className="font-mono tabular-nums">
                     {apiConfig.currencySymbol}
@@ -913,7 +945,7 @@ export function OrderEntryView({
                     <button
                       type="button"
                       onClick={() => onSelectTable('__takeaway__')}
-                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                      className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                     >
                       <ShoppingBag className="w-4 h-4" />
                       <span>{t('New Takeaway')}</span>
@@ -933,7 +965,7 @@ export function OrderEntryView({
                             `${t('Takeaway')} · #${liveOrder.orderNo} (${liveOrder.pickupName || selectedTable.number})`,
                           )
                         }
-                        className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                        className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                       >
                         <Receipt className="w-4 h-4" />
                         <span>
@@ -952,7 +984,7 @@ export function OrderEntryView({
                             selectedTable.draftItems.length === 0 || isSubmitting
                           }
                           onClick={() => void handleFire(true)}
-                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                          className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                         >
                           {isSubmitting ? <Spinner /> : <Receipt className="w-4 h-4" />}
                           <span>
@@ -970,8 +1002,8 @@ export function OrderEntryView({
                         onClick={() => void handleFire(false)}
                         className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl active:scale-[0.99] text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
                           canCreatePayments
-                            ? 'border border-emerald-800 bg-white hover:bg-emerald-50 disabled:opacity-50 text-emerald-900'
-                            : 'bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 text-white shadow-xs'
+                            ? 'border border-brand-800 bg-white hover:bg-brand-50 disabled:opacity-50 text-brand-900'
+                            : 'bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 text-white shadow-xs'
                         }`}
                       >
                         {isSubmitting ? <Spinner /> : <Flame className="w-4 h-4" />}
@@ -991,7 +1023,7 @@ export function OrderEntryView({
                   type="button"
                   disabled={selectedTable.draftItems.length === 0 || isSubmitting}
                   onClick={() => void handleFire(false)}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 disabled:text-white/85 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   {isSubmitting ? <Spinner /> : <Flame className="w-4 h-4" />}
                   <span>
@@ -1004,6 +1036,16 @@ export function OrderEntryView({
           </div>
         </aside>
       </div>
+
+      {movingItems && liveOrder && onMoveItems && (
+        <MoveItemsModal
+          order={liveOrder}
+          orders={orders}
+          tables={dineInTables}
+          onSubmit={(request) => onMoveItems(liveOrder.id, request)}
+          onClose={() => setMovingItems(false)}
+        />
+      )}
 
       <ModifierModal
         item={customizingItem}

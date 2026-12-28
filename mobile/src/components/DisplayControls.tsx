@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, ChevronDown, Palette } from 'lucide-react';
+import { Check, Palette } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import {
   FONT_SCALES,
@@ -14,14 +14,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { iconButton } from './ui/kit';
 
 export function DisplayControls() {
   const { t } = useI18n();
   const { themeColor, setThemeColor, fontScale, setFontScale } =
     useThemePreferences();
 
-  const activeTheme =
-    THEME_PRESETS.find((p) => p.id === themeColor) ?? THEME_PRESETS[0];
   const activeFont =
     FONT_SCALES.find((f) => f.id === fontScale) ?? FONT_SCALES[1];
 
@@ -30,14 +29,9 @@ export function DisplayControls() {
       <DropdownMenuTrigger
         title={t('Theme Color')}
         aria-label={t('Theme Color')}
-        className="min-h-[40px] px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 inline-flex items-center gap-1.5 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800"
+        className={iconButton}
       >
-        <span
-          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
-          style={{ backgroundColor: activeTheme.swatch }}
-        />
-        <Palette className="w-3.5 h-3.5 text-zinc-500 hidden sm:block" />
-        <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
+        <Palette className="w-4 h-4" />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-64 p-3 space-y-2.5">
@@ -58,7 +52,7 @@ export function DisplayControls() {
                   aria-pressed={selected}
                   className={`flex items-center justify-center p-2 rounded-lg border transition-all ${
                     selected
-                      ? 'border-emerald-900 bg-emerald-50 shadow-2xs'
+                      ? 'border-brand-900 bg-brand-50 shadow-2xs'
                       : 'border-zinc-200 hover:border-zinc-400'
                   }`}
                 >
@@ -81,7 +75,7 @@ export function DisplayControls() {
             <DropdownMenuLabel className="p-0">
               {t('Font Size')}
             </DropdownMenuLabel>
-            <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+            <span className="text-[11px] text-zinc-500 tabular-nums">
               {activeFont.percent}
             </span>
           </div>
@@ -96,7 +90,7 @@ export function DisplayControls() {
                   aria-pressed={selected}
                   className={`min-h-[34px] px-2 py-1 rounded-md text-xs font-semibold border transition-colors ${
                     selected
-                      ? 'bg-emerald-900 border-emerald-900 text-white'
+                      ? 'bg-brand-900 border-brand-900 text-white'
                       : 'bg-white border-zinc-200 text-zinc-700 hover:border-zinc-400'
                   }`}
                 >

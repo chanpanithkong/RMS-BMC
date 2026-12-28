@@ -57,7 +57,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-POS-008 | POS | Must | The system shall send unsent items to the kitchen in one action, routing each item to its configured station a… | Done, tested | AT-POS-02 |
 | FR-POS-009 | POS | Must | The system shall allow holding an order with a label and resuming it later from a held-orders list. | Done | AT-POS-105 |
 | FR-POS-010 | POS | Must | The system shall allow splitting a bill by selected items, by seat number, or into N equal shares, and merging… | Done, tested | AT-POS-04 |
-| FR-POS-011 | POS | Must | The system shall allow transferring an order to another table and moving selected unpaid items between orders … | Partial | AT-POS-106 |
+| FR-POS-011 | POS | Must | The system shall allow transferring an order to another table and moving selected unpaid items between orders … | Done, tested (tests/test_order_moves.py) | AT-POS-106 |
 | FR-POS-012 | POS | Must | The system shall allow taking payment from the POS using any enabled payment method, including split and mixed… | Done, tested | AT-POS-107 |
 | FR-POS-013 | POS | Must | The system shall print, reprint (marked COPY) and optionally email or display a QR link to a receipt. | Partial | AT-POS-108 |
 | FR-POS-014 | POS | Must | The system shall allow cancelling items and orders according to BR-006, requiring a reason code and approval w… | Done, tested | AT-POS-109 |
@@ -90,7 +90,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-ORD-008 | ORD | Must | The system shall implement modification of sent items as cancellation of the original quantity plus a new item… | Partial | AT-ORD-02 |
 | FR-ORD-009 | ORD | Must | The system shall require a reason code and, depending on item status, approval for cancellation of sent items,… | Done, tested | AT-ORD-105 |
 | FR-ORD-010 | ORD | Must | The system shall allow cancelling an entire order only when it has no unrefunded payments, cancelling all its … | Done, tested | AT-ORD-03 |
-| FR-ORD-011 | ORD | Must | The system shall split an order into separate orders or bills, merge orders, and move items between orders whi… | Partial | AT-ORD-106 |
+| FR-ORD-011 | ORD | Must | The system shall split an order into separate orders or bills, merge orders, and move items between orders whi… | Done, tested (tests/test_order_moves.py) | AT-ORD-106 |
 | FR-ORD-012 | ORD | Must | The system shall mark an order Completed automatically when all non-cancelled items are Served/Collected and t… | Done, tested | AT-ORD-04 |
 | FR-ORD-013 | ORD | Must | The system shall provide an order list and order history with search by number, date, table, customer, type, s… | Done | AT-ORD-107 |
 | FR-ORD-014 | ORD | Should | The system shall show an order timeline listing all events (created, items added, sent, status changes, discou… | Done | AT-ORD-108 |
@@ -107,7 +107,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-KDS-009 | KDS | Must | The system shall notify the assigned waiter (or the counter screen for takeaway) when items of their orders ar… | Done, tested | AT-KDS-03 |
 | FR-KDS-010 | KDS | Should | The system shall provide an expo screen showing all stations’ progress for each order. | Not started | AT-KDS-105 |
 | FR-KDS-011 | KDS | Must | The system shall support multiple stations (e.g., hot, cold, beverage, dessert, bar) with routing rules by ite… | Done | AT-KDS-01 |
-| FR-KDS-012 | KDS | Must | The system shall fall back to a configured kitchen printer when a station screen is offline for longer than a … | Not started | AT-KDS-04 |
+| FR-KDS-012 | KDS | Must | The system shall fall back to a configured kitchen printer when a station screen is offline for longer than a … | Done, tested (tests/test_printing.py; not yet tried with a real printer) | AT-KDS-04 |
 | FR-KDS-013 | KDS | Should | The system shall keep kitchen ticket history searchable by date, station, order number and status. | Not started | AT-KDS-106 |
 | FR-KDS-014 | KDS | Should | The system shall allow kitchen users to mark an item that was prepared but cancelled as wastage or reusable. | Done, tested | AT-KDS-02 |
 | FR-KDS-015 | KDS | Could | The system shall show an all-day count of items currently in the queue per station (e.g., 7 × Fried Rice). | Not started | AT-KDS-107 |
@@ -128,8 +128,8 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-RSV-004 | RSV | Must | The system shall allow modifying and cancelling reservations with reason and record the history of changes. | Done | AT-RSV-102 |
 | FR-RSV-005 | RSV | Should | The system shall set the assigned table to Reserved at the configured hold window before the reservation time … | Done | AT-RSV-103 |
 | FR-RSV-006 | RSV | Should | The system shall mark reservations as No-show after the configured grace period when not seated, and track no-… | Done, tested | AT-RSV-02 |
-| FR-RSV-007 | RSV | Must | The system shall seat a reservation in one action, linking the reservation to the table and the new order. | Done, tested | AT-RSV-104 |
-| FR-RSV-008 | RSV | Should | The system shall maintain a waiting list with party name, size, phone, time added and quoted wait time, and es… | Done, tested | AT-RSV-03 |
+| FR-RSV-007 | RSV | Must | The system shall seat a reservation in one action, linking the reservation to the table and the new order. | Done, tested | AT-RSV-104, tests/test_front_office.py |
+| FR-RSV-008 | RSV | Should | The system shall maintain a waiting list with party name, size, phone, time added and quoted wait time, and es… | Done, tested | AT-RSV-03, tests/test_front_office.py |
 | FR-RSV-009 | RSV | Could | The system shall notify waiting-list parties and reservation customers by the configured channels when enabled… | Done, tested | AT-RSV-03 |
 | FR-RSV-010 | RSV | Should | The system shall provide a reservation calendar and list view with search by date, name, phone and status. | Done | AT-RSV-105 |
 | FR-RSV-011 | RSV | Should | The system shall warn staff when a walk-in is seated at a table reserved within the next configurable interval… | Done, tested | AT-RSV-106 |
@@ -170,7 +170,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-INV-015 | INV | Must | The system shall reverse an erroneous transaction by posting a referencing reversal, with reason and permissio… | Done, tested | AT-INV-04 |
 | FR-INV-016 | INV | Must | The system shall prevent manual issues and transfers that would make stock negative, and handle sales consumpt… | Done, tested | AT-INV-110 |
 | FR-RCP-001 | RCP | Must | The system shall allow creating recipes for menu item variants and modifiers with yield, portion size and ingr… | Done, tested | AT-RCP-101 |
-| FR-RCP-002 | RCP | Should | The system shall support sub-recipes (prepared items) that can be used as ingredients in other recipes and pro… | Not started | AT-RCP-102 |
+| FR-RCP-002 | RCP | Should | The system shall support sub-recipes (prepared items) that can be used as ingredients in other recipes and pro… | Done, tested (tests/test_production.py) | AT-RCP-102 |
 | FR-RCP-003 | RCP | Must | The system shall maintain recipe versions with status Draft, Active or Retired and effective-from time; publis… | Done, tested | AT-RCP-04 |
 | FR-RCP-004 | RCP | Must | The system shall support units of mass (g, kg), volume (ml, L) and count (piece) with fixed intra-dimension fa… | Done, tested | AT-RCP-02 |
 | FR-RCP-005 | RCP | Must | The system shall calculate ingredient gross quantity from net quantity and loss percentages and convert it to … | Done, tested | AT-RCP-01 |
@@ -180,7 +180,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-RCP-009 | RCP | Must | The system shall record recipe modification history (who, when, what changed, previous version). | Done | AT-RCP-04 |
 | FR-RCP-010 | RCP | Must | The system shall list menu items sold without an active recipe (“unmapped items”). | Done, tested | AT-RCP-103 |
 | FR-RCP-011 | RCP | Should | The system shall produce theoretical consumption, actual usage and variance by ingredient for a period based o… | Done, tested | AT-RCP-104 |
-| FR-RCP-012 | RCP | Could | The system shall allow recording production of sub-recipe batches, consuming ingredients and increasing the pr… | Not started | AT-RCP-105 |
+| FR-RCP-012 | RCP | Could | The system shall allow recording production of sub-recipe batches, consuming ingredients and increasing the pr… | Done, tested (tests/test_production.py) | AT-RCP-105 |
 | FR-RCP-013 | RCP | Could | The system shall display preparation method text and photos for recipes to kitchen users. | Partial | AT-RCP-106 |
 | FR-PUR-001 | PUR | Must | The system shall maintain suppliers with name, contact person, phone, email, address, tax identification (if p… | Done, tested | AT-PUR-101 |
 | FR-PUR-002 | PUR | Should | The system shall allow users to create purchase requests manually or from low-stock alerts with suggested quan… | Done, tested | AT-PUR-102 |
@@ -221,7 +221,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-DLV-001 | DLV | Must | The system shall create takeaway orders with pickup name or number and optional scheduled pickup time. | Done | AT-DLV-101 |
 | FR-DLV-002 | DLV | Could | The system shall create delivery orders with customer phone, address, landmark notes, map location (optional) … | Done, tested | AT-DLV-102 |
 | FR-DLV-003 | DLV | Could | The system shall calculate delivery fees from zone and order-value rules, add them as a separate charge with i… | Done, tested | AT-DLV-01 |
-| FR-DLV-004 | DLV | Could | The system shall assign delivery orders to riders and track statuses with timestamps. | Done, tested | AT-DLV-103 |
+| FR-DLV-004 | DLV | Could | The system shall assign delivery orders to riders and track statuses with timestamps. | Done, tested | AT-DLV-103, tests/test_front_office.py |
 | FR-DLV-005 | DLV | Could | The system shall allow riders to confirm delivery (status and optional photo or customer name) on a mobile bro… | Partial | AT-DLV-104 |
 | FR-DLV-006 | DLV | Should | The system shall show a takeaway ready board or notify customers when takeaway orders are ready. | Done, tested | AT-DLV-03 |
 | FR-DLV-007 | DLV | Could | The system shall record third-party platform orders with platform, platform order reference, commission and se… | Done, tested | AT-DLV-02 |
@@ -263,7 +263,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-RPT-020 | RPT | Should | The system shall produce food cost and gross margin reports (RPT-23) per item and category using theoretical a… | Done, tested | AT-RPT-118 |
 | FR-RPT-021 | RPT | Must | The system shall produce a cashier shift report (RPT-24) with expected and counted cash and variance per sessi… | Done | AT-RPT-119 |
 | FR-RPT-022 | RPT | Must | The system shall support filters for date, time, branch, category, employee, order type and payment method whe… | Partial | AT-RPT-03 |
-| FR-RPT-023 | RPT | Must | The system shall export reports to PDF (with Khmer text) and Excel (.xlsx) and support printing, with exported… | Partial | AT-RPT-02 |
+| FR-RPT-023 | RPT | Must | The system shall export reports to PDF (with Khmer text) and Excel (.xlsx) and support printing, with exported… | Done, tested (tests/test_config_reports.py) | AT-RPT-02 |
 | FR-RPT-024 | RPT | Must | The system shall restrict each report by permission and branch scope and record exports of financial reports i… | Done, tested | AT-RPT-03 |
 | FR-RPT-025 | RPT | Should | The system shall run reports exceeding 10 seconds as background jobs and notify the user when ready. | Not started | AT-RPT-120 |
 | FR-RPT-026 | RPT | Should | The system shall produce a control exceptions report (RPT-26) listing self-approvals, forced session closures,… | Not started | AT-RPT-121 |
@@ -309,7 +309,7 @@ Generated from SRS Appendix A. Status reflects the backend only, as of this comm
 | FR-CFG-012 | CFG | Must | The system shall configure payment methods per branch (type, currencies, reference required, provider integrat… | Done | AT-CFG-110 |
 | FR-CFG-013 | CFG | Must | The system shall configure languages (default and available), date format (default DD/MM/YYYY), time format an… | Not started | AT-CFG-111 |
 | FR-CFG-014 | CFG | Should | The system shall configure inventory settings: consumption point, negative-stock policy, valuation method, adj… | Partial | AT-CFG-112 |
-| FR-CFG-015 | CFG | Must | The system shall configure printers (network or USB through a print agent), paper width, copies per document t… | Not started | AT-CFG-113 |
+| FR-CFG-015 | CFG | Must | The system shall configure printers (network or USB through a print agent), paper width, copies per document t… | Partial: kitchen printers (network and USB agent, paper width, copies) done in tests/test_printing.py; bills and receipts still print from the browser | AT-CFG-113 |
 | FR-CFG-016 | CFG | Must | The system shall configure the business day-end time and provide a day-end close procedure that checks open or… | Done, tested | AT-CFG-03 |
 | FR-CFG-017 | CFG | Must | The system shall configure approval limits by role for discounts, voids, refunds, adjustments, purchase orders… | Done | AT-CFG-114 |
 | FR-CFG-018 | CFG | Must | The system shall require approval for changes to tax, service-charge, exchange-rate, payment-method, rounding … | Partial | AT-CFG-01 |

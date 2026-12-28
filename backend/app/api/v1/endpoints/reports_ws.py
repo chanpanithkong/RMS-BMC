@@ -1,19 +1,16 @@
 """Dashboard, reports and the real-time WebSocket."""
-import csv
-import io
 import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
-from fastapi.encoders import jsonable_encoder
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, Response, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel
 
 from app.core.database import session_factory
 from app.core.dependencies import Ctx, authenticate, load_permissions, require
-from app.core.exceptions import AppError, BusinessRuleError
+from app.core.exceptions import AppError
 from app.core.realtime import hub
+from app.services import report_files
 from app.services import reports as svc
 from app.services.platform import audit
 
@@ -48,21 +45,13 @@ def run(report_id: str, ctx: Annotated[Ctx, Depends(require("notifications.view"
     return svc.run(ctx, report_id, date_from, date_to, filters.model_dump())
 
 
-@router.get("/reports/{report_id}/export", summary="CSV export (audited). PDF and Excel are not built yet.")
-def export(report_id: str, ctx: Annotated[Ctx, Depends(require("report.export"))], filters: Annotated[ReportFilters, Depends()], format: str = Query("csv"),
-           date_from: date | None = None, date_to: date | None = None):
-    if format != "csv":
-        raise BusinessRuleError("FORMAT_NOT_AVAILABLE", "Only CSV export is available in this release.", 501)
-    data = jsonable_encoder(svc.run(ctx, report_id, date_from, date_to, filters.model_dump()))
-    buf = io.StringIO()
-    rows = data["rows"]
-    if rows:
-        w = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
-        w.writeheader()
-        w.writerows(rows)
-    buf.write(f"\n# {data['name']} {data['from']}..{data['to']} branch {data['branch']} generated {data['generated_at']} by {data['generated_by']}. {data['note']}\n")
-    audit(ctx.db, ctx, "report.export", "Report", None, after={"report": report_id, "from": data["from"], "to": data["to"], "rows": len(rows)})  # FR-RPT-024
-    return StreamingResponse(iter(["﻿" + buf.getvalue()]), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{report_id}.csv"'})
+@router.get("/reports/{report_id}/export", summary="Download as CSV, Excel or PDF (audited); lang=km gives Khmer headings (FR-RPT-023)")
+def export(report_id: str, ctx: Annotated[Ctx, Depends(require("report.export"))], filters: Annotated[ReportFilters, Depends()],
+           format: Literal["csv", "xlsx", "pdf"] = "csv", lang: Literal["en", "km"] = "en", date_from: date | None = None, date_to: date | None = None):
+    data = svc.run(ctx, report_id, date_from, date_to, filters.model_dump())
+    content = report_files.render(ctx.db, data, format, lang, ctx.branch)
+    audit(ctx.db, ctx, "report.export", "Report", None, after={"report": report_id, "format": format, "from": data["from"], "to": data["to"], "rows": len(data["rows"])})  # FR-RPT-024
+    return Response(content, media_type=report_files.MEDIA[format], headers={"Content-Disposition": f'attachment; filename="{report_id}-{data["from"]}-{data["to"]}.{format}"'})
 
 
 @ws_router.websocket("/ws")

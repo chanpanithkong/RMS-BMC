@@ -11,13 +11,16 @@ import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
   Bell,
+  Building2,
   CalendarDays,
+  ChevronDown,
   CircleUser,
   KeyRound,
   Languages,
   LogOut,
   Maximize2,
   Minimize2,
+  Plus,
   Search,
   UserCog,
   Wallet,
@@ -48,11 +51,54 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { AppearanceMenu } from "@/components/rms/appearance-menu"
 import { SimpleSelect } from "@/components/rms/kit"
+import { LanguageMenu } from "@/components/rms/language-menu"
 import { setLanguage, t, tv } from "@/lib/i18n"
-import { navForPath, roleLabels } from "@/lib/rms/nav"
+import { navForPath, navGroups, roleLabels } from "@/lib/rms/nav"
 import { signOut, switchBranch, useSession } from "@/lib/api/session"
 import { initials, useRms } from "@/lib/rms/store"
 import { cn } from "@/lib/utils"
+
+/** The round controls of the header. */
+const CONTROL = "h-10 rounded-full border border-border bg-card shadow-[0_1px_2px_0_rgb(0_0_0/0.04)]"
+const PILL = cn(CONTROL, "tabular khmer-safe items-center gap-2 px-3 text-xs font-medium whitespace-nowrap")
+
+const QUICK = [
+  { label: "New order (POS)", href: "/pos", nav: "pos" },
+  { label: "Seat a table", href: "/tables", nav: "tables" },
+  { label: "New reservation", href: "/reservations", nav: "reservations" },
+  { label: "Open kitchen screen", href: "/kds", nav: "kitchen" },
+  { label: "Purchase orders", href: "/purchasing", nav: "purchasing" },
+  { label: "Open or close a cash drawer", href: "/shifts", nav: "shifts" },
+]
+
+function QuickActions() {
+  const { roles } = useRms()
+  const items = navGroups.flatMap((g) => g.items)
+  const mine = QUICK.filter((q) => items.find((i) => i.key === q.nav)?.roles.some((r) => roles.includes(r)))
+  if (!mine.length) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={t("Quick action")}
+        className="khmer-safe inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold whitespace-nowrap text-primary-foreground shadow-[0_1px_2px_0_rgb(0_0_0/0.08)] transition-all outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.98]"
+      >
+        <Plus className="size-3.5" />
+        <span className="hidden xl:inline">{t("Quick action")}</span>
+        <ChevronDown className="hidden size-3 xl:inline" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        {mine.map((q) => (
+          <DropdownMenuItem key={q.href} render={<Link href={q.href} />} className="khmer-safe gap-2.5 text-xs font-medium">
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+              <Plus className="size-3.5" />
+            </span>
+            {t(q.label)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
 
 export function NotificationBell() {
   const { notices } = useRms()
@@ -64,7 +110,7 @@ export function NotificationBell() {
           <Button
             variant="ghost"
             size="icon"
-            className="relative"
+            className={cn(CONTROL, "relative w-10")}
             aria-label={t("Notifications, {0} unread", { 0: unread.length })}
           />
         }
@@ -130,14 +176,14 @@ export function UserMenu() {
         render={
           <Button
             variant="ghost"
-            className="h-10 gap-2 rounded-full border px-1.5 lg:pr-2.5"
+            className={cn(CONTROL, "gap-2 px-1 text-foreground xl:pr-3")}
             aria-label={t("User menu, {0}", { 0: online ? "online" : "offline" })}
           />
         }
       >
         <span className="relative">
-          <Avatar className="size-7">
-            <AvatarFallback className="bg-primary text-[11px] font-semibold text-primary-foreground">
+          <Avatar className="size-8">
+            <AvatarFallback className="bg-gradient-to-br from-primary to-primary/70 text-[11px] font-semibold text-primary-foreground">
               {initials(userName)}
             </AvatarFallback>
           </Avatar>
@@ -150,7 +196,7 @@ export function UserMenu() {
             )}
           />
         </span>
-        <span className="hidden text-left leading-tight lg:block">
+        <span className="hidden text-left leading-tight xl:block">
           <span className="block text-sm font-medium">{userName}</span>
           <span className="block text-[11px] text-muted-foreground">
             {tv(roleLabels[role])}
@@ -230,7 +276,7 @@ export function AppHeader() {
   const crumbs = path.split("/").filter(Boolean).slice(1)
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur md:rounded-t-xl lg:px-5">
       <SidebarTrigger className="-ml-1" />
       <Separator
         orientation="vertical"
@@ -238,7 +284,7 @@ export function AppHeader() {
       />
       <nav
         aria-label={t("Breadcrumb")}
-        className="hidden min-w-0 items-center gap-1 truncate text-sm md:flex"
+        className="khmer-safe hidden min-w-0 items-center gap-1 truncate text-sm md:flex"
       >
         {nav && crumbs.length > 0 ? (
           <Link
@@ -258,7 +304,7 @@ export function AppHeader() {
         ))}
       </nav>
       <form
-        className="relative ml-auto hidden w-52 lg:block xl:w-72"
+        className="relative mx-auto hidden max-w-md min-w-32 flex-1 lg:block"
         role="search"
         onSubmit={(e) => {
           e.preventDefault()
@@ -274,14 +320,15 @@ export function AppHeader() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t("Order no, table, phone…")}
-          className="pl-8"
+          className="h-10 rounded-full pl-8 text-xs md:text-xs"
         />
       </form>
-      <div className="ml-auto flex items-center gap-1 lg:ml-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:ml-0">
+        <QuickActions />
         {me && me.branches.length > 1 ? (
           <SimpleSelect
             aria-label={t("Branch")}
-            className="hidden w-32 sm:flex"
+            className="hidden h-10! w-32 rounded-full text-xs sm:flex"
             value={me.current_branch.id}
             onChange={(v) => void switchBranch(v)}
             options={me.branches.map((b) => ({
@@ -290,20 +337,21 @@ export function AppHeader() {
             }))}
           />
         ) : (
-          <span className="hidden px-2 text-xs text-muted-foreground sm:block">
+          <span className={cn(PILL, "hidden 2xl:inline-flex")}>
+            <Building2 className="size-3.5 text-primary" />
             {me?.current_branch.name_en}
           </span>
         )}
         <span
-          className="tabular hidden items-center gap-1 px-2 text-xs text-muted-foreground xl:flex"
+          className={cn(PILL, "hidden 2xl:inline-flex")}
           title={t("Business date")}
         >
-          <CalendarDays className="size-3.5" />
+          <CalendarDays className="size-3.5 text-muted-foreground" />
           {me?.business_date}
         </span>
         <Link
           href="/shifts"
-          className="hidden items-center gap-1 rounded-md px-2 py-1 text-xs hover:bg-muted md:flex"
+          className={cn(PILL, "hidden transition-colors hover:border-primary/40 md:inline-flex")}
           title={
             session ? t("Cashier session open ({0})", { 0: session.cashier }) : t("No open cashier session")
           }
@@ -313,26 +361,10 @@ export function AppHeader() {
           />
           {session ? t("Session open · {0}", { 0: session.cashier === userName ? "you" : session.cashier.split(" ")[0] }) : t("No session")}
         </Link>
-        <div className="flex items-center gap-0.5 rounded-full border bg-background px-1 py-0.5">
-          <FullscreenButton />
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5 px-2"
-            onClick={() => void setLanguage(lang === "en" ? "km" : "en", !!me)}
-            aria-label={
-              lang === "en" ? t("Language: English. Switch to Khmer") : t("ភាសា៖ ខ្មែរ។ Switch to English")
-            }
-            title={lang === "en" ? t("Switch to ខ្មែរ") : t("Switch to English")}
-          >
-            <Languages />
-            <span className="text-xs font-semibold">
-              {lang === "en" ? "EN" : "ខ្មែរ"}
-            </span>
-          </Button>
-          <AppearanceMenu />
-          <NotificationBell />
-        </div>
+        <LanguageMenu signedIn={!!me} />
+        <FullscreenButton />
+        <AppearanceMenu />
+        <NotificationBell />
         <UserMenu />
       </div>
     </header>
@@ -380,6 +412,7 @@ function FullscreenButton() {
     <Button
       variant="ghost"
       size="icon"
+      className={cn(CONTROL, "hidden w-10 lg:inline-flex")}
       aria-label={full ? t("Exit full screen") : t("Full screen")}
       title={full ? t("Exit full screen") : t("Full screen")}
       onClick={() =>

@@ -1,6 +1,8 @@
 """SRS §16.1 (DASH), §16.17 (RPT), §16.20 (CFG) and real-time delivery."""
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from tests.helpers import line, menu, money
 
 
@@ -35,10 +37,61 @@ def test_reports_and_export(api):
     assert {x["charge_type"] for x in r14["rows"]} == {"Tax"} and "illustrative" in r14["summary"]["basis"]
     exp = acct.get("/reports/RPT-07/export")
     assert exp.status_code == 200 and "KHQR" in exp.text
-    assert acct.get("/reports/RPT-07/export?format=xlsx").status_code == 501
+    assert acct.get("/reports/RPT-07/export?format=docx").status_code == 422
     assert c.get("/reports/RPT-01").status_code == 403
     assert acct.get("/reports/RPT-99").status_code == 404
     assert api("auditor").get("/audit-logs?action=report.export").json()["total"] == 1
+
+
+def test_report_excel_and_pdf_in_both_languages(api):
+    """AT-RPT-02: the files hold the figures on screen, as numbers, with Khmer headings on request."""
+    import io
+
+    import openpyxl
+
+    c, acct = api("cashier"), api("acct")
+    m = menu(c)
+    paid_order(c, m)
+    r = acct.get("/reports/RPT-04/export?format=xlsx&lang=km")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxml") and ".xlsx" in r.headers["content-disposition"]
+    ws = openpyxl.load_workbook(io.BytesIO(r.content)).active
+    cells = [v for row in ws.iter_rows(values_only=True) for v in row if v is not None]
+    assert "Beef Lok Lak" in cells and 9.5 in cells and "ការលក់សុទ្ធ" in cells
+    pdf = acct.get("/reports/RPT-04/export?format=pdf&lang=km")
+    if pdf.status_code == 501:
+        pytest.skip("Pango isn't installed here; PDF is tested in the Docker image")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    assert api("auditor").get("/audit-logs?action=report.export").json()["total"] == 2
+
+
+def test_every_report_exports_to_excel(api):
+    c, owner = api("cashier"), api("owner")
+    paid_order(c, menu(c))
+    for rep in owner.get("/reports").json():
+        if rep["available"] and rep["id"] != "RPT-25":  # needs a customer
+            for fmt in ("xlsx", "pdf"):
+                r = owner.get(f"/reports/{rep['id']}/export?format={fmt}")
+                assert r.status_code in ((200,) if fmt == "xlsx" else (200, 501)), (rep["id"], fmt, r.text[:300])
+
+
+def test_formula_text_stays_text():
+    from datetime import date, datetime, timezone
+    from types import SimpleNamespace
+
+    import io
+
+    import openpyxl
+
+    from app.services import report_files as rf
+
+    branch = SimpleNamespace(timezone="Asia/Phnom_Penh", restaurant_id=None, name_en="B", name_km=None)
+    db = SimpleNamespace(get=lambda *a: None)
+    data = {"id": "RPT-04", "name": "Sales by menu item", "from": date(2026, 1, 1), "to": date(2026, 1, 2), "branch": "B", "generated_at": datetime.now(timezone.utc),
+            "generated_by": "x", "summary": {}, "rows": [{"name": '=HYPERLINK("http://x")', "note": "<script>"}], "note": ""}
+    ws = openpyxl.load_workbook(io.BytesIO(rf.render(db, data, "xlsx", "en", branch))).active
+    cell = next(c for row in ws.iter_rows() for c in row if c.value and "HYPERLINK" in str(c.value))
+    assert cell.data_type == "s"
+    assert "&lt;script&gt;" in rf.report_html(rf._Layout(db, data, "en", branch))
 
 
 def test_at_cfg_tax_change_needs_approval_and_future_date(api):

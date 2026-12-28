@@ -4,12 +4,12 @@
  * A tiny inline script in the root layout applies the saved choice before the first paint (no flash).
  */
 export const ACCENTS = [
-  { id: "terracotta", label: "Terracotta", swatch: "oklch(0.52 0.165 38)" },
-  { id: "teal", label: "Teal", swatch: "oklch(0.5 0.09 185)" },
-  { id: "blue", label: "Blue", swatch: "oklch(0.52 0.17 255)" },
-  { id: "violet", label: "Violet", swatch: "oklch(0.52 0.19 295)" },
-  { id: "rose", label: "Rose", swatch: "oklch(0.55 0.19 10)" },
-  { id: "green", label: "Green", swatch: "oklch(0.5 0.13 150)" },
+  { id: "emerald", label: "Emerald", swatch: "oklch(0.46 0.1 168)" },
+  { id: "blue", label: "Blue", swatch: "oklch(0.5 0.16 255)" },
+  { id: "violet", label: "Violet", swatch: "oklch(0.5 0.18 295)" },
+  { id: "amber", label: "Amber", swatch: "oklch(0.55 0.13 60)" },
+  { id: "rose", label: "Rose", swatch: "oklch(0.52 0.17 12)" },
+  { id: "slate", label: "Slate", swatch: "oklch(0.42 0.04 255)" },
 ] as const
 export const TEXT_SIZES = [
   { id: "sm", label: "Small" },
@@ -24,7 +24,7 @@ export interface Appearance {
   text: TextSize
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { accent: "terracotta", text: "md" }
+export const DEFAULT_APPEARANCE: Appearance = { accent: "emerald", text: "md" }
 const KEY = "rms.appearance"
 const listeners = new Set<() => void>()
 let current: Appearance | null = null
@@ -75,4 +75,4 @@ export const appearance = {
 }
 
 /** Runs before hydration (inline in the root layout). Keep it dependency-free. */
-export const APPEARANCE_BOOT = `try{var a=JSON.parse(localStorage.getItem("${KEY}")||"null")||{},d=document.documentElement;d.dataset.accent=a.accent||"terracotta";d.dataset.text=a.text||"md"}catch(e){}`
+export const APPEARANCE_BOOT = `try{var a=JSON.parse(localStorage.getItem("${KEY}")||"null")||{},d=document.documentElement;d.dataset.accent=a.accent||"emerald";d.dataset.text=a.text||"md"}catch(e){}`

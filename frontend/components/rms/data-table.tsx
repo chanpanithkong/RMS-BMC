@@ -252,9 +252,9 @@ export function DataTable<T extends { id: string }>({
           }
         />
       ) : (
-        <div className="max-h-[65vh] overflow-auto rounded-lg border">
+        <div className="max-h-[65vh] overflow-auto rounded-xl border bg-card shadow-[0_1px_2px_0_rgb(0_0_0/0.04)]">
           <table className="w-full min-w-max caption-bottom text-sm">
-            <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
+            <thead className="sticky top-0 z-10 bg-muted shadow-[inset_0_-1px_0_var(--border)]">
               <tr>
                 {visible.map((c) => (
                   <th
@@ -268,7 +268,7 @@ export function DataTable<T extends { id: string }>({
                         : undefined
                     }
                     className={cn(
-                      "h-9 px-3 font-medium text-muted-foreground",
+                      "khmer-safe h-10 px-4 text-xs font-medium tracking-wider text-muted-foreground uppercase",
                       c.align === "right"
                         ? "text-right"
                         : c.align === "center"
@@ -280,7 +280,7 @@ export function DataTable<T extends { id: string }>({
                       c.header
                     ) : (
                       <button
-                        className="inline-flex items-center gap-1 hover:text-foreground"
+                        className="inline-flex items-center gap-1 tracking-wider uppercase hover:text-foreground"
                         onClick={() =>
                           setSort((s) =>
                             s?.key === c.key
@@ -327,7 +327,7 @@ export function DataTable<T extends { id: string }>({
                       <td
                         key={c.key}
                         className={cn(
-                          "px-3 py-2 align-middle whitespace-nowrap",
+                          "px-4 py-2.5 align-middle whitespace-nowrap",
                           c.align === "right" && "tabular text-right",
                           c.align === "center" && "text-center"
                         )}

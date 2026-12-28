@@ -1,12 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, UtensilsCrossed, X } from 'lucide-react';
+import { DeliveriesView } from '../components/DeliveriesView';
+import { DoorView } from '../components/DoorView';
+import { DrawerView } from '../components/DrawerView';
 import { FloorPlanView } from '../components/FloorPlanView';
 import { KitchenQueueView } from '../components/KitchenQueueView';
+import { MoveRequest } from '../components/MoveItemsModal';
 import { OrderEntryView } from '../components/OrderEntryView';
 import { PaymentSessionModal } from '../components/PaymentSessionModal';
 import { StaffSignInView } from '../components/StaffSignInView';
+import type { TablePlacement } from '../components/FloorMap';
 import { TopBar } from '../components/TopBar';
 import { WaiterPinModal } from '../components/WaiterPinModal';
 import {
@@ -21,6 +26,7 @@ import { RmsApiError, rmsApiClient } from '../services/rmsApi';
 import {
   AppView,
   CashierSessionSummary,
+  DeliveryCard,
   DiningTable,
   KitchenHistoryEntry,
   KitchenStationInfo,
@@ -28,8 +34,10 @@ import {
   LiveOrderSummary,
   MenuItem,
   OrderLineItem,
+  ReservationCard,
   TicketStatus,
   WaiterStaff,
+  WaitingParty,
 } from '../types/pos';
 
 const DEMO_MODE_KEY = 'rms_mob_demo_username';
@@ -54,6 +62,11 @@ function getAllowedViews(waiter: WaiterStaff, liveMode: boolean): AppView[] {
   ) {
     views.push('kitchen');
   }
+  if (perms.includes('reservations.view')) views.push('door');
+  if (perms.includes('delivery.view') || perms.includes('delivery.operate')) {
+    views.push('delivery');
+  }
+  if (perms.includes('cash.operate')) views.push('drawer');
   return views;
 }
 
@@ -85,14 +98,35 @@ export default function WaiterTabletPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
-  const [tables, setTables] = useState<DiningTable[]>([]);
+  const [serverTables, setTables] = useState<DiningTable[]>([]);
+  // A table can have several open orders (separate bills); the server names the newest, staff can pick another.
+  const [chosenOrders, setChosenOrders] = useState<Record<string, string>>({});
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [menuCategories, setMenuCategories] = useState<string[]>([]);
   const [liveOrders, setLiveOrders] = useState<LiveOrderSummary[]>([]);
+  const tables = useMemo(
+    () =>
+      serverTables.map((table) => {
+        const chosen = liveOrders.find(
+          (o) => o.id === chosenOrders[table.id] && o.tableId === table.id,
+        );
+        return chosen
+          ? {
+              ...table,
+              openOrderId: chosen.id,
+              openOrderTotal: chosen.totals.grandTotal,
+            }
+          : table;
+      }),
+    [serverTables, liveOrders, chosenOrders],
+  );
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
   const [kitchenStations, setKitchenStations] = useState<KitchenStationInfo[]>(
     [],
   );
+  const [reservations, setReservations] = useState<ReservationCard[]>([]);
+  const [waiting, setWaiting] = useState<WaitingParty[]>([]);
+  const [deliveries, setDeliveries] = useState<DeliveryCard[]>([]);
   const [cashierSession, setCashierSession] =
     useState<CashierSessionSummary | null>(null);
   const [paymentModal, setPaymentModal] = useState<{
@@ -136,6 +170,9 @@ export default function WaiterTabletPage() {
         setTickets(data.tickets);
         setKitchenStations(data.stations);
         setCashierSession(data.cashierSession);
+        setReservations(data.reservations);
+        setWaiting(data.waiting);
+        setDeliveries(data.deliveries);
         setSelectedTableId((prevId) => {
           if (prevId === '__takeaway__' || prevId === '__counter__') {
             return prevId;
@@ -181,9 +218,7 @@ export default function WaiterTabletPage() {
       typeof window !== 'undefined'
         ? (window.sessionStorage.getItem(ACTIVE_VIEW_KEY) as AppView | null)
         : null;
-    if (savedView === 'floor' || savedView === 'order' || savedView === 'kitchen') {
-      setActiveView(savedView);
-    }
+    if (savedView) setActiveView(savedView); // a view this person may not see falls back below
 
     const demoUsername =
       typeof window !== 'undefined'
@@ -447,6 +482,17 @@ export default function WaiterTabletPage() {
     );
   };
 
+  /** Same place and shape as the back office's area editor. Throws, so the window stays open. */
+  const handleArrangeTables = async (places: TablePlacement[]) => {
+    try {
+      for (const place of places) {
+        await rmsApiClient.placeTable(apiConfig, place);
+      }
+    } finally {
+      await syncFromLiveServer();
+    }
+  };
+
   const handleCloseTable = async (tableId: string) => {
     const table = tables.find((t) => t.id === tableId);
     if (isLiveMode) {
@@ -458,12 +504,19 @@ export default function WaiterTabletPage() {
           (o) => o.tableId === tableId && o.paymentStatus !== 'Paid',
         ) ??
         liveOrders.find((o) => o.tableId === tableId);
-      const hasUnpaid = linkedOrder
+      const separateBill = liveOrders.some(
+        (o) =>
+          o.tableId === tableId &&
+          o.id !== linkedOrder?.id &&
+          o.paymentStatus !== 'Paid' &&
+          o.totals.grandTotal > 0,
+      );
+      const hasUnpaid = separateBill || (linkedOrder
         ? linkedOrder.paymentStatus !== 'Paid' &&
           (linkedOrder.items.some((i) => i.itemStatus !== 'Cancelled') ||
             linkedOrder.totals.balance > 0 ||
             linkedOrder.totals.grandTotal > 0)
-        : (table?.openOrderTotal ?? 0) > 0;
+        : (table?.openOrderTotal ?? 0) > 0);
       if (hasUnpaid) {
         setApiError(t('Take payment before closing table'));
         return;
@@ -901,6 +954,41 @@ export default function WaiterTabletPage() {
     );
   };
 
+  const handleMoveItems = async (
+    orderId: string,
+    request: MoveRequest,
+  ): Promise<boolean> => {
+    try {
+      const target =
+        request.kind === 'merge'
+          ? await rmsApiClient.mergeOrders(
+              apiConfig,
+              orderId,
+              request.fromOrderId,
+            )
+          : await rmsApiClient.moveOrderItems(
+              apiConfig,
+              orderId,
+              request.items,
+              request.to,
+            );
+      await syncFromLiveServer();
+      const tableId = target.tableId;
+      if (tableId) {
+        setChosenOrders((prev) => ({ ...prev, [tableId]: target.orderId }));
+        setSelectedTableId(tableId);
+      } else {
+        setSelectedTableId(`__takeaway__:${target.orderId}`);
+      }
+      return true;
+    } catch (err) {
+      setApiError(
+        err instanceof Error ? err.message : 'Failed to move the items.',
+      );
+      return false;
+    }
+  };
+
   const handleServeTable = async (tableId: string) => {
     if (isLiveMode) {
       const order = tableId.startsWith('__takeaway__:')
@@ -1033,6 +1121,14 @@ export default function WaiterTabletPage() {
     }
   };
 
+  const handleScreenAlive = useCallback(
+    (stationCodes: string[]) =>
+      rmsApiClient
+        .reportKitchenScreen(apiConfig, stationCodes)
+        .catch(() => undefined), // silence is the signal: the printer takes over
+    [apiConfig],
+  );
+
   const handleLoadKitchenHistory = useCallback(
     async (stationCode?: string): Promise<KitchenHistoryEntry[]> => {
       if (!isLiveMode) {
@@ -1127,7 +1223,7 @@ export default function WaiterTabletPage() {
     return (
       <div className="min-h-screen bg-[var(--pos-bg)] flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3 text-zinc-600">
-          <span className="w-11 h-11 rounded-2xl bg-emerald-900 text-white flex items-center justify-center shadow-xs">
+          <span className="w-11 h-11 rounded-2xl bg-brand-900 text-white flex items-center justify-center shadow-xs">
             <UtensilsCrossed className="w-5 h-5" />
           </span>
           <p className="text-sm font-medium">{t('Checking RMS-BMC session...')}</p>
@@ -1167,6 +1263,9 @@ export default function WaiterTabletPage() {
     !isLiveMode ||
     (activeWaiter.permissions?.includes('kitchen.manage') ?? false);
   const canServeOrders = canEditOrders;
+  const canMoveItems =
+    isLiveMode &&
+    (activeWaiter.permissions?.includes('orders.transfer') ?? false);
   const canCreatePayments =
     !isLiveMode ||
     (activeWaiter.permissions?.includes('payments.create') ?? false);
@@ -1179,6 +1278,10 @@ export default function WaiterTabletPage() {
     !isLiveMode ||
     ((activeWaiter.permissions?.includes('kitchen.operate') ?? false) &&
       (activeWaiter.permissions?.includes('inventory.wastage') ?? false));
+
+  const has = (permission: string) =>
+    isLiveMode && (activeWaiter.permissions?.includes(permission) ?? false);
+  const canManageDelivery = has('delivery.manage');
 
   const effectiveView = allowedViews.includes(activeView)
     ? activeView
@@ -1236,7 +1339,11 @@ export default function WaiterTabletPage() {
       : tables;
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[var(--pos-bg)] text-zinc-950">
+    <div
+      className={`min-h-dvh overflow-x-clip text-zinc-950 ${
+        effectiveView === 'kitchen' ? 'bg-[#18181b]' : 'bg-[var(--pos-bg)]'
+      } ${allowedViews.length > 4 ? '[--bar:128px] 2xl:[--bar:74px]' : '[--bar:74px]'} ${allowedViews.length > 1 ? 'pb-[calc(58px+env(safe-area-inset-bottom))] md:pb-0' : ''}`}
+    >
       <TopBar
         activeView={effectiveView}
         allowedViews={allowedViews}
@@ -1248,15 +1355,22 @@ export default function WaiterTabletPage() {
         webAppUrl={apiConfig.webAppUrl}
         canOperateCash={canOperateCash}
         cashierSession={cashierSession}
-        onOpenCashSession={() =>
-          setPaymentModal({ isOpen: true, orderId: null })
+        waitingCount={waiting.length}
+        deliveryCount={
+          deliveries.filter((d) =>
+            canManageDelivery
+              ? ['PendingAssignment', 'Failed'].includes(d.status)
+              : d.status !== 'Delivered',
+          ).length
         }
+        onOpenCashSession={() => setActiveView('drawer')}
         onRefreshSync={() => void syncFromLiveServer()}
         onOpenPinModal={() => setIsPinModalOpen(true)}
+        onSignOut={() => void handleLiveLogout()}
       />
 
       {apiError && (
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 pt-4">
+        <div className="px-3 sm:px-4 pt-4">
           <div className="bg-red-50 border border-red-200 text-red-900 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-red-700 shrink-0" />
@@ -1290,7 +1404,7 @@ export default function WaiterTabletPage() {
                 href={apiConfig.webAppUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold inline-flex items-center"
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-xs font-semibold inline-flex items-center"
               >
                 {t('Open Back Office')}
               </a>
@@ -1321,6 +1435,9 @@ export default function WaiterTabletPage() {
               canServeOrders={canServeOrders}
               canCreatePayments={isLiveMode && canCreatePayments}
               onSelectTable={setSelectedTableId}
+              onSelectOrder={(tableId, orderId) =>
+                setChosenOrders((prev) => ({ ...prev, [tableId]: orderId }))
+              }
               onSeatTable={handleSeatTable}
               onOpenOrderEntry={handleOpenOrderEntry}
               onServeReady={handleServeTable}
@@ -1338,6 +1455,11 @@ export default function WaiterTabletPage() {
                 setActiveView('order');
               }}
               onServeOrder={handleServeDirectOrder}
+              onArrange={
+                isLiveMode && has('tables.manage')
+                  ? handleArrangeTables
+                  : undefined
+              }
             />
           )}
 
@@ -1374,10 +1496,15 @@ export default function WaiterTabletPage() {
               onPayOrder={(orderId, label) =>
                 setPaymentModal({ isOpen: true, orderId, orderLabel: label })
               }
+              onSelectOrder={(tableId, orderId) =>
+                setChosenOrders((prev) => ({ ...prev, [tableId]: orderId }))
+              }
+              onMoveItems={canMoveItems ? handleMoveItems : undefined}
             />
           )}
 
           {effectiveView === 'kitchen' && (
+            <div className="fo-dark">
             <KitchenQueueView
               tickets={tickets}
               stations={kitchenStations}
@@ -1395,6 +1522,46 @@ export default function WaiterTabletPage() {
               onLoadHistory={handleLoadKitchenHistory}
               onRecordWaste={handleRecordWaste}
               onToggleMenuAvailability={handleToggleMenuAvailability}
+              onScreenAlive={handleScreenAlive}
+            />
+            </div>
+          )}
+
+          {effectiveView === 'door' && (
+            <DoorView
+              reservations={reservations}
+              waiting={waiting}
+              tables={tables}
+              apiConfig={apiConfig}
+              canManage={has('reservations.manage')}
+              canSeat={
+                has('reservations.manage') && canCreateOrders && canViewTables
+              }
+              onChanged={() => syncFromLiveServer()}
+            />
+          )}
+
+          {effectiveView === 'delivery' && (
+            <DeliveriesView
+              deliveries={deliveries}
+              apiConfig={apiConfig}
+              seesAll={has('delivery.view')}
+              canManage={canManageDelivery}
+              isRider={has('delivery.operate') && !has('delivery.view')}
+              canTakePayment={canCreatePayments}
+              onPay={(orderId, orderLabel) =>
+                setPaymentModal({ isOpen: true, orderId, orderLabel })
+              }
+              onChanged={() => syncFromLiveServer()}
+            />
+          )}
+
+          {effectiveView === 'drawer' && (
+            <DrawerView
+              session={cashierSession}
+              apiConfig={apiConfig}
+              onSessionChanged={setCashierSession}
+              onChanged={() => syncFromLiveServer()}
             />
           )}
         </>

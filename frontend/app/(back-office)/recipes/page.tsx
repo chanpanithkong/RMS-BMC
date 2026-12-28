@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Plus } from "lucide-react"
 import { DataTable } from "@/components/rms/data-table"
+import { Production } from "@/components/rms/production"
 import { LinkButton, Notice, Page, PageHeader, PageTabs, StatusBadge, useTab } from "@/components/rms/kit"
 import * as rcp from "@/lib/api/recipes"
 import { num, useApi } from "@/lib/api/use-api"
@@ -46,6 +47,7 @@ export default function RecipesPage() {
         onChange={setTab}
         tabs={[
           { value: "recipes", label: t("Recipes"), count: recipes.data.length },
+          { value: "production", label: t("Production") },
           { value: "cost", label: t("Cost analysis") },
           { value: "unmapped", label: t("Unmapped items"), count: unmapped.data.length },
           { value: "variance", label: t("Theoretical vs actual") },
@@ -63,7 +65,7 @@ export default function RecipesPage() {
             { key: "version", header: t("Version") },
             {
               key: "cost",
-              header: t("Cost / portion"),
+              header: t("Cost / portion or batch"),
               align: "right",
               render: (r) => (r.status === "Draft" && !r.cost ? "—" : usd(r.cost)),
             },
@@ -79,6 +81,7 @@ export default function RecipesPage() {
           ]}
         />
       )}
+      {tab === "production" && <Production />}
       {tab === "cost" && (
         <>
           <Notice tone="info">

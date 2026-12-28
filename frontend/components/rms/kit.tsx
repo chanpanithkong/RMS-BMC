@@ -126,11 +126,18 @@ assign(
 )
 
 const toneClass: Record<Tone, string> = {
+  success: "border-success/25 bg-success-soft text-success",
+  warning: "border-warning/30 bg-warning-soft text-warning",
+  info: "border-info/25 bg-info-soft text-info",
+  danger: "border-danger/25 bg-danger-soft text-danger",
+  neutral: "border-border bg-secondary text-secondary-foreground",
+}
+const iconBox: Record<Tone, string> = {
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   info: "bg-info-soft text-info",
   danger: "bg-danger-soft text-danger",
-  neutral: "bg-muted text-muted-foreground",
+  neutral: "bg-accent text-primary",
 }
 const toneIcon: Record<Tone, LucideIcon> = {
   success: CheckCircle2,
@@ -154,7 +161,7 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
+        "khmer-safe inline-flex items-center gap-1 rounded-full border px-2 text-[11px] leading-[1.65] font-medium whitespace-nowrap",
         toneClass[tk],
         className
       )}
@@ -220,9 +227,9 @@ export function PageHeader({
   actions?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-2 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="khmer-safe text-2xl font-semibold tracking-tight">{title}</h1>
         {description && (
           <p className="mt-0.5 max-w-3xl text-sm text-muted-foreground">
             {description}
@@ -237,7 +244,7 @@ export function PageHeader({
 }
 
 export const Page = ({ children }: { children: React.ReactNode }) => (
-  <main className="flex flex-1 flex-col gap-4 p-4 lg:p-6">{children}</main>
+  <main className="mx-auto flex w-full max-w-[1564px] flex-1 flex-col gap-4 px-4 py-6 lg:px-8">{children}</main>
 )
 
 export function Stat({
@@ -258,24 +265,18 @@ export function Stat({
   const body = (
     <Card
       size="sm"
-      className={cn("h-full", href && "transition-colors hover:bg-accent/40")}
+      className={cn("h-full bg-gradient-to-b from-card to-muted/30", href && "transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-md")}
     >
       <CardContent>
         <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="khmer-safe text-[13px] font-medium text-muted-foreground">{label}</p>
           {Icon && (
-            <Icon
-              className={cn(
-                "size-4 text-muted-foreground",
-                tone === "danger" && "text-danger",
-                tone === "warning" && "text-warning",
-                tone === "success" && "text-success"
-              )}
-              aria-hidden
-            />
+            <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", iconBox[tone ?? "neutral"])}>
+              <Icon className="size-4" aria-hidden />
+            </span>
           )}
         </div>
-        <p className="tabular mt-1 text-2xl font-semibold tracking-tight">
+        <p className="tabular text-[1.65rem] leading-tight font-semibold tracking-tight">
           {value}
         </p>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
@@ -510,7 +511,7 @@ export function EmptyState({
   action?: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-8 text-center">
+    <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed bg-card/60 p-8 text-center">
       <p className="font-medium">{title}</p>
       {description && (
         <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
@@ -532,7 +533,7 @@ export function Notice({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-lg px-3 py-2 text-sm",
+        "khmer-safe flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-sm",
         toneClass[tone],
         className
       )}
@@ -600,7 +601,7 @@ export function PageTabs({
       <div className="-mx-1 overflow-x-auto px-1 pb-1">
         <TabsList>
           {tabs.map((tk) => (
-            <TabsTrigger key={tk.value} value={tk.value} className="px-2.5">
+            <TabsTrigger key={tk.value} value={tk.value}>
               {tv(tk.label)}
               {tk.count !== undefined && (
                 <span className="tabular rounded bg-muted-foreground/15 px-1 text-xs">

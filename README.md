@@ -5,7 +5,7 @@ The repository is organized as a backend service, shared documentation, and web 
 - `backend/` — FastAPI service, database migrations, and tests.
 - `docs/` — project documentation.
 - `frontend/` — Next.js application.
-- `mobile/` — Next.js waiter tablet application.
+- `mobile/` — Next.js tablet and phone app for staff: floor, orders, kitchen, door, deliveries (also for riders) and cash drawer.
 
 ## Run the backend
 

@@ -90,6 +90,23 @@ class TransferIn(Strict):
     table_id: uuid.UUID
 
 
+class MoveLine(Strict):
+    order_item_id: uuid.UUID
+    quantity: Decimal | None = Field(None, gt=0, description="Default: the whole line")
+
+
+class MoveItemsIn(Strict):
+    """Give target_order_id, or table_id for a free table, or neither for a separate order at the same table."""
+
+    items: list[MoveLine] = Field(min_length=1)
+    target_order_id: uuid.UUID | None = None
+    table_id: uuid.UUID | None = None
+
+
+class MergeOrderIn(Strict):
+    from_order_id: uuid.UUID
+
+
 class ServeIn(Strict):
     order_item_ids: list[uuid.UUID] | None = None
 
@@ -261,3 +278,8 @@ class TicketOut(BaseModel):
     created_at: datetime
     age_seconds: int
     items: list[TicketItemOut]
+
+
+class MoveOut(BaseModel):
+    source: OrderOut
+    target: OrderOut

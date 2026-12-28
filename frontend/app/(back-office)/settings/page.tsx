@@ -10,6 +10,7 @@ import { RecordDialog } from "@/components/rms/crud"
 import { DataTable } from "@/components/rms/data-table"
 import { confirmAction } from "@/components/rms/dialog-host"
 import { KV, Notice, Page, PageHeader, Panel, StatusBadge, useTab } from "@/components/rms/kit"
+import { StationsAndPrinters } from "@/components/rms/printers"
 import { SettingsForm, type SettingField } from "@/components/rms/settings-form"
 import { api, download, ApiError } from "@/lib/api/client"
 import { can, reloadMe, useSession } from "@/lib/api/session"
@@ -25,7 +26,7 @@ const groups = [
   { id: "taxes", label: t("Tax & service charge") },
   { id: "payments", label: t("Payment methods") },
   { id: "operations", label: t("Orders & kitchen") },
-  { id: "stations", label: t("Kitchen stations") },
+  { id: "stations", label: t("Stations & printers") },
   { id: "cash", label: t("Cash control") },
   { id: "inventory", label: t("Inventory & purchasing") },
   { id: "reservations", label: t("Reservations") },
@@ -124,7 +125,7 @@ export default function SettingsPage() {
               <SettingsForm group="recipes" title={t("Food cost")} fields={[{ name: "target_food_cost_pct", label: t("Target food cost (%)"), type: "number", min: 0, max: 100 }]} />
             </>
           )}
-          {tab === "stations" && <Stations />}
+          {tab === "stations" && <StationsAndPrinters />}
           {tab === "cash" && (
             <SettingsForm
               group="cash"
@@ -516,59 +517,6 @@ function PaymentMethods() {
             ),
           },
         ]}
-      />
-    </Panel>
-  )
-}
-
-function Stations() {
-  const { me } = useSession()
-  const list = useApi(() => api<{ id: string; code: string; name: string; warn_minutes: number; critical_minutes: number; backup_printer: string | null; is_active: boolean }[]>("GET", "/kitchen/stations"), [], [])
-  const [add, setAdd] = React.useState(false)
-  return (
-    <Panel
-      title={t("Kitchen stations")}
-      description={t("Menu items are routed to a station. A station's screen turns tickets amber and red after these times.")}
-      actions={
-        (can(me, "settings.manage") || can(me, "kitchen.manage")) && (
-          <Button onClick={() => setAdd(true)}>
-            <Plus />
-            {t("Station")}</Button>
-        )
-      }
-    >
-      <DataTable
-        rows={list.data}
-        exportName="stations"
-        columns={[
-          { key: "code", header: t("Code") },
-          { key: "name", header: t("Name") },
-          { key: "warn_minutes", header: t("Late after (min)"), align: "right" },
-          { key: "critical_minutes", header: t("Critical after (min)"), align: "right" },
-          { key: "backup_printer", header: t("Backup printer"), render: (s) => s.backup_printer ?? "—" },
-          { key: "is_active", header: t("Status"), render: (s) => <StatusBadge status={s.is_active ? "Active" : "Inactive"} /> },
-        ]}
-      />
-      <RecordDialog
-        open={add}
-        onOpenChange={setAdd}
-        title={t("Configure a station")}
-        description={t("Using an existing code updates that station.")}
-        fields={[
-          { name: "code", label: t("Code (capitals, e.g. GRILL)"), required: true, half: true, validate: (v) => (/^[A-Z0-9_]{2,20}$/.test(String(v)) ? undefined : "2–20 capital letters, digits or _") },
-          { name: "name", label: t("Name"), required: true, half: true },
-          { name: "warn", label: t("Late after (minutes)"), type: "number", min: 1, required: true, half: true },
-          { name: "crit", label: t("Critical after (minutes)"), type: "number", min: 2, required: true, half: true },
-          { name: "printer", label: t("Backup printer") },
-        ]}
-        initial={{ warn: "10", crit: "20" }}
-        onSubmit={(v) =>
-          save(() =>
-            api("POST", "/kitchen-stations", {
-              body: { code: v.code, name: v.name, warn_minutes: Number(v.warn), critical_minutes: Number(v.crit), backup_printer: String(v.printer ?? "") || undefined },
-            })
-          ).then(list.reload)
-        }
       />
     </Panel>
   )

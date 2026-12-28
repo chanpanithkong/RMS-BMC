@@ -4,6 +4,7 @@ import * as React from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import {
   ArrowLeftRight,
+  Merge,
   Ban,
   BadgePercent,
   CircleDollarSign,
@@ -41,6 +42,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { confirmAction } from "@/components/rms/dialog-host"
 import { ItemPhoto, usePosPhotos } from "@/components/rms/item-photo"
 import * as pos from "@/lib/api/pos"
+import { can, useSession } from "@/lib/api/session"
+import { MoveItemsDialog } from "@/components/rms/move-items-dialog"
 import {
   FormRow,
   LinkButton,
@@ -149,6 +152,7 @@ function ProductTile({ item, photos, onAdd }: { item: MenuItem; photos: boolean;
 function PosScreen() {
   const params = useSearchParams()
   const router = useRouter()
+  const { me } = useSession()
   const { orders, menu, tables, online, sessions, role, userName, branch } =
     useRms()
   const at = useClock()
@@ -173,6 +177,7 @@ function PosScreen() {
     | "customer"
     | "hold"
     | "transfer"
+    | "items"
     | "line"
   >(null)
   const [modItem, setModItem] = React.useState<MenuItem | null>(null)
@@ -722,6 +727,12 @@ function PosScreen() {
             >
               <ArrowLeftRight />
               {t("Move")}</Button>
+            {can(me, "orders.transfer") && (
+              <Button variant="outline" className="h-11" disabled={!order || !lines.length} onClick={() => setDialog("items")}>
+                <Merge />
+                {t("Move items")}
+              </Button>
+            )}
             <Button
               variant="secondary"
               className="h-11 font-semibold"
@@ -741,6 +752,17 @@ function PosScreen() {
         </aside>
       </div>
 
+      <MoveItemsDialog
+        order={order}
+        open={dialog === "items"}
+        onClose={() => setDialog(null)}
+        onDone={(target) => {
+          setOrderId(target.id)
+          setTableCode(target.table)
+          setGuests(target.guests)
+          toast.success(t("Now showing order {0}", { 0: target.no }))
+        }}
+      />
       <ModifierDialog
         item={modItem}
         onClose={() => setModItem(null)}

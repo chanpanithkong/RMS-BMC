@@ -3,14 +3,8 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import {
   Field,
   FieldDescription,
@@ -60,13 +54,10 @@ export function LoginForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("Sign in")}</CardTitle>
-        <CardDescription>
-          {t("Use your staff account. Shared terminals can use a PIN instead.")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <div>
+      <h1 className="khmer-safe text-2xl font-semibold tracking-tight">{t("Welcome back")}</h1>
+      <p className="khmer-safe mt-1 mb-7 text-sm text-muted-foreground">
+        {t("Use your staff account. Shared terminals can use a PIN instead.")}</p>
         <form onSubmit={submit}>
           <FieldGroup>
             <Field data-invalid={!!error || undefined}>
@@ -97,7 +88,8 @@ export function LoginForm() {
               {error && <FieldError role="alert">{error}</FieldError>}
             </Field>
             <Field>
-              <Button type="submit" disabled={busy} className="h-10">
+              <Button type="submit" size="lg" disabled={busy}>
+                <KeyRound />
                 {busy ? t("Signing in…") : t("Sign in")}
               </Button>
               <Link
@@ -111,7 +103,6 @@ export function LoginForm() {
           </FieldGroup>
         </form>
         <QuickLogin disabled={busy} onPick={(a) => void quickLogin(a)} />
-      </CardContent>
-    </Card>
+    </div>
   )
 }

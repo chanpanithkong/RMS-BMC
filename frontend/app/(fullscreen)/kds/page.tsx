@@ -182,7 +182,7 @@ export default function KdsPage() {
   pos.useLiveSync(STATION_CODES)
   const at = useClock()
   const [station, setStation] = React.useState<Station | "All">("All")
-  const [connected, setConnected] = React.useState(true)
+  const connected = pos.useScreenHeartbeat(station === "All" ? STATION_CODES : [pos.STATION_CODE[station] ?? "HOT"])
   const tickets = ticketsFor(
     orders,
     at,
@@ -249,9 +249,8 @@ export default function KdsPage() {
           >
             <Undo2 className="size-4" />
             {t("Recall")}</button>
-          <button
-            onClick={() => setConnected(!connected)}
-            aria-label={t("Toggle connection (demo)")}
+          <span
+            role="status"
             className={cn(
               "touch-target flex items-center gap-1.5 rounded-lg px-3 text-sm font-semibold",
               connected ? "text-emerald-400" : "bg-red-600 text-white"
@@ -263,7 +262,7 @@ export default function KdsPage() {
               <WifiOff className="size-4" />
             )}
             {connected ? t("Connected") : t("Offline: backup printer")}
-          </button>
+          </span>
         </div>
       </header>
       {allDay.size > 0 && (

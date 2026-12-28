@@ -66,6 +66,7 @@ interface KitchenQueueViewProps {
     available: boolean,
     reason?: string,
   ) => Promise<void> | void;
+  onScreenAlive: (stationCodes: string[]) => Promise<void> | void;
 }
 
 const STATUS_FILTERS: ('all' | TicketStatus)[] = [
@@ -138,8 +139,8 @@ function getTicketStatusLabel(status: TicketStatus) {
       return {
         label: 'Ready at Pass',
         badgeClass: 'bg-emerald-50 text-emerald-900 border border-emerald-200',
-        borderClass: 'border-emerald-600/70',
-        stripeClass: 'bg-emerald-700',
+        borderClass: 'border-emerald-600',
+        stripeClass: 'bg-emerald-600',
         Icon: Bell,
       };
     case 'served':
@@ -178,6 +179,7 @@ export function KitchenQueueView({
   onLoadHistory,
   onRecordWaste,
   onToggleMenuAvailability,
+  onScreenAlive,
 }: KitchenQueueViewProps) {
   const { lang, t, tv } = useI18n();
   const [tabMode, setTabMode] = useState<'active' | 'history'>('active');
@@ -246,6 +248,17 @@ export function KitchenQueueView({
       ),
     );
   }, [stations, tickets]);
+
+  // While this screen is open the kitchen sees its tickets here, so they need no paper.
+  const shownStations =
+    stationFilter === 'ALL' ? stationCodes.join(',') : stationFilter;
+  useEffect(() => {
+    if (!isLiveMode || !canOperateKitchen || !shownStations) return;
+    const beat = () => void onScreenAlive(shownStations.split(','));
+    beat();
+    const timer = window.setInterval(beat, 5000);
+    return () => window.clearInterval(timer);
+  }, [isLiveMode, canOperateKitchen, shownStations, onScreenAlive]);
 
   const stationFilteredTickets = useMemo(() => {
     if (stationFilter === 'ALL') return tickets;
@@ -323,7 +336,7 @@ export function KitchenQueueView({
   const soldOutCount = menuItems.filter((m) => !m.available).length;
 
   return (
-    <main className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <main className="px-3 sm:px-4 py-3 space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-zinc-950">
@@ -349,7 +362,7 @@ export function KitchenQueueView({
             title={soundEnabled ? t('Sound On') : t('Sound Muted')}
             className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
               soundEnabled
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                ? 'border-brand-200 bg-brand-50 text-brand-900'
                 : 'border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50'
             }`}
           >
@@ -374,7 +387,7 @@ export function KitchenQueueView({
               <Ban className="w-3.5 h-3.5" />
               <span>{t('86 Menu Stock')}</span>
               {soldOutCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-amber-700 text-white font-mono text-[10px] tabular-nums">
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[11px] tabular-nums">
                   {soldOutCount}
                 </span>
               )}
@@ -387,7 +400,7 @@ export function KitchenQueueView({
               onClick={() => setTabMode('active')}
               className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-all ${
                 tabMode === 'active'
-                  ? 'bg-emerald-900 text-white shadow-xs'
+                  ? 'bg-brand-900 text-white shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
@@ -399,7 +412,7 @@ export function KitchenQueueView({
               onClick={() => setTabMode('history')}
               className={`min-h-[34px] px-3 py-1 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 transition-all ${
                 tabMode === 'history'
-                  ? 'bg-emerald-900 text-white shadow-xs'
+                  ? 'bg-brand-900 text-white shadow-xs'
                   : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
@@ -424,15 +437,15 @@ export function KitchenQueueView({
                 onClick={() => setStationFilter('ALL')}
                 className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all ${
                   stationFilter === 'ALL'
-                    ? 'bg-emerald-900 text-white border-emerald-900 shadow-xs'
+                    ? 'bg-brand-900 text-white border-brand-900 shadow-xs'
                     : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
                 }`}
               >
                 <span>{t('All Stations')}</span>
                 <span
-                  className={`font-mono text-[11px] tabular-nums ${
+                  className={`text-[11px] tabular-nums ${
                     stationFilter === 'ALL'
-                      ? 'text-emerald-50/80'
+                      ? 'text-white/80'
                       : 'text-zinc-400'
                   }`}
                 >
@@ -463,19 +476,19 @@ export function KitchenQueueView({
                     onClick={() => setStationFilter(code)}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 flex items-center gap-2 transition-all ${
                       active
-                        ? 'bg-emerald-900 text-white border-emerald-900 shadow-xs'
+                        ? 'bg-brand-900 text-white border-brand-900 shadow-xs'
                         : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
                     }`}
                   >
-                    <span className="font-mono">{code}</span>
+                    <span>{code}</span>
                     {stName !== code && (
                       <span className="hidden sm:inline font-normal opacity-80">
                         {stName}
                       </span>
                     )}
                     <span
-                      className={`font-mono text-[11px] tabular-nums ${
-                        active ? 'text-emerald-50/80' : 'text-zinc-400'
+                      className={`text-[11px] tabular-nums ${
+                        active ? 'text-white/80' : 'text-zinc-400'
                       }`}
                     >
                       {count}
@@ -506,10 +519,10 @@ export function KitchenQueueView({
                 };
                 const count = statusCounts[status];
                 const countClass: Record<'all' | TicketStatus, string> = {
-                  all: 'bg-zinc-800 text-white',
+                  all: 'bg-zinc-300 text-white',
                   queued: 'bg-rose-600 text-white',
-                  preparing: 'bg-amber-700 text-white',
-                  ready: 'bg-emerald-800 text-white',
+                  preparing: 'bg-amber-600 text-white',
+                  ready: 'bg-emerald-600 text-white',
                   served: 'bg-zinc-300 text-zinc-800',
                   completed: 'bg-zinc-300 text-zinc-800',
                 };
@@ -528,7 +541,7 @@ export function KitchenQueueView({
                   >
                     <span>{t(labelMap[status])}</span>
                     <span
-                      className={`min-w-[20px] px-1.5 py-0.5 rounded-full text-center font-mono text-[11px] font-semibold leading-none tabular-nums ${
+                      className={`min-w-[20px] px-1.5 py-0.5 rounded-full text-center text-[11px] font-semibold leading-none tabular-nums ${
                         count > 0 ? countClass[status] : 'text-zinc-500'
                       }`}
                     >
@@ -548,16 +561,16 @@ export function KitchenQueueView({
           {allDayCounts.length > 0 && (
             <section className="bg-white border border-zinc-200/90 rounded-2xl px-4 py-3 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 whitespace-nowrap shrink-0 flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-emerald-800" />
+                <Flame className="w-3.5 h-3.5 text-brand-800" />
                 {t('All-Day Summary')}
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {allDayCounts.map(([dishName, qty]) => (
                   <span
                     key={dishName}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-950 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-brand-50 border border-brand-200 text-xs font-medium text-brand-950 whitespace-nowrap"
                   >
-                    <span className="font-mono font-bold tabular-nums text-emerald-900">
+                    <span className="font-bold tabular-nums text-yellow-300">
                       {qty}×
                     </span>
                     <span>{dishName}</span>
@@ -580,7 +593,7 @@ export function KitchenQueueView({
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3 items-start">
               {filteredTickets.map((ticket) => {
                 const meta = getTicketStatusLabel(ticket.status);
                 const StatusIcon = meta.Icon;
@@ -604,62 +617,49 @@ export function KitchenQueueView({
                     : isRush
                       ? 'border-orange-400'
                       : meta.borderClass;
-                const stripeClass = isCrit
-                  ? 'bg-red-600'
+                // Read from a distance: the head's colour says how urgent the ticket is
+                const headClass = isCrit
+                  ? 'bg-red-600 text-white'
                   : isWarn
-                    ? 'bg-amber-500'
-                    : isRush
-                      ? 'bg-orange-500'
-                      : meta.stripeClass;
+                    ? 'bg-yellow-400 text-black'
+                    : ticket.status === 'ready'
+                      ? 'bg-emerald-700 text-white'
+                      : 'bg-zinc-200 text-white';
 
                 return (
                   <article
                     key={ticket.id}
                     aria-busy={isBusy(ticket.id)}
-                    className={`relative overflow-hidden bg-white border ${borderClass} rounded-2xl shadow-2xs flex flex-col justify-between ${
+                    className={`relative overflow-hidden bg-white border ${borderClass} rounded-xl shadow-2xs flex flex-col justify-between ${
                       isBusy(ticket.id) ? 'pos-card-working' : ''
                     }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`absolute top-0 left-0 right-0 h-1.5 ${
-                        isBusy(ticket.id) ? 'pos-stripe-working' : stripeClass
-                      }`}
-                    />
+                    {isBusy(ticket.id) && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-0 left-0 right-0 h-1.5 pos-stripe-working"
+                      />
+                    )}
 
                     <div>
                       <div
-                        className={`px-5 pt-4 pb-3.5 border-b border-zinc-200 flex items-start justify-between gap-3 ${
-                          isCrit
-                            ? 'bg-red-50/70'
-                            : isWarn
-                              ? 'bg-amber-50/60'
-                              : ''
-                        }`}
+                        className={`px-4 py-2.5 flex items-start justify-between gap-3 ${headClass}`}
                       >
                         <div>
                           <div className="flex items-baseline gap-2.5 flex-wrap">
-                            <span className="font-mono text-lg font-bold text-zinc-950 tabular-nums">
+                            <span className="text-3xl font-bold leading-tight tabular-nums">
                               {ticket.tableNumber}
                             </span>
-                            <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                            <span className="text-sm font-medium opacity-85 tabular-nums">
                               {ticket.ticketNumber}
                             </span>
                           </div>
-                          <p className="text-xs text-zinc-500 mt-0.5 tabular-nums flex items-center gap-1.5 flex-wrap">
-                            <span>
+                          <p className="text-sm font-medium mt-0.5 tabular-nums flex items-center gap-x-1.5 flex-wrap">
+                            <span className="opacity-85">
                               {ticket.waiterName} · {t('Fired')}{' '}
                               {ticket.firedAt || '—'} ·
                             </span>
-                            <span
-                              className={
-                                isCrit
-                                  ? 'text-red-700 font-bold'
-                                  : isWarn
-                                    ? 'text-amber-700 font-semibold'
-                                    : ''
-                              }
-                            >
+                            <span className="text-lg font-bold">
                               {ticket.elapsedMinutes}m{' '}
                               {isCrit
                                 ? `(${t('CRITICAL')})`
@@ -681,10 +681,10 @@ export function KitchenQueueView({
                                 );
                               }}
                               title={isRush ? t('Unrush') : t('Rush')}
-                              className={`min-h-[28px] px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 border transition-colors ${
+                              className={`min-h-[36px] px-2 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 border transition-colors ${
                                 isRush
                                   ? 'bg-orange-500 border-orange-500 text-white'
-                                  : 'bg-white border-zinc-200 text-zinc-600 hover:border-orange-400 hover:text-orange-700'
+                                  : 'bg-black/15 border-transparent hover:bg-black/30'
                               }`}
                             >
                               {isBusy(ticket.id, 'rush') ? (
@@ -697,7 +697,7 @@ export function KitchenQueueView({
                           )}
 
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold ${meta.badgeClass}`}
+                            className={`inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-bold bg-black/15`}
                           >
                             <StatusIcon className="w-3.5 h-3.5" />
                             <span>{t(meta.label)}</span>
@@ -718,7 +718,7 @@ export function KitchenQueueView({
                         </div>
                       )}
 
-                      <div className="px-5 py-3.5 divide-y divide-zinc-100">
+                      <div className="px-4 py-2 divide-y divide-zinc-200">
                         {ticket.items.map((item) => {
                           const st = item.itemStatus ?? 'Sent';
                           const isCancelled = st === 'Cancelled';
@@ -737,11 +737,11 @@ export function KitchenQueueView({
                           return (
                             <div
                               key={item.lineId}
-                              className={`py-2.5 first:pt-0 rounded-lg transition-colors ${
+                              className={`py-2.5 transition-colors ${
                                 isItemReady
-                                  ? 'bg-emerald-50/70 px-2.5 -mx-2.5 my-1'
+                                  ? 'opacity-65'
                                   : isItemCooking
-                                    ? 'bg-amber-50/40 px-2.5 -mx-2.5 my-1'
+                                    ? ''
                                     : ''
                               }`}
                             >
@@ -761,21 +761,21 @@ export function KitchenQueueView({
                                 }`}
                               >
                                 <p
-                                  className={`text-sm font-semibold ${
+                                  className={`text-xl leading-tight font-bold ${
                                     isCancelled
                                       ? 'line-through text-zinc-400'
                                       : 'text-zinc-950'
                                   }`}
                                 >
-                                  <span className="font-mono text-xs text-zinc-500 mr-2 tabular-nums">
+                                  <span className="text-2xl font-bold text-yellow-300 mr-2 tabular-nums">
                                     {item.quantity}x
                                   </span>
                                   {item.name}
                                 </p>
                                 <span
-                                  className={`font-mono text-[11px] font-semibold tabular-nums shrink-0 px-1.5 py-0.5 rounded ${
+                                  className={`text-sm font-semibold tabular-nums shrink-0 px-1.5 py-0.5 rounded ${
                                     isItemReady
-                                      ? 'bg-emerald-900 text-white'
+                                      ? 'bg-brand-900 text-white'
                                       : isItemCooking
                                         ? 'bg-amber-100 text-amber-900'
                                         : isCancelled
@@ -794,7 +794,7 @@ export function KitchenQueueView({
                               </button>
 
                               {item.selectedModifiers.length > 0 && (
-                                <p className="text-xs font-medium text-amber-900 pl-6 mt-0.5">
+                                <p className="text-lg leading-snug font-semibold text-amber-300 pl-9">
                                   {item.selectedModifiers
                                     .map((m) =>
                                       lang === 'km' && m.labelKm
@@ -806,7 +806,7 @@ export function KitchenQueueView({
                               )}
 
                               {item.isAllergy && (
-                                <div className="ml-6 mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold">
+                                <div className="ml-9 mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 text-white text-lg leading-snug font-bold">
                                   <AlertOctagon className="w-3.5 h-3.5 shrink-0" />
                                   <span>
                                     {t('Allergy')}
@@ -816,13 +816,13 @@ export function KitchenQueueView({
                               )}
 
                               {!item.isAllergy && item.notes && (
-                                <p className="text-xs text-amber-800 pl-6 mt-0.5">
+                                <p className="text-lg leading-snug font-semibold text-sky-300 pl-9">
                                   {t('Note:')} {item.notes}
                                 </p>
                               )}
 
                               {item.holdCourse && (
-                                <p className="text-xs text-amber-700 pl-6 mt-0.5 font-medium">
+                                <p className="text-base text-amber-300 pl-9 font-semibold">
                                   {t('Hold course')}
                                 </p>
                               )}
@@ -861,7 +861,7 @@ export function KitchenQueueView({
                                           ),
                                         );
                                       }}
-                                      className="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-semibold inline-flex items-center justify-center gap-1"
+                                      className="flex-1 min-h-[34px] px-2.5 py-1 rounded-lg border border-brand-800 bg-white hover:bg-brand-50 text-brand-900 text-xs font-semibold inline-flex items-center justify-center gap-1"
                                     >
                                       {isBusy(item.lineId, 'reusable') ? (
                                         <Spinner className="w-3.5 h-3.5" />
@@ -887,14 +887,14 @@ export function KitchenQueueView({
                       </div>
                     </div>
 
-                    <div className="px-5 py-4 border-t border-zinc-200 bg-zinc-50/80 flex items-center justify-between gap-2.5 flex-wrap">
+                    <div className="px-4 py-3 border-t border-zinc-200 bg-zinc-50/80 flex items-center justify-between gap-2.5 flex-wrap">
                       <span className="font-mono text-sm font-semibold text-zinc-900 tabular-nums">
                         {ticket.subtotal > 0
                           ? `$${ticket.subtotal.toFixed(2)}`
                           : '—'}
                       </span>
 
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex flex-1 items-center justify-end gap-2 flex-wrap">
                         {ticket.status === 'queued' && canOperateKitchen && (
                           <button
                             type="button"
@@ -904,7 +904,7 @@ export function KitchenQueueView({
                                 onUpdateTicketStatus(ticket.id, 'preparing'),
                               );
                             }}
-                            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-800 transition-colors inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
+                            className="flex-1 min-h-[56px] whitespace-nowrap px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-lg font-bold text-zinc-800 transition-colors inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
                             aria-busy={isBusy(ticket.id, 'preparing')}
                           >
                             {isBusy(ticket.id, 'preparing') && <Spinner />}
@@ -927,7 +927,7 @@ export function KitchenQueueView({
                                   onUpdateTicketStatus(ticket.id, 'ready'),
                                 );
                               }}
-                              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
+                              className="flex-1 min-h-[56px] whitespace-nowrap px-3.5 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-lg font-bold transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
                               aria-busy={isBusy(ticket.id, 'ready')}
                             >
                               {isBusy(ticket.id, 'ready') && <Spinner />}
@@ -954,7 +954,7 @@ export function KitchenQueueView({
                                 onUpdateTicketStatus(ticket.id, 'served'),
                               );
                             }}
-                            className="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
+                            className="flex-1 min-h-[56px] whitespace-nowrap px-4 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 text-white text-lg font-bold transition-colors shadow-xs inline-flex items-center justify-center gap-1.5 disabled:cursor-wait"
                             aria-busy={isBusy(ticket.id, 'served')}
                           >
                             {isBusy(ticket.id, 'served') && <Spinner />}
@@ -1005,10 +1005,10 @@ export function KitchenQueueView({
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-base font-bold text-zinc-950">
+                      <span className="text-base font-bold text-zinc-950">
                         {entry.where} · #{entry.orderNo}
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-zinc-100 font-mono text-[11px] font-semibold text-zinc-700">
+                      <span className="px-2 py-0.5 rounded-md bg-zinc-100 text-[11px] font-semibold text-zinc-700">
                         {entry.stationCode} #{entry.ticketNo}
                       </span>
                     </div>
@@ -1018,7 +1018,7 @@ export function KitchenQueueView({
                   </div>
 
                   <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                    <span className="text-xs text-zinc-500 tabular-nums">
                       {t('Prep {time}', {
                         time: formatPrepDuration(entry.prepSeconds),
                       })}
@@ -1033,7 +1033,7 @@ export function KitchenQueueView({
                             setTabMode('active');
                           });
                         }}
-                        className="min-h-[34px] px-3 py-1.5 rounded-lg border border-emerald-800 bg-white hover:bg-emerald-50 text-emerald-900 text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="min-h-[34px] px-3 py-1.5 rounded-lg border border-brand-800 bg-white hover:bg-brand-50 text-brand-900 text-xs font-semibold inline-flex items-center gap-1.5"
                       >
                         {isBusy(entry.ticketId, 'recall') ? (
                           <Spinner className="w-3.5 h-3.5" />
@@ -1057,12 +1057,12 @@ export function KitchenQueueView({
           role="dialog"
           aria-modal="true"
           aria-label={t('86 Menu Stock')}
-          className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
         >
           <div className="bg-white border border-zinc-200 rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
             <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <Ban className="w-4 h-4 text-emerald-800" />
+                <Ban className="w-4 h-4 text-brand-800" />
                 <h2 className="text-base font-bold text-zinc-950">
                   {t('86 Menu Stock')}
                 </h2>
@@ -1085,7 +1085,7 @@ export function KitchenQueueView({
                   value={stockSearch}
                   onChange={(e) => setStockSearch(e.target.value)}
                   placeholder={t('Search dish or code...')}
-                  className="w-full min-h-[40px] pl-9 pr-3 py-2 text-sm border border-zinc-200 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                  className="w-full min-h-[40px] pl-9 pr-3 py-2 text-sm border border-zinc-200 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-800"
                 />
               </div>
             </div>
@@ -1103,7 +1103,7 @@ export function KitchenQueueView({
                         <p className="text-sm font-semibold text-zinc-950 truncate">
                           {label}
                         </p>
-                        <p className="font-mono text-[11px] text-zinc-500">
+                        <p className="text-[11px] text-zinc-500">
                           {item.sku} · {tv(item.category)}
                           {item.stationCode ? ` · ${item.stationCode}` : ''}
                         </p>
@@ -1134,7 +1134,7 @@ export function KitchenQueueView({
                         className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 ${
                           item.available
                             ? 'border border-red-200 bg-red-50 hover:bg-red-100 text-red-800'
-                            : 'bg-emerald-900 hover:bg-emerald-800 text-white'
+                            : 'bg-brand-900 hover:bg-brand-800 text-white'
                         }`}
                       >
                         {item.available ? (

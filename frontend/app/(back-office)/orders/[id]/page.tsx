@@ -1,14 +1,16 @@
 "use client"
 
 import * as React from "react"
-import { useParams } from "next/navigation"
-import { BellRing, CircleDollarSign, Monitor, ReceiptText, Undo2 } from "lucide-react"
+import { useParams, useRouter } from "next/navigation"
+import { BellRing, CircleDollarSign, Merge, Monitor, ReceiptText, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { EmptyState, KV, LinkButton, MoneyText, Page, PageHeader, Panel, StatusBadge } from "@/components/rms/kit"
+import { MoveItemsDialog } from "@/components/rms/move-items-dialog"
 import { PaymentDialog } from "@/components/rms/pos-dialogs"
 import { api } from "@/lib/api/client"
 import { refreshOrder, serveAll } from "@/lib/api/pos"
+import { can, useSession } from "@/lib/api/session"
 import { act, apiMessage, num, useApi, when } from "@/lib/api/use-api"
 import { calcBill, khr, kitchenStatus, lineGross, paymentStatus, toKhr, usd } from "@/lib/rms/billing"
 import { useRms } from "@/lib/rms/store"
@@ -25,6 +27,8 @@ const EVENT: Record<string, string> = {
   ticket_recalled: "Ticket recalled",
   served: "Served",
   transferred: "Moved to another table",
+  items_moved_out: "Items moved to another order",
+  items_moved_in: "Items added from another order",
   discount_applied: "Discount applied",
   promotions_changed: "Promotions updated",
   customer_attached: "Customer attached",
@@ -62,6 +66,9 @@ async function load(id: string) {
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { orders } = useRms()
+  const { me } = useSession()
+  const router = useRouter()
+  const [move, setMove] = React.useState(false)
   const [pay, setPay] = React.useState(false)
   const { data, loading, reload } = useApi(() => load(id).catch(() => null), [id], null)
   const o = orders.find((x) => x.id === id)
@@ -91,6 +98,11 @@ export default function OrderDetailPage() {
                 <BellRing />
                 {t("Mark")}{" "}{o.type === "DINE_IN" ? t("served") : t("collected")}
               </Button>
+            )}
+            {!closed && o.channel === "POS" && o.type !== "DELIVERY" && tk.paid === 0 && can(me, "orders.transfer") && (
+              <Button variant="outline" onClick={() => setMove(true)}>
+                <Merge />
+                {t("Split or merge")}</Button>
             )}
             {!closed && tk.balance > 0 && (
               <Button onClick={() => setPay(true)}>
@@ -215,6 +227,16 @@ export default function OrderDetailPage() {
           </Panel>
         </div>
       </div>
+      <MoveItemsDialog
+        order={o}
+        open={move}
+        onClose={() => setMove(false)}
+        onDone={(target) => {
+          toast.success(t("Now showing order {0}", { 0: target.no }))
+          if (target.id === o.id) reload()
+          else router.push(`/orders/${target.id}`)
+        }}
+      />
       <PaymentDialog
         orderId={o.id}
         open={pay}

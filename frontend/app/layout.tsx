@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono, Noto_Sans_Khmer } from "next/font/google"
+import localFont from "next/font/local"
 import Script from "next/script"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
@@ -10,9 +10,22 @@ import { APPEARANCE_BOOT } from "@/lib/rms/appearance"
 import { cn } from "@/lib/utils"
 import "./globals.css"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-latin" })
-const khmer = Noto_Sans_Khmer({ subsets: ["khmer"], variable: "--font-khmer" })
-const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
+// Geist and Noto Sans Khmer (SIL Open Font License), kept here so a build needs no internet.
+const geist = localFont({
+  src: "./fonts/geist-latin.woff2",
+  variable: "--font-latin",
+  weight: "100 900",
+})
+const khmer = localFont({
+  src: "./fonts/noto-sans-khmer.woff2",
+  variable: "--font-khmer",
+  weight: "100 900",
+})
+const fontMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
+  variable: "--font-mono",
+  weight: "100 900",
+})
 
 export const metadata: Metadata = {
   title: { default: "Restaurant Management System", template: "%s · RMS" },

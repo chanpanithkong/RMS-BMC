@@ -37,7 +37,7 @@ export function MoneyInput({
     <label className="block">
       <span className="text-xs font-medium text-zinc-600">{label}</span>
       <span
-        className={`mt-1.5 flex items-center gap-2 border border-zinc-300 rounded-xl bg-white px-4 focus-within:border-emerald-800 focus-within:ring-2 focus-within:ring-emerald-800/20 ${
+        className={`mt-1.5 flex items-center gap-2 border border-zinc-300 rounded-xl bg-white px-4 focus-within:border-brand-800 focus-within:ring-2 focus-within:ring-brand-800/20 ${
           large ? 'min-h-[60px]' : 'min-h-[46px]'
         }`}
       >

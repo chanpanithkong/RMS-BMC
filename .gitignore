@@ -42,3 +42,6 @@ next-env.d.ts
 /.claude
 # demo / test credentials
 .demo_credential
+
+# key of the USB print agent
+print_agent.key

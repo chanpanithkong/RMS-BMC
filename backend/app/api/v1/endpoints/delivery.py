@@ -4,9 +4,9 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app.api.v1.endpoints.orders import order_out
 from app.core.dependencies import Ctx, get_ctx, require
@@ -142,10 +142,18 @@ def update_zone(zone_id: uuid.UUID, body: ZonePatch, ctx: Annotated[Ctx, Depends
 
 # ---------------------------------------------------------------- deliveries
 @router.get("/deliveries", summary="Delivery board for the branch")
-def list_deliveries(ctx: DView, status: str | None = None):
+def list_deliveries(ctx: DView, status: str | None = None, with_unpaid: bool = Query(False, description="Also delivered orders whose money isn't recorded yet")):
     stmt = select(Delivery, Order).join(Order, Order.id == Delivery.order_id).where(Delivery.branch_id == ctx.branch_id)
-    stmt = stmt.where(Delivery.status == status) if status else stmt.where(Delivery.status.not_in(("Delivered", "Cancelled")))
+    current = Delivery.status.not_in(("Delivered", "Cancelled"))
+    if with_unpaid:
+        current = or_(current, and_(Delivery.status == "Delivered", Order.order_status == "Open"))
+    stmt = stmt.where(Delivery.status == status if status else current)
     return [svc.delivery_out(ctx, d, o) for d, o in ctx.db.execute(stmt.order_by(Delivery.created_at))]
+
+
+@router.get("/riders", summary="People who can deliver, with their current number of deliveries")
+def riders(ctx: DManage):
+    return svc.riders(ctx)
 
 
 @router.get("/deliveries/mine", summary="Rider view: my active deliveries, with address, phone and amount to collect")

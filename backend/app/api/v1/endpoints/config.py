@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import Range
 from app.core.dependencies import Ctx, require, require_any
 from app.core.exceptions import BusinessRuleError, Conflict, Forbidden, NotFound
 from app.core.security import new_opaque_token, token_digest
-from app.models import (Branch, CashierSession, Device, ExchangeRate, KitchenStation, Order, Payment, PaymentMethod, ReasonCode, Restaurant, Setting, TaxProfile,
+from app.models import (Branch, CashierSession, Device, ExchangeRate, KitchenStation, Order, Payment, PaymentMethod, Printer, ReasonCode, Restaurant, Setting, TaxProfile,
                         TaxProfileRate)
 from app.schemas.common import ORM, Strict
 from app.services.platform import DEFAULT_SETTINGS, audit, get_setting
@@ -181,7 +181,8 @@ class StationIn(Strict):
     name: str = Field(min_length=1, max_length=60)
     warn_minutes: int = Field(10, ge=1, le=120)
     critical_minutes: int = Field(20, ge=2, le=240)
-    backup_printer: str | None = None
+    printer_id: uuid.UUID | None = None
+    print_always: bool = False
 
 
 @router.post("/kitchen-stations", status_code=201, summary="Configure a station (FR-CFG-009); settings or kitchen managers")
@@ -190,6 +191,10 @@ def add_station(body: StationIn, ctx: Annotated[Ctx, Depends(require_any("settin
         raise BusinessRuleError("VALIDATION_ERROR", "Critical must be later than warning.")
     if ctx.db.scalar(select(KitchenStation.id).where(KitchenStation.branch_id == ctx.branch_id, KitchenStation.code == body.code)):
         raise Conflict("STATION_EXISTS", "A station with this code already exists.")
+    if body.printer_id:
+        printer = ctx.db.get(Printer, body.printer_id)
+        if printer is None or printer.branch_id != ctx.branch_id:
+            raise NotFound("Printer")
     s = KitchenStation(branch_id=ctx.branch_id, **body.model_dump())
     ctx.db.add(s)
     ctx.db.flush()

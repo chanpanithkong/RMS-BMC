@@ -29,7 +29,7 @@ export function AppearanceMenu() {
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="icon" className="relative" aria-label={t("Appearance")} />}>
+      <PopoverTrigger render={<Button variant="ghost" size="icon" className="relative h-10 w-10 rounded-full border border-border bg-card shadow-[0_1px_2px_0_rgb(0_0_0/0.04)]" aria-label={t("Appearance")} />}>
         <Palette />
         <span
           aria-hidden

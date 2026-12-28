@@ -1,7 +1,8 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -28,7 +29,9 @@ class StationOut(ORM):
     name: str
     warn_minutes: int
     critical_minutes: int
-    backup_printer: str | None
+    printer_id: uuid.UUID | None
+    print_always: bool
+    screen_seen_at: datetime | None
     is_active: bool
 
 
@@ -270,7 +273,7 @@ def seat(table_id: uuid.UUID, body: SeatIn, ctx: TOperate):
 
     upcoming = upcoming_for_table(ctx, t.id, int(rsv_settings(ctx)["walkin_warning_minutes"]))
     if upcoming and not body.override_reservation:
-        raise Conflict("TABLE_RESERVED_SOON", f"Table {t.table_code} is reserved for {upcoming.guest_name} at {upcoming.reserved_at.isoformat()}.",
+        raise Conflict("TABLE_RESERVED_SOON", f"Table {t.table_code} is reserved for {upcoming.guest_name} at {upcoming.reserved_at.astimezone(ZoneInfo(ctx.branch.timezone)):%H:%M}.",
                        reservation_id=str(upcoming.id))
     osvc.set_table_state(ctx, t, "Seated")
     t.guest_count, t.server_user_id, t.seated_at = body.guest_count, ctx.user_id, utcnow()

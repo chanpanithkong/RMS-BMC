@@ -29,12 +29,12 @@ export function BillSlip({ doc }: { doc: BillDocumentSummary }) {
           {doc.branch.nameEn}
         </p>
         {doc.branch.address && (
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-[11px] text-zinc-500">
             {doc.branch.address}
           </p>
         )}
         {doc.branch.phone && (
-          <p className="text-[10px] text-zinc-500">
+          <p className="text-[11px] text-zinc-500">
             Tel: {doc.branch.phone}
           </p>
         )}
@@ -96,7 +96,7 @@ export function BillSlip({ doc }: { doc: BillDocumentSummary }) {
               </span>
             </div>
             {ln.modifiers.length > 0 && (
-              <p className="text-[10px] text-zinc-500 pl-3">
+              <p className="text-[11px] text-zinc-500 pl-3">
                 + {ln.modifiers.join(', ')}
               </p>
             )}
@@ -142,7 +142,7 @@ export function BillSlip({ doc }: { doc: BillDocumentSummary }) {
           </span>
         </div>
         {doc.khrRate && (
-          <div className="flex justify-between text-[10px] text-zinc-600">
+          <div className="flex justify-between text-[11px] text-zinc-600">
             <span>KHR ($1 = {money(doc.khrRate, 'KHR')})</span>
             <span>
               {money(roundKhr(doc.totals.total * doc.khrRate), 'KHR')}

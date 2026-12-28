@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import accounting, analytics, auth, branches, channels, config, credit, delivery, grabfood, loyalty, online, front, inventory, kitchen_tables, menu, money, operations, orders, platform, promotions, purchasing, recipes_stock, reports_ws, staff_expenses, users
+from app.api.v1.endpoints import accounting, analytics, auth, branches, channels, config, credit, delivery, grabfood, loyalty, online, front, printing, inventory, kitchen_tables, menu, money, operations, orders, platform, promotions, purchasing, recipes_stock, reports_ws, staff_expenses, users
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -17,6 +17,7 @@ api_router.include_router(money.bills)
 api_router.include_router(money.cash)
 api_router.include_router(inventory.router)
 api_router.include_router(config.router)
+api_router.include_router(printing.router)
 api_router.include_router(reports_ws.router)
 api_router.include_router(reports_ws.ws_router)
 api_router.include_router(front.customers)

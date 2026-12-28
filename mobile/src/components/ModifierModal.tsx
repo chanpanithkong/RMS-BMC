@@ -175,7 +175,7 @@ export function ModifierModal({
               />
             )}
             <div className="min-w-0">
-              <p className="text-xs text-zinc-500 font-mono tabular-nums">
+              <p className="text-xs text-zinc-500 tabular-nums">
                 {item.sku} ·{' '}
                 {lang === 'km' && item.categoryKm
                   ? item.categoryKm
@@ -225,17 +225,17 @@ export function ModifierModal({
                       onClick={() => setSelectedVariant(variant)}
                       className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
                         isSelected
-                          ? 'border-emerald-800 bg-emerald-50/70 text-emerald-950'
+                          ? 'border-brand-800 bg-brand-50/70 text-brand-950'
                           : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400'
                       }`}
                     >
                       <span className="text-sm font-medium flex items-center gap-2 truncate">
                         {isSelected && (
-                          <Check className="w-4 h-4 text-emerald-800 shrink-0" />
+                          <Check className="w-4 h-4 text-brand-800 shrink-0" />
                         )}
                         <span className="truncate">{vLabel}</span>
                       </span>
-                      <span className="font-mono text-xs text-zinc-700 tabular-nums shrink-0">
+                      <span className="text-xs text-zinc-700 tabular-nums shrink-0">
                         ${variant.price.toFixed(2)}
                       </span>
                     </button>
@@ -290,18 +290,18 @@ export function ModifierModal({
                             }
                             className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
                               isSelected
-                                ? 'border-emerald-800 bg-emerald-50/70 text-emerald-950'
+                                ? 'border-brand-800 bg-brand-50/70 text-brand-950'
                                 : 'border-zinc-200 bg-white text-zinc-800 hover:border-zinc-400'
                             }`}
                           >
                             <span className="text-sm font-medium flex items-center gap-2 truncate">
                               {isSelected && (
-                                <Check className="w-4 h-4 text-emerald-800 shrink-0" />
+                                <Check className="w-4 h-4 text-brand-800 shrink-0" />
                               )}
                               <span className="truncate">{oLabel}</span>
                             </span>
                             {opt.priceDelta !== 0 && (
-                              <span className="font-mono text-xs text-zinc-600 tabular-nums shrink-0">
+                              <span className="text-xs text-zinc-600 tabular-nums shrink-0">
                                 {opt.priceDelta > 0 ? '+' : '-'}$
                                 {Math.abs(opt.priceDelta).toFixed(2)}
                               </span>
@@ -329,7 +329,7 @@ export function ModifierModal({
                     onClick={() => setSeatNumber(seat)}
                     className={`min-w-[44px] min-h-[44px] px-3 rounded-xl border font-mono text-sm font-medium tabular-nums transition-colors ${
                       seatNumber === seat
-                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        ? 'border-brand-900 bg-brand-900 text-white'
                         : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
                     }`}
                   >
@@ -351,7 +351,7 @@ export function ModifierModal({
                     onClick={() => setCourse(c)}
                     className={`min-h-[44px] px-3 rounded-xl border text-sm font-medium transition-colors whitespace-nowrap ${
                       course === c
-                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        ? 'border-brand-900 bg-brand-900 text-white'
                         : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
                     }`}
                   >
@@ -392,7 +392,7 @@ export function ModifierModal({
               placeholder={t(
                 'Allergies, pacing instructions, or plating notes...',
               )}
-              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-zinc-300 rounded-xl bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-800 focus:border-emerald-800"
+              className="w-full min-h-[44px] px-3.5 py-2 text-sm border border-zinc-300 rounded-xl bg-white text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand-800 focus:border-brand-800"
             />
             <div className="flex flex-wrap gap-2 mt-2.5">
               {QUICK_NOTES.map((preset) => {
@@ -422,7 +422,7 @@ export function ModifierModal({
             >
               <Minus className="w-4 h-4" />
             </button>
-            <span className="w-10 text-center font-mono text-base font-semibold text-zinc-900 tabular-nums">
+            <span className="w-10 text-center text-base font-semibold text-zinc-900 tabular-nums">
               {quantity}
             </span>
             <button
@@ -439,7 +439,7 @@ export function ModifierModal({
             type="button"
             disabled={Boolean(missingRequiredGroup)}
             onClick={handleConfirm}
-            className="min-h-[48px] px-6 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-zinc-300 active:scale-[0.99] text-white text-sm font-semibold transition-all flex items-center gap-3 whitespace-nowrap"
+            className="min-h-[48px] px-6 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-zinc-300 active:scale-[0.99] text-white text-sm font-semibold transition-all flex items-center gap-3 whitespace-nowrap"
           >
             <span>
               {missingRequiredGroup

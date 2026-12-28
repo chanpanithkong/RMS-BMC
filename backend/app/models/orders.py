@@ -64,6 +64,7 @@ class Order(IdMixin, TimestampMixin, VersionMixin, Base):
     completed_at: Mapped[datetime | None]
     cancelled_at: Mapped[datetime | None]
     cancel_reason: Mapped[str | None] = mapped_column(Text)
+    merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"))  # its items continue on that order (FR-ORD-011)
 
     items: Mapped[list["OrderItem"]] = relationship(lazy="selectin", order_by="OrderItem.created_at", back_populates="order")
 
@@ -107,6 +108,8 @@ class OrderItem(IdMixin, TimestampMixin, VersionMixin, Base):
     # Combo meals (FR-MENU-005): the combo is a $0 header line; each chosen item is a child line carrying its share of the combo price.
     parent_item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("order_items.id"), index=True)
     combo_slot_name: Mapped[str | None] = mapped_column(String(60))
+    # A line taken off another one when an order is split: the parts share the ingredients posted for the first line.
+    split_from_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("order_items.id"), index=True)
     line_gross: Mapped[Decimal] = mapped_column(default=Decimal("0"))
     line_discount: Mapped[Decimal] = mapped_column(default=Decimal("0"))
     line_net: Mapped[Decimal] = mapped_column(default=Decimal("0"))
@@ -177,6 +180,28 @@ class KitchenTicket(IdMixin, Base):
     bumped_at: Mapped[datetime | None]
 
     items: Mapped[list["KitchenTicketItem"]] = relationship(lazy="selectin")
+
+
+class PrintJob(IdMixin, Base):
+    __tablename__ = "print_jobs"
+    __table_args__ = (
+        CheckConstraint(check_in("kind", ("Ticket", "Void", "Move", "Reprint", "Test")), name="kind"),
+        CheckConstraint(check_in("status", ("Queued", "Done", "Failed")), name="status"),
+        Index("ix_print_jobs_queued", "printer_id", "next_attempt_at", postgresql_where=text("status = 'Queued'")),
+        Index("ix_print_jobs_recent", "branch_id", "created_at"),
+    )
+    branch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("branches.id"))
+    printer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("printers.id"))
+    ticket_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("kitchen_tickets.id"))
+    kind: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(120))
+    content: Mapped[dict]
+    status: Mapped[str] = mapped_column(String(10), default="Queued")
+    attempts: Mapped[int] = mapped_column(SmallInteger, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    done_at: Mapped[datetime | None]
 
 
 class KitchenTicketItem(Base):

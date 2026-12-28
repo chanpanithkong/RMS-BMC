@@ -1,19 +1,19 @@
 """Recipes and food cost (RCP) and advanced inventory: counts, transfers, batches, menu-item wastage (INV)."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query
 from pydantic import Field
 from sqlalchemy import select
 
-from app.core.dependencies import Ctx, require
+from app.core.dependencies import Ctx, require, require_any
 from app.core.exceptions import NotFound
-from app.models import Recipe, RecipeVersion, StockCount, StockTransfer
+from app.models import Ingredient, InventoryLocation, ProductionBatch, Recipe, RecipeVersion, StockCount, StockTransfer
 from app.schemas.common import Strict
 from app.services import recipes as svc
-from app.services.platform import get_setting
+from app.services.platform import get_setting, idempotent
 
 recipes = APIRouter(prefix="/recipes", tags=["recipes"])
 stock = APIRouter(prefix="/inventory", tags=["inventory"])
@@ -32,10 +32,11 @@ class LineIn(Strict):
 class RecipeIn(Strict):
     variant_id: uuid.UUID | None = None
     modifier_id: uuid.UUID | None = None
+    ingredient_id: uuid.UUID | None = Field(None, description="A prepared item, e.g. a sauce, that other recipes use (FR-RCP-002)")
 
 
 class VersionIn(Strict):
-    yield_qty: Decimal = Field(Decimal("1"), gt=0, description="Portions this recipe makes")
+    yield_qty: Decimal = Field(Decimal("1"), gt=0, description="Portions this recipe makes; for a prepared item, the quantity in its stock unit")
     method_text: str | None = None
     lines: list[LineIn] = Field(min_length=1)
 
@@ -59,7 +60,7 @@ def version_out(v: RecipeVersion) -> dict:
 
 def recipe_out(ctx: Ctx, r: Recipe) -> dict:
     active = svc.active_version(ctx.db, r.id)
-    return {"id": r.id, "name": r.name, "variant_id": r.variant_id, "modifier_id": r.modifier_id, "active_version_id": active.id if active else None,
+    return {"id": r.id, "name": r.name, "variant_id": r.variant_id, "modifier_id": r.modifier_id, "ingredient_id": r.ingredient_id, "active_version_id": active.id if active else None,
             "versions": [version_out(v) for v in r.versions]}
 
 
@@ -75,9 +76,9 @@ def list_recipes(ctx: RView):
     return [recipe_out(ctx, r) for r in ctx.db.scalars(select(Recipe).order_by(Recipe.name))]
 
 
-@recipes.post("", status_code=201, summary="Create the recipe for a menu item variant or a modifier")
+@recipes.post("", status_code=201, summary="Create the recipe for a menu item variant, a modifier or a prepared item")
 def create(body: RecipeIn, ctx: RManage):
-    return recipe_out(ctx, svc.create_recipe(ctx, body.variant_id, body.modifier_id))
+    return recipe_out(ctx, svc.create_recipe(ctx, body.variant_id, body.modifier_id, body.ingredient_id))
 
 
 @recipes.get("/unmapped-items", summary="Items sold without a recipe in effect (FR-RCP-010)")
@@ -114,6 +115,48 @@ def version_cost(version_id: uuid.UUID, ctx: RView):
 @recipes.get("/{recipe_id}/cost", summary="Food cost % and gross margin of the version in effect (FR-RCP-007/008)")
 def cost(recipe_id: uuid.UUID, ctx: RView):
     return svc.food_cost(ctx, svc.get_recipe(ctx, recipe_id))
+
+
+# ---------------------------------------------------------------- production of prepared items (FR-RCP-012)
+Produce = Annotated[Ctx, Depends(require_any("inventory.manage", "kitchen.manage"))]
+
+
+class ProductionIn(Strict):
+    recipe_id: uuid.UUID
+    batches: Decimal = Field(Decimal("1"), gt=0, le=1000, description="How many times the recipe was made")
+    quantity: Decimal | None = Field(None, gt=0, description="What was really made, in the stock unit. Default: the recipe's yield")
+    location_id: uuid.UUID | None = None
+    expiry_date: date | None = None
+    note: str | None = Field(None, max_length=300)
+
+
+class UndoIn(Strict):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+def production_out(ctx: Ctx, b: ProductionBatch) -> dict:
+    ing = ctx.db.get(Ingredient, b.ingredient_id)
+    return {"id": b.id, "batch_no": b.batch_no, "business_date": b.business_date, "ingredient_id": ing.id, "item": ing.name_en, "unit": ing.stock_uom.code,
+            "expected_quantity": b.expected_quantity, "quantity": b.quantity, "total_cost": b.total_cost, "unit_cost": b.total_cost / b.quantity,
+            "location": ctx.db.get(InventoryLocation, b.location_id).name, "expiry_date": b.expiry_date, "note": b.note, "produced_at": b.produced_at, "undone": b.undone_at is not None}
+
+
+@stock.get("/production", summary="Batches of prepared items made in this branch, newest first")
+def production(ctx: Annotated[Ctx, Depends(require_any("inventory.view", "kitchen.manage"))]):
+    return [production_out(ctx, b) for b in ctx.db.scalars(select(ProductionBatch).where(ProductionBatch.branch_id == ctx.branch_id).order_by(ProductionBatch.produced_at.desc()).limit(200))]
+
+
+@stock.post("/production", status_code=201, summary="Record a batch: ingredients go out, the prepared item comes in at their cost")
+def produce(body: ProductionIn, ctx: Produce, idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None):
+    def run():
+        return production_out(ctx, svc.produce(ctx, svc.get_recipe(ctx, body.recipe_id), body.batches, body.quantity, body.location_id, body.expiry_date, body.note))
+
+    return idempotent(ctx.db, f"production:{ctx.branch_id}", idempotency_key, body.model_dump(), run)
+
+
+@stock.post("/production/{batch_id}/undo", summary="Undo a batch recorded by mistake")
+def undo_production(batch_id: uuid.UUID, body: UndoIn, ctx: Produce):
+    return production_out(ctx, svc.undo_production(ctx, batch_id, body.reason))
 
 
 # ---------------------------------------------------------------- advanced inventory

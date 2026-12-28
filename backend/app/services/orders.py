@@ -12,6 +12,7 @@ from app.core.realtime import emit
 from app.models import (Bill, KitchenStation, KitchenTicket, KitchenTicketItem, MenuItem, Modifier, Order, OrderDiscount, OrderEvent, OrderItem, OrderItemModifier,
                         RestaurantTable, TaxProfileRate)
 from app.services import menu as menu_svc
+from app.services import printing
 from app.services.platform import audit, consume_approval, get_setting, next_number, notify_users
 from app.services.pricing import ChargeRule, LineInput, calculate, discount_amount
 from app.utils.money import ZERO
@@ -184,8 +185,7 @@ def maybe_complete(ctx: Ctx, order: Order) -> None:
         loyalty.earn(ctx, order)  # FR-PROMO-011: points on completion, once
         if order.table_id:
             table = ctx.db.get(RestaurantTable, order.table_id, with_for_update=True)
-            others = ctx.db.scalar(select(func.count()).select_from(Order).where(Order.table_id == table.id, Order.order_status == "Open", Order.id != order.id))
-            if not others:
+            if not table_has_other_orders(ctx, order):
                 set_table_state(ctx, table, "Cleaning", force=True)
         emit(ctx.db, f"branch:{ctx.branch_id}", "order.completed", {"order_id": str(order.id), "order_no": order.order_no})
 
@@ -214,6 +214,12 @@ def cancel_empty_orders(ctx: Ctx, table: RestaurantTable) -> list[Order]:
         log_event(ctx, order, "cancelled", {"reason": reason})
         audit(ctx.db, ctx, "order.cancel", "Order", order.id, before={"status": "Draft"}, after={"status": "Cancelled"}, reason=reason)
     return empty
+
+
+def table_has_other_orders(ctx: Ctx, order: Order) -> bool:
+    """Another order with items is still open at this order's table (separate bills), so the table can't be cleared yet."""
+    others = ctx.db.scalars(select(Order).where(Order.table_id == order.table_id, Order.order_status.in_(("Draft", "Open")), Order.id != order.id)).all()
+    return any(o.order_status == "Open" or live_items(o) for o in others)
 
 
 def set_table_state(ctx: Ctx, table: RestaurantTable, new: str, force: bool = False) -> None:
@@ -517,6 +523,8 @@ def _void_line(ctx: Ctx, order: Order, item: OrderItem, reason: str, approver) -
         if item.station_code:
             emit(db, f"station:{ctx.branch_id}:{item.station_code}", "kitchen.item.cancelled", {"order_item_id": str(item.id), "order_no": order.order_no,
                                                                                                "prepared": void_type == "AfterPreparation"})
+            if status != "Served":
+                printing.on_change(ctx, order, [item], "Void", printing.VOID)
     return void_type
 
 
@@ -529,6 +537,7 @@ def cancel_order(ctx: Ctx, order: Order, reason: str, approval_id: uuid.UUID | N
     approver = consume_approval(ctx, approval_id, "void", sum((i.line_net for i in prepared), ZERO), order.id) if prepared else None
     if any(i.item_status == "Sent" for i in live_items(order)):
         ctx.require("orders.cancel")
+    printing.on_change(ctx, order, [i for i in live_items(order) if i.item_status in ACTIVE_KITCHEN + ("Ready",)], "Void", printing.VOID)
     for i in live_items(order):
         was = i.item_status
         i.void_type = None if was == "Pending" else ("BeforePreparation" if was == "Sent" else "AfterPreparation")
@@ -551,7 +560,7 @@ def cancel_order(ctx: Ctx, order: Order, reason: str, approval_id: uuid.UUID | N
         delivery.on_order_cancelled(ctx, order)
     db.flush()
     recalc(ctx, order)
-    if order.table_id:
+    if order.table_id and not table_has_other_orders(ctx, order):
         table = db.get(RestaurantTable, order.table_id, with_for_update=True)
         set_table_state(ctx, table, "Cleaning", force=True)
     log_event(ctx, order, "cancelled", {"reason": reason})
@@ -639,11 +648,13 @@ def transfer(ctx: Ctx, order: Order, table_id: uuid.UUID) -> None:
     target.service_state, target.guest_count = source.service_state if source else "Seated", (source.guest_count if source else order.guest_count or 1)
     target.server_user_id, target.seated_at = (source.server_user_id, source.seated_at) if source else (ctx.user_id, utcnow())
     emit(db, f"tables:{ctx.branch_id}", "table.state", {"table_id": str(target.id), "to": target.service_state})
+    stays = bool(source) and table_has_other_orders(ctx, order)
     order.table_id = target.id
     db.flush()  # moved first, so closing the old table doesn't cancel it when it is still empty
-    if source:
+    if source and not stays:
         set_table_state(ctx, source, "Cleaning", force=True)
     assert order.grand_total == total_before  # BR-032
+    printing.on_change(ctx, order, [i for i in live_items(order) if i.item_status in ACTIVE_KITCHEN + ("Ready",)], "Move", printing.MOVED)
     log_event(ctx, order, "transferred", {"from": source.table_code if source else None, "to": target.table_code})
     audit(db, ctx, "order.transfer", "Order", order.id, before={"table": source.table_code if source else None}, after={"table": target.table_code})
 

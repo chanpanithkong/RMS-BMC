@@ -28,6 +28,8 @@ const TXN_LABEL: Record<string, string> = {
   TRANSFER_IN: "Transfer in",
   TRANSFER_OUT: "Transfer out",
   REVERSAL: "Reversal",
+  PRODUCTION_OUT: "Made into prepared item",
+  PRODUCTION_IN: "Batch made",
 }
 
 /** Everything the inventory screen reads, in one round of requests. */
@@ -434,7 +436,7 @@ function StockPage() {
               label: t("Post reversal"),
               icon: Undo2,
               destructive: true,
-              hidden: () => !manage || m.txn_type === "REVERSAL" || m.txn_type === "SALE_CONSUMPTION" || !!m.reverses_txn_id,
+              hidden: () => !manage || m.txn_type === "REVERSAL" || m.txn_type === "SALE_CONSUMPTION" || m.txn_type.startsWith("PRODUCTION") || !!m.reverses_txn_id,
               onClick: () =>
                 confirmAction({
                   title: t("Reverse this transaction?"),

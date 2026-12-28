@@ -169,6 +169,8 @@ def build(ctx: Ctx, start: date, end: date) -> list[dict]:
                                                  func.sum(InventoryTransaction.total_cost)).where(InventoryTransaction.branch_id == b,
                                                                                                    InventoryTransaction.business_date.between(start, end))
                                           .group_by(InventoryTransaction.business_date, InventoryTransaction.txn_type, InventoryTransaction.source_type)):
+            if t.startswith("PRODUCTION"):
+                continue  # ingredients became a prepared item: still the same stock value
             if t in ("TRANSFER_IN", "TRANSFER_OUT"):
                 if src != "InterBranchTransfer":
                     continue  # moves between this branch's own locations net to zero

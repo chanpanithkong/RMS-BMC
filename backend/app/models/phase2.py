@@ -199,10 +199,11 @@ class ExpenseAttachment(IdMixin, Base):
 # ---------------------------------------------------------------- recipes (RCP)
 class Recipe(IdMixin, TimestampMixin, Base):
     __tablename__ = "recipes"
-    __table_args__ = (CheckConstraint("(variant_id IS NOT NULL)::int + (modifier_id IS NOT NULL)::int = 1", name="exactly_one_target"),
-                      UniqueConstraint("variant_id"), UniqueConstraint("modifier_id"))
+    __table_args__ = (CheckConstraint("(variant_id IS NOT NULL)::int + (modifier_id IS NOT NULL)::int + (ingredient_id IS NOT NULL)::int = 1", name="exactly_one_target"),
+                      UniqueConstraint("variant_id"), UniqueConstraint("modifier_id"), UniqueConstraint("ingredient_id"))
     variant_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("menu_item_variants.id"))
     modifier_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("modifiers.id"))
+    ingredient_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("ingredients.id"))  # a prepared item, e.g. a sauce; yield is in its stock unit (FR-RCP-002)
     name: Mapped[str] = mapped_column(String(150))
     versions: Mapped[list["RecipeVersion"]] = relationship(lazy="selectin", order_by="RecipeVersion.version_no")
 
@@ -238,6 +239,27 @@ class RecipeIngredient(IdMixin, Base):
     uom_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("units_of_measure.id"))
     prep_loss_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"))
     cook_loss_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("0"))
+
+
+class ProductionBatch(IdMixin, Base):
+    """A batch of a prepared item made in the kitchen (FR-RCP-012)."""
+
+    __tablename__ = "production_batches"
+    __table_args__ = (UniqueConstraint("branch_id", "batch_no"), CheckConstraint("quantity > 0", name="quantity"), Index("ix_production_batches_recent", "branch_id", "produced_at"))
+    branch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("branches.id"))
+    batch_no: Mapped[str] = mapped_column(String(24))
+    business_date: Mapped[date] = mapped_column(Date)
+    ingredient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ingredients.id"))
+    version_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("recipe_versions.id"))
+    location_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("inventory_locations.id"))
+    expected_quantity: Mapped[Decimal] = mapped_column(Qty)
+    quantity: Mapped[Decimal] = mapped_column(Qty)
+    total_cost: Mapped[Decimal]
+    expiry_date: Mapped[date | None] = mapped_column(Date)
+    note: Mapped[str | None] = mapped_column(Text)
+    produced_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    produced_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    undone_at: Mapped[datetime | None]
 
 
 # ---------------------------------------------------------------- inventory documents (INV advanced)

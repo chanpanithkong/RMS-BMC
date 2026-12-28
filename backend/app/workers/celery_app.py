@@ -29,6 +29,7 @@ celery.conf.beat_schedule = {
     "reservation-holds": {"task": "app.workers.celery_app.process_reservation_holds", "schedule": 300.0},
     "loyalty-expiry": {"task": "app.workers.celery_app.expire_loyalty_points", "schedule": 3600.0},
     "khqr-payments": {"task": "app.workers.celery_app.poll_khqr_payments", "schedule": 10.0},
+    "kitchen-printing": {"task": "app.workers.celery_app.print_kitchen_tickets", "schedule": 3.0, "options": {"expires": 3}},
     "sms-delivery": {"task": "app.workers.celery_app.deliver_sms", "schedule": 10.0},
     "reservation-reminders": {"task": "app.workers.celery_app.reservation_reminders", "schedule": 300.0},
     "analytics-refresh": {"task": "app.workers.celery_app.refresh_analytics", "schedule": 900.0},
@@ -282,6 +283,15 @@ def poll_telegram_updates() -> int:
         except TelegramError as e:  # tried again in 10 seconds
             log.warning("telegram updates: %s", e)
             return 0
+
+
+@celery.task
+def print_kitchen_tickets() -> int:
+    """Tickets for stations that print, and the waiting jobs of network printers (FR-KDS-012)."""
+    from app.services.printing import run
+
+    with session_factory()() as db:
+        return run(db)
 
 
 @celery.task

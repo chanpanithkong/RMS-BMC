@@ -6,8 +6,6 @@ worker. Every rebuild replaces the day's rows, so it is safe to run again. Figur
 item and category sales from finalised bills (RPT-03/04), hours and employees from completed orders (RPT-05/09),
 payments by method (RPT-07), ingredient use from recipe consumption at weighted average cost (RPT-16).
 """
-import csv
-import io
 import uuid
 from collections import defaultdict
 from datetime import date, datetime, timedelta
@@ -186,6 +184,8 @@ def create_job(ctx: Ctx, report_id: str, params: dict) -> ReportJob:
         raise NotFound("Report")
     if not any(ctx.can(p) for p in reports[report_id][1]):
         raise Forbidden(f"You don't have access to {reports[report_id][0]}.", code="REPORT_FORBIDDEN")
+    if params.get("format", "csv") not in ("csv", "xlsx", "pdf"):
+        raise BusinessRuleError("FORMAT_NOT_AVAILABLE", "Choose csv, xlsx or pdf.")
     try:
         parsed = {k: date.fromisoformat(v) if isinstance(v, str) else v for k, v in params.items() if k in ("date_from", "date_to")}
     except ValueError:
@@ -208,19 +208,6 @@ def job_out(j: ReportJob) -> dict:
             "download": f"/api/v1/report-jobs/{j.id}/download" if j.status == "Done" and j.expires_at and j.expires_at > utcnow() else None}
 
 
-def _to_csv(data: dict) -> str:
-    data = jsonable_encoder(data)
-    buf = io.StringIO()
-    rows = data["rows"]
-    if rows:
-        keys = list(dict.fromkeys(k for r in rows for k in r.keys()))
-        w = csv.DictWriter(buf, fieldnames=keys)
-        w.writeheader()
-        w.writerows(rows)
-    buf.write(f"\n# {data['name']} {data['from']}..{data['to']} branch {data['branch']} generated {data['generated_at']} by {data['generated_by']}. {data['note']}\n")
-    return "﻿" + buf.getvalue()
-
-
 def run_job(db: Session, job: ReportJob) -> None:
     """Runs as the requester, with their permissions as they are now (a revoked permission stops the job)."""
     from app.core.dependencies import load_permissions
@@ -234,10 +221,13 @@ def run_job(db: Session, job: ReportJob) -> None:
     ctx = Ctx(db=db, user=user, session_id=uuid.UUID(int=0), branch=branch, permissions=perms, roles={r.code for r in user.roles}, _limits=limits)
     p = job.params
     data = reports.run(ctx, job.report_id, date.fromisoformat(p["date_from"]), date.fromisoformat(p["date_to"]),
-                       {k: v for k, v in p.items() if k not in ("date_from", "date_to", "schedule_id")})
+                       {k: v for k, v in p.items() if k not in ("date_from", "date_to", "schedule_id", "format")})
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"{job.id}.csv"
-    (REPORT_DIR / name).write_text(_to_csv(data), encoding="utf-8")
+    from app.services import report_files
+
+    fmt = p.get("format", "csv")
+    name = f"{job.id}.{fmt}"
+    (REPORT_DIR / name).write_bytes(report_files.render(db, data, fmt, "km" if user.preferred_language == "km" else "en", branch))
     job.rows, job.file_name = len(data["rows"]), name
 
 

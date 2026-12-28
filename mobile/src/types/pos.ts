@@ -1,4 +1,10 @@
-export type AppView = 'floor' | 'order' | 'kitchen';
+export type AppView =
+  | 'floor'
+  | 'order'
+  | 'kitchen'
+  | 'door'
+  | 'delivery'
+  | 'drawer';
 
 export type DiningZone = string;
 
@@ -90,6 +96,8 @@ export interface MenuItem {
 
 export interface OrderLineItem {
   lineId: string;
+  /** Set on the parts of a combo: the combo line they belong to. */
+  parentLineId?: string | null;
   menuItemId: string;
   variantId?: string;
   variantName?: string;
@@ -164,6 +172,10 @@ export interface DiningTable {
   number: string;
   zone: DiningZone;
   diningAreaId?: string;
+  shape?: 'square' | 'round' | 'rect';
+  /** Place in the room, in percent of the back office's floor plan; empty until arranged. */
+  layoutX?: number | null;
+  layoutY?: number | null;
   capacity: number;
   guests: number;
   status: TableStatus;
@@ -217,6 +229,7 @@ export interface BillSummary {
   discountTotal: number;
   serviceChargeTotal: number;
   taxTotal: number;
+  deliveryFee: number;
   total: number;
   paidTotal: number;
   balance: number;
@@ -324,6 +337,69 @@ export interface PaymentResultSummary {
   billBalance?: number;
 }
 
+export interface ReservationCard {
+  id: string;
+  guestName: string;
+  phone: string | null;
+  reservedAt: string;
+  partySize: number;
+  status: string;
+  notes: string | null;
+  tableIds: string[];
+}
+
+export interface WaitingParty {
+  id: string;
+  name: string;
+  size: number;
+  phone: string | null;
+  quotedMinutes: number | null;
+  waitedMinutes: number;
+  status: string;
+}
+
+export interface DeliveryCard {
+  id: string;
+  orderId: string;
+  orderNo: string;
+  status:
+    | 'PendingAssignment'
+    | 'Assigned'
+    | 'OutForDelivery'
+    | 'Delivered'
+    | 'Failed'
+    | 'Cancelled';
+  customerName: string | null;
+  phone: string;
+  address: string;
+  landmark: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  riderName: string | null;
+  scheduledAt: string | null;
+  outAt: string | null;
+  failureReason: string | null;
+  recipientName: string | null;
+  orderTotal: number;
+  amountDue: number;
+  kitchenStatus: string;
+}
+
+export interface RiderOption {
+  id: string;
+  name: string;
+  active: number;
+}
+
+export interface CashMovementLine {
+  id: string;
+  kind: 'PaidIn' | 'PaidOut' | 'Drop';
+  currency: string;
+  amount: number;
+  reason: string;
+  createdAt: string;
+}
+
 export interface CashierSessionSummary {
   id: string;
   userId: string;
@@ -333,6 +409,7 @@ export interface CashierSessionSummary {
   closedAt?: string | null;
   userName?: string | null;
   floats: Record<string, number>;
+  movements: CashMovementLine[];
   results?: {
     currency: string;
     expected: string | number;

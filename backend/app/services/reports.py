@@ -86,7 +86,8 @@ def payments_by_method(ctx: Ctx, start: date, end: date) -> list[dict]:
 
 def order_counts(ctx: Ctx, start: date, end: date, net_sales: Decimal | None) -> dict:
     db = ctx.db
-    rows = dict(db.execute(select(Order.order_status, func.count()).where(Order.branch_id == ctx.branch_id, Order.business_date.between(start, end)).group_by(Order.order_status)).all())
+    rows = dict(db.execute(select(Order.order_status, func.count()).where(Order.branch_id == ctx.branch_id, Order.business_date.between(start, end),
+                                                                          Order.merged_into_id.is_(None)).group_by(Order.order_status)).all())
     received = sum(v for k, v in rows.items() if k != "Draft")
     completed = rows.get("Completed", 0)
     out = {"received": received, "completed": completed, "cancelled": rows.get("Cancelled", 0), "open": rows.get("Open", 0)}
@@ -250,7 +251,8 @@ def run(ctx: Ctx, report_id: str, date_from: date | None, date_to: date | None, 
         rows = [{"charge_type": t, "name": n, "rate": r, "order_type": ot, "base": q(b), "amount": q(a)} for t, n, r, ot, b, a in data]
         summary = {"basis": "As configured in tax profiles; seeded rates are illustrative and unverified (V-01)."}
     elif report_id in ("RPT-17", "RPT-18"):
-        data = db.execute(select(StockBalance, Ingredient, InventoryLocation).join(Ingredient).join(InventoryLocation).where(StockBalance.branch_id == ctx.branch_id)
+        data = db.execute(select(StockBalance, Ingredient, InventoryLocation).join(Ingredient, Ingredient.id == StockBalance.ingredient_id)
+                          .join(InventoryLocation, InventoryLocation.id == StockBalance.location_id).where(StockBalance.branch_id == ctx.branch_id)
                           .order_by(Ingredient.code)).all()
         rows = [{"ingredient": i.name_en, "code": i.code, "location": loc.name, "on_hand": b.quantity, "unit": i.stock_uom.code, "avg_cost": b.avg_cost,
                  "value": q(max(b.quantity, ZERO) * b.avg_cost), "reorder_level": i.reorder_level, "suggested_order": i.reorder_qty}

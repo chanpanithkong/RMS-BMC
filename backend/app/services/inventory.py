@@ -31,7 +31,7 @@ def to_stock_qty(ctx: Ctx, ingredient: Ingredient, qty: Decimal, uom_id: uuid.UU
     return q4(qty * conv.factor)
 
 
-def _balance(ctx: Ctx, location_id: uuid.UUID, ingredient_id: uuid.UUID) -> StockBalance:
+def lock_balance(ctx: Ctx, location_id: uuid.UUID, ingredient_id: uuid.UUID) -> StockBalance:
     bal = ctx.db.get(StockBalance, (location_id, ingredient_id), with_for_update=True)
     if bal is None:
         bal = StockBalance(location_id=location_id, ingredient_id=ingredient_id, branch_id=ctx.branch_id, quantity=ZERO, avg_cost=ZERO)
@@ -43,12 +43,12 @@ def _balance(ctx: Ctx, location_id: uuid.UUID, ingredient_id: uuid.UUID) -> Stoc
 def post_txn(ctx: Ctx, *, location_id, ingredient: Ingredient, txn_type: str, quantity: Decimal, unit_cost: Decimal | None, source_type: str, source_id, source_line_id,
              reason: str | None, reverses: uuid.UUID | None = None, allow_negative: bool = False) -> InventoryTransaction:
     """The only way stock changes (BR-016). Balance row is locked and updated in the same transaction."""
-    bal = _balance(ctx, location_id, ingredient.id)
+    bal = lock_balance(ctx, location_id, ingredient.id)
     new_qty = bal.quantity + quantity
     if new_qty < 0 and not allow_negative:
         raise BusinessRuleError("INSUFFICIENT_STOCK", f"Only {bal.quantity} {ingredient.stock_uom.code} of {ingredient.name_en} on hand.")  # BR-040
     cost = unit_cost if unit_cost is not None else bal.avg_cost
-    if quantity > 0 and txn_type in ("RECEIPT", "OPENING", "TRANSFER_IN") and new_qty > 0:
+    if quantity > 0 and txn_type in ("RECEIPT", "OPENING", "TRANSFER_IN", "PRODUCTION_IN") and new_qty > 0:
         bal.avg_cost = ((max(bal.quantity, ZERO) * bal.avg_cost + quantity * cost) / (max(bal.quantity, ZERO) + quantity)).quantize(Decimal("0.000001"))  # WAC (A-16)
     bal.quantity = new_qty
     txn = InventoryTransaction(branch_id=ctx.branch_id, business_date=ctx.business_date(), location_id=location_id, ingredient_id=ingredient.id, txn_type=txn_type,
@@ -168,6 +168,8 @@ def reverse(ctx: Ctx, txn_id: uuid.UUID, reason: str) -> InventoryTransaction:
         raise NotFound("Inventory transaction")
     if orig.txn_type == "REVERSAL":
         raise Conflict("CANNOT_REVERSE_REVERSAL", "Post a new correcting transaction instead of reversing a reversal.")
+    if orig.txn_type.startswith("PRODUCTION"):
+        raise Conflict("UNDO_BATCH", "This belongs to a production batch. Undo the batch instead.")
     if db.scalar(select(InventoryTransaction.id).where(InventoryTransaction.reverses_txn_id == orig.id)):
         raise Conflict("ALREADY_REVERSED", "This transaction was already reversed.")
     ing = db.get(Ingredient, orig.ingredient_id)

@@ -39,7 +39,7 @@ export function QuickLogin({ disabled, onPick }: { disabled: boolean; onPick: (a
       </h2>
       <div className="grid grid-cols-2 gap-2">
         {demoAccounts.map((a) => (
-          <Button key={a.username} type="button" variant="outline" className="h-10" disabled={disabled} onClick={() => onPick(a)}>
+          <Button key={a.username} type="button" variant="outline" disabled={disabled} onClick={() => onPick(a)}>
             {t(a.label)}
           </Button>
         ))}

@@ -7,7 +7,6 @@ import {
   KeyRound,
   Lock,
   MonitorPlay,
-  UtensilsCrossed,
   Wifi,
 } from 'lucide-react';
 import { DEMO_SHARED_PASSWORD } from '../data/restaurantData';
@@ -17,6 +16,8 @@ import { WaiterStaff } from '../types/pos';
 import { DisplayControls } from './DisplayControls';
 import { FullscreenButton } from './FullscreenButton';
 import { LanguageToggle } from './LanguageToggle';
+import { Brand } from './TopBar';
+import { iconButton } from './ui/kit';
 
 interface StaffSignInViewProps {
   staff: WaiterStaff[];
@@ -100,20 +101,8 @@ export function StaffSignInView({
 
   return (
     <div className="min-h-screen bg-[var(--pos-bg)] flex flex-col">
-      <header className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="w-9 h-9 rounded-xl bg-emerald-900 text-white flex items-center justify-center shadow-xs">
-            <UtensilsCrossed className="w-4 h-4" />
-          </span>
-          <div className="leading-tight">
-            <span className="block font-display text-sm font-bold text-zinc-950">
-              RMS-BMC
-            </span>
-            <span className="block text-[11px] font-medium text-zinc-500">
-              {t('Waiter Tablet')}
-            </span>
-          </div>
-        </div>
+      <header className="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 bg-white border-b border-zinc-200">
+        <Brand name="RMS-BMC" detail={t('Front Office')} />
 
         <div className="flex items-center gap-2">
           <LanguageToggle />
@@ -123,7 +112,7 @@ export function StaffSignInView({
             href={webAppUrl}
             target="_blank"
             rel="noreferrer"
-            className="hidden sm:inline-flex min-h-[40px] px-3 py-1.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-medium text-zinc-700 items-center gap-1.5 transition-colors shadow-2xs"
+            className={`${iconButton} !hidden sm:!inline-flex text-xs font-semibold`}
           >
             <span>{t('Back Office')}</span>
             <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
@@ -132,11 +121,11 @@ export function StaffSignInView({
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-6">
-        <div className="w-full max-w-4xl bg-white border border-zinc-200/90 rounded-3xl shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        <div className="w-full max-w-4xl bg-white border border-zinc-200/90 rounded-2xl shadow-xs overflow-hidden grid grid-cols-1 md:grid-cols-12">
           <section className="md:col-span-5 bg-zinc-50/80 border-b md:border-b-0 md:border-r border-zinc-200 p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div className="space-y-5">
               <div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-50 border border-brand-200 text-brand-900 text-[11px] font-semibold">
                   <KeyRound className="w-3 h-3" />
                   <span>{t('Staff Terminal')}</span>
                 </span>
@@ -155,7 +144,7 @@ export function StaffSignInView({
                   <span className="text-xs font-semibold text-zinc-700">
                     {t('Quick Fill (.demo_credential)')}
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span className="text-[11px] text-zinc-500">
                     {DEMO_SHARED_PASSWORD}
                   </span>
                 </div>
@@ -178,7 +167,7 @@ export function StaffSignInView({
                           }
                         }}
                         className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors hover:bg-zinc-50 ${
-                          selected ? 'bg-emerald-50/70' : ''
+                          selected ? 'bg-brand-50/70' : ''
                         }`}
                       >
                         <div className="min-w-0">
@@ -189,7 +178,7 @@ export function StaffSignInView({
                             </span>
                           </p>
                         </div>
-                        <span className="font-mono text-[11px] text-zinc-500 tabular-nums shrink-0">
+                        <span className="text-[11px] text-zinc-500 tabular-nums shrink-0">
                           {member.pin ? `PIN ${member.pin}` : t('Password')}
                         </span>
                       </button>
@@ -208,7 +197,7 @@ export function StaffSignInView({
                 <MonitorPlay className="w-4 h-4 text-zinc-500" />
                 <span>{t('Preview Offline Demo Mode')}</span>
               </button>
-              <p className="font-mono text-[11px] text-zinc-400 text-center">
+              <p className="text-[11px] text-zinc-400 text-center">
                 {apiBaseUrl}
               </p>
             </div>
@@ -222,9 +211,9 @@ export function StaffSignInView({
                   setAuthMode('pin');
                   setError('');
                 }}
-                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-all ${
+                className={`min-h-[40px] rounded-lg text-sm font-semibold transition-all ${
                   authMode === 'pin'
-                    ? 'bg-emerald-900 text-white shadow-xs'
+                    ? 'bg-white text-zinc-950 shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
@@ -236,9 +225,9 @@ export function StaffSignInView({
                   setAuthMode('password');
                   setError('');
                 }}
-                className={`min-h-[40px] rounded-lg text-xs font-semibold transition-all ${
+                className={`min-h-[40px] rounded-lg text-sm font-semibold transition-all ${
                   authMode === 'password'
-                    ? 'bg-emerald-900 text-white shadow-xs'
+                    ? 'bg-white text-zinc-950 shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
@@ -256,7 +245,7 @@ export function StaffSignInView({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="waiter, sysadmin, admin"
-                className="mt-1.5 w-full min-h-[46px] px-3.5 py-2.5 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-950 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                className="mt-1.5 w-full min-h-[46px] px-3.5 py-2.5 text-sm border border-zinc-300 rounded-xl bg-white text-zinc-950 focus:outline-none focus:ring-2 focus:ring-brand-800"
               />
             </label>
 
@@ -279,9 +268,9 @@ export function StaffSignInView({
                     {[0, 1, 2, 3].map((idx) => (
                       <div
                         key={idx}
-                        className={`w-12 h-12 rounded-xl border flex items-center justify-center font-mono text-lg font-semibold transition-colors ${
+                        className={`w-12 h-12 rounded-xl border flex items-center justify-center text-lg font-semibold transition-colors ${
                           pin.length > idx
-                            ? 'border-emerald-800 bg-emerald-900 text-white'
+                            ? 'border-brand-800 bg-brand-900 text-white'
                             : 'border-zinc-200 bg-zinc-50 text-zinc-400'
                         }`}
                       >
@@ -298,7 +287,7 @@ export function StaffSignInView({
                       type="button"
                       disabled={busy}
                       onClick={() => handleDigit(digit)}
-                      className="min-h-[52px] rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 active:scale-[0.98] font-mono text-xl font-semibold text-zinc-900 transition-all tabular-nums shadow-2xs"
+                      className="min-h-[58px] rounded-2xl border border-zinc-200 bg-white hover:bg-zinc-50 active:scale-[0.98] text-xl font-semibold text-zinc-900 transition-all tabular-nums shadow-2xs"
                     >
                       {digit}
                     </button>
@@ -310,7 +299,7 @@ export function StaffSignInView({
                       setPin('');
                       setError('');
                     }}
-                    className="min-h-[52px] rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-700 transition-colors"
+                    className="min-h-[58px] rounded-2xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-semibold text-zinc-700 transition-colors"
                   >
                     {t('Clear')}
                   </button>
@@ -318,7 +307,7 @@ export function StaffSignInView({
                     type="button"
                     disabled={busy}
                     onClick={() => handleDigit('0')}
-                    className="min-h-[52px] rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 active:scale-[0.98] font-mono text-xl font-semibold text-zinc-900 transition-all tabular-nums shadow-2xs"
+                    className="min-h-[58px] rounded-2xl border border-zinc-200 bg-white hover:bg-zinc-50 active:scale-[0.98] text-xl font-semibold text-zinc-900 transition-all tabular-nums shadow-2xs"
                   >
                     0
                   </button>
@@ -330,7 +319,7 @@ export function StaffSignInView({
                       setError('');
                     }}
                     aria-label={t('Backspace')}
-                    className="min-h-[52px] rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 flex items-center justify-center text-zinc-700 transition-colors"
+                    className="min-h-[58px] rounded-2xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 flex items-center justify-center text-zinc-700 transition-colors"
                   >
                     <Delete className="w-5 h-5" />
                   </button>
@@ -339,7 +328,7 @@ export function StaffSignInView({
                 <button
                   type="submit"
                   disabled={busy || pin.length !== 4}
-                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   {busy ? <Spinner /> : <Wifi className="w-4 h-4" />}
                   <span>
@@ -359,14 +348,14 @@ export function StaffSignInView({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t('Enter your RMS-BMC password')}
-                    className="mt-1.5 w-full min-h-[46px] px-3.5 py-2.5 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-950 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                    className="mt-1.5 w-full min-h-[46px] px-3.5 py-2.5 text-sm border border-zinc-300 rounded-xl bg-white text-zinc-950 focus:outline-none focus:ring-2 focus:ring-brand-800"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
+                  className="w-full min-h-[50px] px-4 py-3 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs"
                 >
                   {busy ? <Spinner /> : <Lock className="w-4 h-4" />}
                   <span>

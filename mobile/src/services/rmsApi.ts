@@ -3,7 +3,9 @@ import {
   BillDocumentSummary,
   BillSummary,
   CashierSessionSummary,
+  CashMovementLine,
   CourseType,
+  DeliveryCard,
   DiningTable,
   KitchenHistoryEntry,
   KitchenStationInfo,
@@ -13,10 +15,13 @@ import {
   MenuVariantOption,
   OrderLineItem,
   PaymentResultSummary,
+  ReservationCard,
+  RiderOption,
   RmsApiConfig,
   TableStatus,
   TicketStatus,
   WaiterStaff,
+  WaitingParty,
 } from '../types/pos';
 
 export class RmsApiError extends Error {
@@ -58,6 +63,9 @@ interface RawTableOut {
   dining_area_id: string;
   table_code: string;
   capacity: number;
+  shape: 'square' | 'round' | 'rect';
+  layout_x: string | number | null;
+  layout_y: string | number | null;
   service_state: string;
   is_out_of_service: boolean;
   out_of_service_reason: string | null;
@@ -142,6 +150,7 @@ interface RawOrderOut {
     modifiers_total: string | number;
     quantity: string | number;
     seat_no: number | null;
+    parent_item_id?: string | null;
     note: string | null;
     station_code: string | null;
     item_status: string;
@@ -231,6 +240,7 @@ interface RawBillOut {
   discount_total: string | number;
   service_charge_total: string | number;
   tax_total: string | number;
+  delivery_fee?: string | number;
   total: string | number;
   paid_total: string | number;
   balance: string | number;
@@ -261,7 +271,59 @@ interface RawSessionOut {
   closed_at: string | null;
   user_name?: string | null;
   floats: Record<string, string | number>;
+  movements?: {
+    id: string;
+    kind: CashMovementLine['kind'];
+    currency: string;
+    amount: string | number;
+    reason: string;
+    created_at: string;
+  }[];
   results?: { currency: string; expected: string | number; counted: string | number; variance: string | number }[] | null;
+}
+
+interface RawDeliveryOut {
+  id: string;
+  order_id: string;
+  order_no: string;
+  status: DeliveryCard['status'];
+  customer_name: string | null;
+  phone: string;
+  address: string;
+  landmark: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  rider_name: string | null;
+  scheduled_at: string | null;
+  out_at: string | null;
+  failure_reason: string | null;
+  recipient_name: string | null;
+  order_total: string | number;
+  amount_due: string | number;
+  kitchen_status: string;
+}
+
+function mapDelivery(d: RawDeliveryOut): DeliveryCard {
+  return {
+    id: d.id,
+    orderId: d.order_id,
+    orderNo: d.order_no,
+    status: d.status,
+    customerName: d.customer_name,
+    phone: d.phone,
+    address: d.address,
+    landmark: d.landmark,
+    latitude: d.latitude,
+    longitude: d.longitude,
+    riderName: d.rider_name,
+    scheduledAt: d.scheduled_at,
+    outAt: d.out_at,
+    failureReason: d.failure_reason,
+    recipientName: d.recipient_name,
+    orderTotal: toNum(d.order_total),
+    amountDue: toNum(d.amount_due),
+    kitchenStatus: d.kitchen_status,
+  };
 }
 
 function resolveMediaUrl(raw?: string | null): string | undefined {
@@ -694,6 +756,9 @@ export class RmsApiClient {
     tickets: KitchenTicket[];
     stations: KitchenStationInfo[];
     cashierSession: CashierSessionSummary | null;
+    reservations: ReservationCard[];
+    waiting: WaitingParty[];
+    deliveries: DeliveryCard[];
   }> {
     const canViewOrders = permissions.length === 0 || permissions.includes('orders.view');
     const canViewTables = permissions.length === 0 || permissions.includes('tables.view');
@@ -710,6 +775,8 @@ export class RmsApiClient {
       completedOrderIds,
       kitchenHistory,
       cashierSession,
+      [reservations, waiting],
+      deliveries,
     ] = await Promise.all([
       canViewTables
         ? this.request<RawAreaOut[]>(config, 'GET', normalizePath(config.diningAreasEndpoint))
@@ -717,9 +784,11 @@ export class RmsApiClient {
       canViewTables
         ? this.request<RawTableOut[]>(config, 'GET', normalizePath(config.tablesEndpoint))
         : Promise.resolve([] as RawTableOut[]),
-      this.request<RawMenuFeed>(config, 'GET', normalizePath(config.menuEndpoint), {
-        query: { channel: 'POS' },
-      }),
+      permissions.length === 0 || permissions.includes('menu.view')
+        ? this.request<RawMenuFeed>(config, 'GET', normalizePath(config.menuEndpoint), {
+            query: { channel: 'POS' },
+          })
+        : Promise.resolve({ categories: [], items: [] } as RawMenuFeed),
       canViewKitchen
         ? this.request<RawStationOut[]>(config, 'GET', normalizePath(config.kitchenStationsEndpoint))
         : Promise.resolve([] as RawStationOut[]),
@@ -761,6 +830,10 @@ export class RmsApiClient {
       canCashSession
         ? this.fetchCurrentCashierSession(config).catch(() => null)
         : Promise.resolve(null),
+      permissions.includes('reservations.view')
+        ? this.fetchDoor(config)
+        : Promise.resolve([[], []] as [ReservationCard[], WaitingParty[]]),
+      this.fetchDeliveries(config, permissions),
     ]);
 
     const [rawOrders, completedRawOrders] = await Promise.all([
@@ -798,6 +871,7 @@ export class RmsApiClient {
       paymentStatus: o.payment_status,
       items: o.items.map((it) => ({
         lineId: it.id,
+        parentLineId: it.parent_item_id ?? null,
         menuItemId: it.menu_item_id,
         variantId: it.variant_id,
         variantName:
@@ -847,6 +921,9 @@ export class RmsApiClient {
         number: t.table_code,
         zone: areaMap.get(t.dining_area_id) ?? 'Main Dining',
         diningAreaId: t.dining_area_id,
+        shape: t.shape,
+        layoutX: t.layout_x === null ? null : toNum(t.layout_x),
+        layoutY: t.layout_y === null ? null : toNum(t.layout_y),
         capacity: t.capacity,
         guests: t.guest_count,
         status: mapTableState(t.service_state, linkedOrder?.kitchenStatus, hasReadyItem),
@@ -1169,6 +1246,9 @@ export class RmsApiClient {
       tickets,
       stations: Array.from(stationMetaMap.values()),
       cashierSession,
+      reservations,
+      waiting,
+      deliveries,
     };
   }
 
@@ -1192,6 +1272,15 @@ export class RmsApiClient {
       },
     );
     return { orderId: res.order_id };
+  }
+
+  async placeTable(
+    config: RmsApiConfig,
+    place: { id: string; x: string; y: string; shape: string },
+  ): Promise<void> {
+    await this.request(config, 'PATCH', `/tables/${place.id}`, {
+      body: { layout_x: place.x, layout_y: place.y, shape: place.shape },
+    });
   }
 
   async setTableState(
@@ -1302,6 +1391,47 @@ export class RmsApiClient {
     return { orderId };
   }
 
+  /** Split: move lines to another order, a free table, or (with neither) a new order at the same table. */
+  async moveOrderItems(
+    config: RmsApiConfig,
+    orderId: string,
+    items: { lineId: string; quantity: number }[],
+    to: { orderId?: string; tableId?: string },
+  ): Promise<{ orderId: string; tableId: string | null }> {
+    const res = await this.request<{ target: RawOrderOut }>(
+      config,
+      'POST',
+      `${normalizePath(config.ordersEndpoint)}/${encodeURIComponent(orderId)}/move-items`,
+      {
+        idempotent: true,
+        body: {
+          items: items.map((i) => ({
+            order_item_id: i.lineId,
+            quantity: String(i.quantity),
+          })),
+          target_order_id: to.orderId ?? null,
+          table_id: to.tableId ?? null,
+        },
+      },
+    );
+    return { orderId: res.target.id, tableId: res.target.table_id };
+  }
+
+  /** Bring every item of another order into this one; the other order closes. */
+  async mergeOrders(
+    config: RmsApiConfig,
+    orderId: string,
+    fromOrderId: string,
+  ): Promise<{ orderId: string; tableId: string | null }> {
+    const res = await this.request<{ target: RawOrderOut }>(
+      config,
+      'POST',
+      `${normalizePath(config.ordersEndpoint)}/${encodeURIComponent(orderId)}/merge`,
+      { body: { from_order_id: fromOrderId } },
+    );
+    return { orderId: res.target.id, tableId: res.target.table_id };
+  }
+
   async serveTicket(
     config: RmsApiConfig,
     orderId: string,
@@ -1327,6 +1457,16 @@ export class RmsApiClient {
       `/kitchen/items/${encodeURIComponent(itemId)}/status`,
       { body: version !== undefined ? { status, version } : { status } },
     );
+  }
+
+  /** Tells the server this kitchen screen is on; otherwise tickets go to the station's printer. */
+  async reportKitchenScreen(
+    config: RmsApiConfig,
+    stationCodes: string[],
+  ): Promise<void> {
+    await this.request(config, 'POST', '/kitchen/screens/seen', {
+      body: { station_codes: stationCodes },
+    });
   }
 
   async bumpTicket(config: RmsApiConfig, ticketId: string): Promise<void> {
@@ -1427,6 +1567,14 @@ export class RmsApiClient {
       closedAt: raw.closed_at,
       userName: raw.user_name ?? null,
       floats,
+      movements: (raw.movements ?? []).map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        currency: m.currency,
+        amount: toNum(m.amount),
+        reason: m.reason,
+        createdAt: m.created_at,
+      })),
       results: raw.results ?? null,
     };
   }
@@ -1443,6 +1591,7 @@ export class RmsApiClient {
       discountTotal: toNum(raw.discount_total),
       serviceChargeTotal: toNum(raw.service_charge_total),
       taxTotal: toNum(raw.tax_total),
+      deliveryFee: toNum(raw.delivery_fee ?? 0),
       total: toNum(raw.total),
       paidTotal: toNum(raw.paid_total),
       balance: toNum(raw.balance),
@@ -1480,14 +1629,168 @@ export class RmsApiClient {
     config: RmsApiConfig,
     sessionId: string,
     counts: { USD: string; KHR: string },
+    denominations?: Record<string, Record<string, number>>,
   ): Promise<CashierSessionSummary> {
     const res = await this.request<RawSessionOut>(
       config,
       'POST',
       `/cashier-sessions/${encodeURIComponent(sessionId)}/close`,
-      { body: { counts } },
+      { body: { counts, denominations } },
     );
     return this.mapSession(res);
+  }
+
+  async addCashMovement(
+    config: RmsApiConfig,
+    sessionId: string,
+    movement: {
+      kind: CashMovementLine['kind'];
+      currency: string;
+      amount: string;
+      reason: string;
+    },
+  ): Promise<void> {
+    await this.request(
+      config,
+      'POST',
+      `/cashier-sessions/${encodeURIComponent(sessionId)}/cash-movements`,
+      { body: movement },
+    );
+  }
+
+  // ---------------------------------------------------------------- door
+  private async fetchDoor(
+    config: RmsApiConfig,
+  ): Promise<[ReservationCard[], WaitingParty[]]> {
+    const now = new Date();
+    const today = [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, '0'),
+      String(now.getDate()).padStart(2, '0'),
+    ].join('-');
+    const [reservations, waiting] = await Promise.all([
+      this.request<
+        {
+          id: string;
+          guest_name: string;
+          guest_phone: string | null;
+          reserved_at: string;
+          party_size: number;
+          status: string;
+          notes: string | null;
+          table_ids: string[];
+        }[]
+      >(config, 'GET', '/reservations', { query: { on: today } }),
+      this.request<
+        {
+          id: string;
+          party_name: string;
+          party_size: number;
+          phone: string | null;
+          quoted_minutes: number | null;
+          waited_minutes: number;
+          status: string;
+        }[]
+      >(config, 'GET', '/waitlist'),
+    ]);
+    return [
+      reservations.map((r) => ({
+        id: r.id,
+        guestName: r.guest_name,
+        phone: r.guest_phone,
+        reservedAt: r.reserved_at,
+        partySize: r.party_size,
+        status: r.status,
+        notes: r.notes,
+        tableIds: r.table_ids,
+      })),
+      waiting.map((w) => ({
+        id: w.id,
+        name: w.party_name,
+        size: w.party_size,
+        phone: w.phone,
+        quotedMinutes: w.quoted_minutes,
+        waitedMinutes: w.waited_minutes,
+        status: w.status,
+      })),
+    ];
+  }
+
+  async seatReservation(
+    config: RmsApiConfig,
+    id: string,
+    tableIds?: string[],
+  ): Promise<void> {
+    await this.request(config, 'POST', `/reservations/${encodeURIComponent(id)}/seat`, {
+      body: tableIds ? { table_ids: tableIds } : undefined,
+    });
+  }
+
+  async markNoShow(config: RmsApiConfig, id: string): Promise<void> {
+    await this.request(config, 'POST', `/reservations/${encodeURIComponent(id)}/no-show`);
+  }
+
+  async addWaiting(
+    config: RmsApiConfig,
+    party: { name: string; size: number; phone: string },
+  ): Promise<void> {
+    await this.request(config, 'POST', '/waitlist', {
+      body: {
+        party_name: party.name,
+        party_size: party.size,
+        phone: party.phone || null,
+      },
+    });
+  }
+
+  async updateWaiting(
+    config: RmsApiConfig,
+    id: string,
+    action: 'notify' | 'left',
+  ): Promise<void> {
+    await this.request(config, 'POST', `/waitlist/${encodeURIComponent(id)}/${action}`);
+  }
+
+  async seatWaiting(
+    config: RmsApiConfig,
+    id: string,
+    tableIds: string[],
+    overrideReservation: boolean,
+  ): Promise<void> {
+    await this.request(config, 'POST', `/waitlist/${encodeURIComponent(id)}/seat-at`, {
+      body: { table_ids: tableIds, override_reservation: overrideReservation },
+    });
+  }
+
+  // ---------------------------------------------------------------- deliveries
+  /** The whole branch for people who send riders out; a rider gets only their own. */
+  private async fetchDeliveries(
+    config: RmsApiConfig,
+    permissions: string[],
+  ): Promise<DeliveryCard[]> {
+    const rows = permissions.includes('delivery.view')
+      ? await this.request<RawDeliveryOut[]>(config, 'GET', '/deliveries', {
+          query: { with_unpaid: true },
+        })
+      : permissions.includes('delivery.operate')
+        ? await this.request<RawDeliveryOut[]>(config, 'GET', '/deliveries/mine')
+        : [];
+    return rows.map(mapDelivery);
+  }
+
+  async fetchRiders(config: RmsApiConfig): Promise<RiderOption[]> {
+    return this.request<RiderOption[]>(config, 'GET', '/riders');
+  }
+
+  async updateDelivery(
+    config: RmsApiConfig,
+    id: string,
+    action: 'assign' | 'out' | 'delivered' | 'failed' | 'redeliver',
+    body?: Record<string, string | null>,
+  ): Promise<void> {
+    await this.request(config, 'POST', `/deliveries/${encodeURIComponent(id)}/${action}`, {
+      body,
+    });
   }
 
   async fetchOrderBills(

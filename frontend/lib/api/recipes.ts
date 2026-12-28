@@ -24,6 +24,7 @@ export interface ApiRecipe {
   name: string
   variant_id: string | null
   modifier_id: string | null
+  ingredient_id: string | null
   active_version_id: string | null
   versions: ApiVersion[]
 }
@@ -32,6 +33,8 @@ export interface FoodCost {
   name: string
   version_no?: number
   cost_per_portion: string
+  /** Prepared items only: the cost of the whole yield. */
+  batch_cost?: string | null
   incomplete: boolean
   selling_price_ex_tax?: string | null
   food_cost_pct?: string | null
@@ -63,7 +66,7 @@ export const listIngredients = () => api<Ingredient[]>("GET", "/inventory/items"
 export const unmapped = () =>
   api<{ variant_id: string; item: string; variant: string; quantity_sold: string; recipe_id: string | null }[]>("GET", "/recipes/unmapped-items")
 
-export const createRecipe = (variantId: string) => api<ApiRecipe>("POST", "/recipes", { body: { variant_id: variantId } })
+export const createRecipe = (target: { variant_id: string } | { ingredient_id: string }) => api<ApiRecipe>("POST", "/recipes", { body: target })
 export const addVersion = (recipeId: string, v: { yield_qty: string; method_text?: string; lines: ApiLine[] }) =>
   api<ApiVersion>("POST", `/recipes/${recipeId}/versions`, { body: v })
 export const updateDraft = (versionId: string, v: { yield_qty: string; method_text?: string; lines: ApiLine[] }) =>
@@ -82,6 +85,7 @@ export interface RecipeRow {
   version: string
   status: string
   cost: number
+  prepared: boolean
   price: number | null
   pct: number | null
   margin: number | null
@@ -103,7 +107,8 @@ export async function listRecipeRows(): Promise<RecipeRow[]> {
       name: r.name,
       version: v ? `v${v.version_no}` : "—",
       status: v?.status === "Published" && v.id !== r.active_version_id ? "Scheduled" : (v?.status ?? "Draft"),
-      cost: num(c?.cost_per_portion),
+      cost: num(c?.batch_cost ?? c?.cost_per_portion),
+      prepared: !!r.ingredient_id,
       price: c?.selling_price_ex_tax ? num(c.selling_price_ex_tax) : null,
       pct: c?.food_cost_pct ? num(c.food_cost_pct) : null,
       margin: c?.gross_margin ? num(c.gross_margin) : null,

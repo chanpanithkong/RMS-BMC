@@ -67,6 +67,26 @@ class PaymentMethod(IdMixin, TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class Printer(IdMixin, TimestampMixin, Base):
+    """A kitchen printer on the network, or a USB printer served by the print agent (FR-CFG-015)."""
+
+    __tablename__ = "printers"
+    __table_args__ = (UniqueConstraint("branch_id", "name"), CheckConstraint(check_in("connection", ("Network", "Agent")), name="connection"),
+                      CheckConstraint("paper_width IN (58, 80)", name="paper_width"), CheckConstraint("copies BETWEEN 1 AND 5", name="copies"))
+    branch_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("branches.id"))
+    name: Mapped[str] = mapped_column(String(60))
+    connection: Mapped[str] = mapped_column(String(10), default="Network")
+    host: Mapped[str | None] = mapped_column(String(45))
+    port: Mapped[int] = mapped_column(default=9100)
+    paper_width: Mapped[int] = mapped_column(SmallInteger, default=80)
+    copies: Mapped[int] = mapped_column(SmallInteger, default=1)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    agent_key_hash: Mapped[str | None] = mapped_column(String(64), unique=True)  # the key itself is shown once
+    last_ok_at: Mapped[datetime | None]
+    last_seen_at: Mapped[datetime | None]
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
 class KitchenStation(IdMixin, TimestampMixin, Base):
     __tablename__ = "kitchen_stations"
     __table_args__ = (UniqueConstraint("branch_id", "code"), CheckConstraint("critical_minutes > warn_minutes", name="thresholds"))
@@ -75,7 +95,10 @@ class KitchenStation(IdMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(60))
     warn_minutes: Mapped[int] = mapped_column(SmallInteger, default=10)
     critical_minutes: Mapped[int] = mapped_column(SmallInteger, default=20)
-    backup_printer: Mapped[str | None] = mapped_column(String(60))
+    backup_printer: Mapped[str | None] = mapped_column(String(60))  # an old free-text note; printing uses printer_id
+    printer_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("printers.id"))
+    print_always: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # otherwise only while the screen is offline (FR-KDS-012)
+    screen_seen_at: Mapped[datetime | None]
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 

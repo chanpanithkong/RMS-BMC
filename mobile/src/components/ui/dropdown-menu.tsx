@@ -98,7 +98,7 @@ export function DropdownMenuTrigger({
       }}
       className={
         className ||
-        'inline-flex items-center justify-between gap-2 min-h-[40px] rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 px-3 py-1.5 text-sm font-medium text-zinc-900 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-800'
+        'inline-flex items-center justify-between gap-2 min-h-[40px] rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 px-3 py-1.5 text-sm font-medium text-zinc-900 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-800'
       }
       {...props}
     >
@@ -187,13 +187,13 @@ export function DropdownMenuItem({
       }}
       className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-xs sm:text-sm text-left select-none transition-colors focus:outline-none ${
         selected
-          ? 'bg-emerald-50 text-emerald-950 font-semibold'
+          ? 'bg-brand-50 text-brand-950 font-semibold'
           : 'text-zinc-800 hover:bg-zinc-100 focus:bg-zinc-100'
       } ${className}`}
       {...props}
     >
       <span className="flex-1 min-w-0 truncate">{children}</span>
-      {selected && <Check className="w-4 h-4 text-emerald-800 shrink-0" />}
+      {selected && <Check className="w-4 h-4 text-brand-800 shrink-0" />}
     </button>
   );
 }

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useParams } from "next/navigation"
-import { FileSpreadsheet, Hourglass, Printer } from "lucide-react"
+import { FileSpreadsheet, FileText, Hourglass, Loader2, Printer, Table2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,6 +14,13 @@ import { apiMessage, useApi, when } from "@/lib/api/use-api"
 import { usd } from "@/lib/rms/billing"
 import { reports as described } from "@/lib/rms/reports"
 import { t, tv } from "@/lib/i18n"
+import { getLang } from "@/lib/rms/store"
+
+const FORMATS = [
+  { format: "xlsx", name: "Excel", icon: FileSpreadsheet },
+  { format: "pdf", name: "PDF", icon: FileText },
+  { format: "csv", name: "CSV", icon: Table2 },
+] as const
 
 type Value = string | number | boolean | null | Record<string, unknown> | unknown[]
 interface Report {
@@ -40,7 +47,7 @@ function fmt(key: string, v: Value): string {
   const n = typeof v === "number" ? v : Number(v)
   if (!Number.isNaN(n) && /^-?\d+(\.\d+)?$/.test(String(v))) {
     if (PCT.test(key)) return `${Number(n.toFixed(2))}%`
-    if (MONEY.test(key) && !/count|qty|quantity|orders|tickets|items|minutes|hours/i.test(key)) return usd(n)
+    if (MONEY.test(key) && !/(?<!dis)count|qty|quantity|orders|tickets|items|minutes|hours/i.test(key)) return n !== 0 && Math.abs(n) < 0.01 ? `$${n.toFixed(4)}` : usd(n) // a gram costs less than a cent
     return Number.isInteger(n) ? n.toLocaleString() : Number(n.toFixed(3)).toLocaleString()
   }
   return String(v)
@@ -76,6 +83,17 @@ export default function ReportViewerPage() {
     [id, f, tk],
     null as Report | { error: string } | null
   )
+  const [exporting, setExporting] = React.useState<string | null>(null)
+  const exportFile = async (format: string) => {
+    setExporting(format)
+    try {
+      await download(`/reports/${id}/export`, `${id}-${f}-${tk}.${format}`, { date_from: f, date_to: tk, format, lang: getLang() === "km" ? "km" : "en" })
+    } catch (e) {
+      toast.error(apiMessage(e))
+    } finally {
+      setExporting(null)
+    }
+  }
   const info = described.find((r) => r.id === id)
   const data = report.data
   if (data && "error" in data)
@@ -97,17 +115,16 @@ export default function ReportViewerPage() {
           <>
             {can(me, "report.export") && (
               <>
-                <Button
-                  variant="outline"
-                  onClick={() => void download(`/reports/${id}/export`, `${id}-${f}-${tk}.csv`, { date_from: f, date_to: tk, format: "csv" }).catch((e) => toast.error(apiMessage(e)))}
-                >
-                  <FileSpreadsheet />
-                  CSV
-                </Button>
+                {FORMATS.map(({ format, name, icon: Icon }) => (
+                  <Button key={format} variant="outline" disabled={exporting !== null} aria-busy={exporting === format} onClick={() => void exportFile(format)}>
+                    {exporting === format ? <Loader2 className="animate-spin" /> : <Icon />}
+                    {name}
+                  </Button>
+                ))}
                 <Button
                   variant="outline"
                   onClick={() =>
-                    api("POST", `/reports/${id}/jobs`, { body: { date_from: f, date_to: tk } }).then(
+                    api("POST", `/reports/${id}/jobs`, { body: { date_from: f, date_to: tk, format: "xlsx" } }).then(
                       () => toast.success(t("Queued. Find it under Reports → Background jobs.")),
                       (e) => toast.error(apiMessage(e))
                     )

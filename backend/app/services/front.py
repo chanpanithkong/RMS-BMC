@@ -2,6 +2,7 @@
 import re
 import uuid
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import Range
@@ -218,6 +219,10 @@ def busy_until(ctx: Ctx, table_id: uuid.UUID, slot: Range, exclude: uuid.UUID | 
 def assign_tables(ctx: Ctx, r: Reservation, table_ids: list[uuid.UUID]) -> None:
     db = ctx.db
     for rt in r.tables:
+        if rt.active and rt.table_id not in table_ids:  # a table held for this party is free again
+            t = db.get(RestaurantTable, rt.table_id, with_for_update=True)
+            if t.service_state == "Reserved":
+                osvc.set_table_state(ctx, t, "Available")
         rt.active = False
     db.flush()
     if not table_ids:
@@ -329,22 +334,31 @@ def cancel_reservation(ctx: Ctx, r: Reservation, reason: str) -> Reservation:
     return r
 
 
-def seat_reservation(ctx: Ctx, r: Reservation) -> Order:
-    """FR-RSV-007: tables seated and an order opened in one action."""
-    if r.status not in ("Requested", "Confirmed"):
-        raise Conflict("RESERVATION_CLOSED", f"This reservation is {r.status}.")
-    active = [rt for rt in r.tables if rt.active]
-    if not active:
-        raise BusinessRuleError("TABLE_REQUIRED", "Assign a table before seating.")
-    tables = [ctx.db.get(RestaurantTable, rt.table_id, with_for_update=True) for rt in active]
+def _open_tables(ctx: Ctx, table_ids: list[uuid.UUID], guests: int, name: str, phone: str | None) -> Order:
+    """The party sits at these tables; the first one carries the order and the guest count."""
+    locked = {i: ctx.db.get(RestaurantTable, i, with_for_update=True) for i in sorted(table_ids)}  # one lock order for everyone
+    tables = [locked[i] for i in table_ids]
     for t in tables:
         if t.service_state not in ("Available", "Reserved") or t.is_out_of_service:
             raise Conflict("TABLE_NOT_AVAILABLE", f"Table {t.table_code} isn't free yet.")
-    order = osvc.create_order(ctx, {"order_type": "DineIn", "table_id": tables[0].id, "guest_count": r.party_size, "customer_name": r.guest_name, "customer_phone": r.guest_phone})
-    order.customer_id = r.customer_id
+    order = osvc.create_order(ctx, {"order_type": "DineIn", "table_id": tables[0].id, "guest_count": guests, "customer_name": name, "customer_phone": phone})
     for t in tables[1:]:
         osvc.set_table_state(ctx, t, "Seated")
         t.guest_count, t.server_user_id, t.seated_at = 0, ctx.user_id, utcnow()
+    return order
+
+
+def seat_reservation(ctx: Ctx, r: Reservation, table_ids: list[uuid.UUID] | None = None) -> Order:
+    """FR-RSV-007: tables seated and an order opened in one action. The host may choose other tables at the door."""
+    if r.status not in ("Requested", "Confirmed"):
+        raise Conflict("RESERVATION_CLOSED", f"This reservation is {r.status}.")
+    if table_ids and set(table_ids) != {rt.table_id for rt in r.tables if rt.active}:
+        update_reservation(ctx, r, {"table_ids": table_ids})
+    active = [rt for rt in r.tables if rt.active]
+    if not active:
+        raise BusinessRuleError("TABLE_REQUIRED", "Assign a table before seating.")
+    order = _open_tables(ctx, [rt.table_id for rt in active], r.party_size, r.guest_name, r.guest_phone)
+    order.customer_id = r.customer_id
     r.status, r.order_id = "Seated", order.id
     audit(ctx.db, ctx, "reservation.seat", "Reservation", r.id, after={"order_id": order.id})
     return order
@@ -429,7 +443,7 @@ def set_waiting_status(ctx: Ctx, wid: uuid.UUID, status: str) -> WaitlistEntry:
         raise NotFound("Waiting-list entry")
     allowed = {"Waiting": {"Notified", "Seated", "Left"}, "Notified": {"Seated", "Left"}}
     if status not in allowed.get(w.status, set()):
-        raise Conflict("INVALID_STATUS_TRANSITION", f"Can't move from {w.status} to {status}.")
+        raise Conflict("INVALID_STATUS_TRANSITION", "Someone already changed this guest on the waiting list. Look at it again.")
     w.status = status
     if status == "Notified":
         w.notified_at = utcnow()  # AT-RSV-03
@@ -440,3 +454,16 @@ def set_waiting_status(ctx: Ctx, wid: uuid.UUID, status: str) -> WaitlistEntry:
         w.seated_at = utcnow()
     audit(ctx.db, ctx, f"waitlist.{status.lower()}", "WaitlistEntry", w.id)
     return w
+
+
+def seat_waiting(ctx: Ctx, wid: uuid.UUID, table_ids: list[uuid.UUID], override_reservation: bool) -> tuple[WaitlistEntry, Order]:
+    """The party leaves the waiting list, sits down and gets an order in one step, so two people can't seat it twice."""
+    w = set_waiting_status(ctx, wid, "Seated")
+    tables = _tables(ctx, table_ids)
+    if sum(t.capacity for t in tables) < w.party_size:
+        raise BusinessRuleError("TABLE_TOO_SMALL", f"The selected tables seat {sum(t.capacity for t in tables)}, fewer than {w.party_size}.")
+    if not override_reservation:
+        for t in tables:
+            if r := upcoming_for_table(ctx, t.id, int(rsv_settings(ctx)["walkin_warning_minutes"])):
+                raise Conflict("TABLE_RESERVED_SOON", f"Table {t.table_code} is reserved for {r.guest_name} at {r.reserved_at.astimezone(ZoneInfo(ctx.branch.timezone)):%H:%M}.", reservation_id=str(r.id))
+    return w, _open_tables(ctx, list(dict.fromkeys(table_ids)), w.party_size, w.party_name, w.phone)

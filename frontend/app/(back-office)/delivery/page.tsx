@@ -27,6 +27,7 @@ interface Delivery {
   fee: string
   status: string
   rider_user_id: string | null
+  rider_name: string | null
   assigned_at: string | null
   out_at: string | null
   delivered_at: string | null
@@ -95,7 +96,7 @@ export default function DeliveryPage() {
   const zones = useApi(() => api<Zone[]>("GET", "/delivery-zones"), [], [])
   const perf = useApi(() => api<{ by_rider: PerfRow[]; by_zone: PerfRow[]; by_platform: PerfRow[]; note: string }>("GET", "/deliveries/performance"), [tab === "performance"], null)
   const riders = useApi(
-    async () => (can(me, "users.view") ? (await api<{ data: { id: string; full_name: string }[] }>("GET", "/users", { query: { role: "RIDER", status: "Active" } })).data : []),
+    () => (can(me, "delivery.manage") ? api<{ id: string; name: string; active: number }[]>("GET", "/riders") : Promise.resolve([])),
     [me?.id],
     []
   )
@@ -107,7 +108,6 @@ export default function DeliveryPage() {
   )
   const [assignFor, setAssignFor] = React.useState<Delivery | null>(null)
   const reload = () => [deliveries, takeaway, online, platforms].forEach((x) => x.reload())
-  const riderName = (id: string | null) => riders.data.find((r) => r.id === id)?.full_name ?? (id ? "Assigned rider" : "—")
   const zoneName = (id: string | null) => zones.data.find((z) => z.id === id)?.name ?? "—"
   const op = can(me, "delivery.manage") || can(me, "delivery.operate")
   const active = deliveries.data.filter((d) => !["Delivered", "Cancelled"].includes(d.status))
@@ -181,7 +181,7 @@ export default function DeliveryPage() {
             ...d,
             state: label(d.status),
             kitchen: label(d.kitchen_status),
-            rider: riderName(d.rider_user_id),
+            rider: d.rider_name ?? "—",
             zone: zoneName(d.zone_id),
             due: num(d.amount_due),
           }))}
@@ -366,12 +366,12 @@ export default function DeliveryPage() {
         open={!!assignFor}
         onOpenChange={(o) => !o && setAssignFor(null)}
         title={t("Assign rider to {0}", { 0: assignFor?.order_no ?? "" })}
-        fields={[{ name: "rider", label: t("Rider"), type: "select", options: riders.data.map((r) => r.full_name), required: true }]}
+        fields={[{ name: "rider", label: t("Rider"), type: "select", options: riders.data.map((r) => r.name), required: true }]}
         onSubmit={(v) => {
-          const r = riders.data.find((x) => x.full_name === v.rider)
+          const r = riders.data.find((x) => x.name === v.rider)
           if (!r) return Promise.reject(new Error("Choose a rider"))
           return save(() => api("POST", `/deliveries/${assignFor!.id}/assign`, { body: { rider_id: r.id } })).then(() => {
-            toast.success(t("{0} assigned", { 0: r.full_name }))
+            toast.success(t("{0} assigned", { 0: r.name }))
             reload()
           })
         }}

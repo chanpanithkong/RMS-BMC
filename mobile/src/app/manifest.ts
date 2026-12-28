@@ -9,8 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: process.env.NEXT_PUBLIC_BASE_PATH || '/',
     display: 'fullscreen',
     orientation: 'landscape',
-    background_color: '#F4F4F2',
-    theme_color: '#064E3B',
+    background_color: '#F4F6F5',
+    theme_color: '#134E4A',
     icons: [192, 512].map((size) => ({
       src: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/icon-${size}.png`,
       sizes: `${size}x${size}`,

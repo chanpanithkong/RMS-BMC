@@ -21,7 +21,7 @@ import {
   type Filter,
   type RowAction,
 } from "@/components/rms/data-table"
-import { FormRow, SimpleSelect, opts } from "@/components/rms/kit"
+import { FormRow, SimpleSelect } from "@/components/rms/kit"
 import { cn } from "@/lib/utils"
 import { t } from "@/lib/i18n"
 
@@ -107,7 +107,7 @@ export function RecordForm({
                     id={id}
                     value={String(v)}
                     onChange={(x) => setValue(f.name, x)}
-                    options={opts(...(f.options ?? []))}
+                    options={(f.options ?? []).map((o) => ({ value: o, label: t(o) }))}
                     placeholder={t("Select…")}
                     invalid={!!errors[f.name]}
                   />

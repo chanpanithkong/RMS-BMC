@@ -84,9 +84,6 @@ export function PaymentSessionModal({
   const [reference, setReference] = useState<string>('');
   const [floatUsd, setFloatUsd] = useState<string>('100.00');
   const [floatKhr, setFloatKhr] = useState<string>('200000');
-  const [countUsd, setCountUsd] = useState<string>('');
-  const [countKhr, setCountKhr] = useState<string>('');
-  const [closedSummary, setClosedSummary] = useState<CashierSessionSummary | null>(null);
   const [paymentResult, setPaymentResult] = useState<PaymentResultSummary | null>(null);
   const [paidBillId, setPaidBillId] = useState<string>('');
   const [previewDoc, setPreviewDoc] = useState<BillDocumentSummary | null>(null);
@@ -128,7 +125,6 @@ export function PaymentSessionModal({
     setError('');
     setPaymentResult(null);
     setPreviewDoc(null);
-    setClosedSummary(null);
     setReference('');
     setTypedAmount(null);
     setSplitChoice(null);
@@ -215,32 +211,8 @@ export function PaymentSessionModal({
         KHR: floatKhr || '0',
       });
       onSessionChanged(opened);
-      setClosedSummary(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to open cashier session.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCloseSession = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!cashierSession) return;
-    setBusy(true);
-    setError('');
-    try {
-      const closed = await rmsApiClient.closeCashierSession(
-        apiConfig,
-        cashierSession.id,
-        {
-          USD: countUsd || '0',
-          KHR: countKhr || '0',
-        },
-      );
-      setClosedSummary(closed);
-      onSessionChanged(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to close cashier session.');
     } finally {
       setBusy(false);
     }
@@ -332,7 +304,7 @@ export function PaymentSessionModal({
   const secondaryButton =
     'min-h-[42px] px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 disabled:opacity-50 text-zinc-800 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors';
   const primaryButton =
-    'min-h-[42px] px-4 py-2 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors';
+    'min-h-[42px] px-4 py-2 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors';
 
   const splitOptions = [
     { id: 'single', label: t('Single Bill'), go: () => handleSplit('single', 1) },
@@ -347,6 +319,7 @@ export function PaymentSessionModal({
         { label: t('Discount'), value: -selectedBill.discountTotal },
         { label: t('Service Charge'), value: selectedBill.serviceChargeTotal },
         { label: t('Tax'), value: selectedBill.taxTotal },
+        { label: t('Delivery fee'), value: selectedBill.deliveryFee },
       ].filter((row) => row.always || row.value !== 0)
     : [];
 
@@ -354,18 +327,16 @@ export function PaymentSessionModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={orderId ? t('Take Payment') : t('Cashier Session')}
+      aria-label={t('Take Payment')}
       className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-center justify-center p-4"
     >
       <div
-        className={`bg-white rounded-2xl shadow-xl w-full max-h-[92vh] flex flex-col overflow-hidden ${
-          orderId ? 'max-w-3xl' : 'max-w-lg'
-        }`}
+        className="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden"
       >
         <div className="px-6 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-zinc-950">
-              {orderId ? t('Take Payment') : t('Cashier Session')}
+              {t('Take Payment')}
             </h2>
             {orderLabel && (
               <p className="text-sm text-zinc-500 truncate">{orderLabel}</p>
@@ -375,12 +346,12 @@ export function PaymentSessionModal({
             {canOperateCash && (
               <span
                 className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-                  cashierSession ? 'text-emerald-800' : 'text-amber-800'
+                  cashierSession ? 'text-brand-800' : 'text-amber-800'
                 }`}
               >
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    cashierSession ? 'bg-emerald-600' : 'bg-amber-500'
+                    cashierSession ? 'bg-brand-600' : 'bg-amber-500'
                   }`}
                 />
                 {cashierSession ? t('Session Open') : t('No Open Session')}
@@ -437,75 +408,15 @@ export function PaymentSessionModal({
             </form>
           )}
 
-          {canOperateCash && cashierSession && !orderId && (
-            <form onSubmit={handleCloseSession} className="space-y-4">
-              <p className="flex justify-between gap-3 text-sm text-zinc-600">
-                <span>{t('Opening Float')}</span>
-                <span className="tabular-nums font-medium text-zinc-950">
-                  {money(cashierSession.floats.USD ?? 0, 'USD')} ·{' '}
-                  {money(cashierSession.floats.KHR ?? 0, 'KHR')}
-                </span>
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <MoneyInput
-                  label={t('Counted Cash USD')}
-                  currency="USD"
-                  value={countUsd}
-                  onChange={setCountUsd}
-                  required
-                />
-                <MoneyInput
-                  label={t('Counted Cash KHR')}
-                  currency="KHR"
-                  value={countKhr}
-                  onChange={setCountKhr}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="min-h-[44px] w-full px-4 py-2 rounded-xl border border-red-300 bg-white hover:bg-red-50 disabled:opacity-50 text-red-800 text-sm font-semibold transition-colors"
-              >
-                {t('Close Session (Blind Count)')}
-              </button>
-            </form>
-          )}
-
-          {closedSummary?.results && (
-            <table className="w-full text-sm tabular-nums">
-              <thead>
-                <tr className="text-xs text-zinc-500 text-right">
-                  <th />
-                  <th className="font-medium pb-1">{t('Expected')}</th>
-                  <th className="font-medium pb-1">{t('Counted')}</th>
-                  <th className="font-medium pb-1">{t('Variance')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {closedSummary.results.map((row) => (
-                  <tr key={row.currency} className="border-t border-zinc-200 text-right">
-                    <td className="py-2 text-left font-medium">{row.currency}</td>
-                    <td>{money(row.expected, row.currency)}</td>
-                    <td>{money(row.counted, row.currency)}</td>
-                    <td className={Number(row.variance) < 0 ? 'text-red-700' : ''}>
-                      {money(row.variance, row.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
           {orderId && paymentResult && (
             <div
               role="status"
-              className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 flex items-center justify-between gap-4 flex-wrap"
+              className="rounded-xl bg-brand-50 border border-brand-200 p-4 flex items-center justify-between gap-4 flex-wrap"
             >
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 mt-0.5 shrink-0 text-emerald-800" />
+                <CheckCircle2 className="w-5 h-5 mt-0.5 shrink-0 text-brand-800" />
                 <div className="text-sm text-zinc-700">
-                  <p className="font-semibold text-emerald-950">
+                  <p className="font-semibold text-brand-950">
                     {t('Payment Confirmed')}
                   </p>
                   <p className="tabular-nums">
@@ -562,7 +473,7 @@ export function PaymentSessionModal({
                     <dd>{money(selectedBill.total, selectedBill.currency)}</dd>
                   </div>
                   {selectedBill.paidTotal > 0 && balance > 0 && (
-                    <div className="flex justify-between text-emerald-800">
+                    <div className="flex justify-between text-brand-800">
                       <dt>{t('Paid')}</dt>
                       <dd>{money(selectedBill.paidTotal, selectedBill.currency)}</dd>
                     </div>
@@ -607,7 +518,7 @@ export function PaymentSessionModal({
                             onClick={() => setSelectedBillId(bill.id)}
                             className={`w-full min-h-[46px] px-3.5 rounded-xl border flex items-center justify-between gap-2 text-sm transition-colors ${
                               selected
-                                ? 'border-emerald-900 bg-emerald-50'
+                                ? 'border-brand-900 bg-brand-50'
                                 : 'border-zinc-200 hover:border-zinc-400'
                             }`}
                           >
@@ -618,7 +529,7 @@ export function PaymentSessionModal({
                               {bill.balance > 0 ? (
                                 money(bill.balance, bill.currency)
                               ) : (
-                                <span className="text-emerald-800">{t('Paid')}</span>
+                                <span className="text-brand-800">{t('Paid')}</span>
                               )}
                             </span>
                           </button>
@@ -701,7 +612,7 @@ export function PaymentSessionModal({
                             }}
                             className={`min-h-[68px] px-2 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-sm font-semibold transition-colors ${
                               active
-                                ? 'border-emerald-900 bg-emerald-900 text-white'
+                                ? 'border-brand-900 bg-brand-900 text-white'
                                 : 'border-zinc-300 bg-white text-zinc-700 hover:border-zinc-500'
                             }`}
                           >
@@ -817,7 +728,7 @@ export function PaymentSessionModal({
                         autoComplete="off"
                         value={reference}
                         onChange={(e) => setReference(e.target.value)}
-                        className="mt-1.5 w-full min-h-[52px] px-4 text-base border border-zinc-300 rounded-xl bg-white focus:outline-none focus:border-emerald-800 focus:ring-2 focus:ring-emerald-800/20"
+                        className="mt-1.5 w-full min-h-[52px] px-4 text-base border border-zinc-300 rounded-xl bg-white focus:outline-none focus:border-brand-800 focus:ring-2 focus:ring-brand-800/20"
                       />
                       <span className="block mt-1.5 text-xs text-zinc-500">
                         {t("Enter the number shown on the customer's bank app after they pay.")}
@@ -869,7 +780,7 @@ export function PaymentSessionModal({
                 type="submit"
                 form="pos-payment-form"
                 disabled={payDisabled}
-                className="w-full min-h-[54px] px-4 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 text-white text-base font-semibold flex items-center justify-center gap-2 transition-colors"
+                className="w-full min-h-[54px] px-4 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 text-white text-base font-semibold flex items-center justify-center gap-2 transition-colors"
               >
                 {busy && <Spinner />}
                 <span className="tabular-nums">

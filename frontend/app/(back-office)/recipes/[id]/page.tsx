@@ -58,7 +58,10 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
       .filter((v) => v.is_active)
       .map((v) => ({ value: v.id, label: v.name_en === "Regular" ? m.name : `${m.name} (${v.name_en})` }))
   )
-  const [variant, setVariant] = React.useState(recipe?.variant_id ?? preset)
+  // A recipe is for something on the menu, or for a prepared item (e.g. a sauce) that other recipes use.
+  const [prepared, setPrepared] = React.useState(!!recipe?.ingredient_id)
+  const [variant, setVariant] = React.useState(recipe?.variant_id ?? recipe?.ingredient_id ?? preset)
+  const preparedUnit = prepared ? unitById[ingById[variant]?.stock_uom_id]?.code : undefined
   const [yieldN, setYield] = React.useState(version?.yield_qty ? String(num(version.yield_qty)) : "1")
   const [method, setMethod] = React.useState(version?.method_text ?? "")
   const [lines, setLines] = React.useState<Line[]>(
@@ -95,7 +98,7 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
   /** Save the draft (creating the recipe and version as needed). Returns the version id. */
   const saveDraft = async () => {
     if (version && version.status === "Draft") return (await rcp.updateDraft(version.id, payload())).id
-    const r = recipe ?? (await rcp.createRecipe(variant))
+    const r = recipe ?? (await rcp.createRecipe(prepared ? { ingredient_id: variant } : { variant_id: variant }))
     const v = await rcp.addVersion(r.id, payload())
     if (!recipe) router.replace(`/recipes/${r.id}`)
     return v.id
@@ -174,18 +177,35 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1fr_300px]">
         <div className="grid gap-4">
           <Panel title={t("Details")}>
+            {!recipe && (
+              <div className="mb-3 flex gap-2">
+                {[false, true].map((p) => (
+                  <Button
+                    key={String(p)}
+                    variant={prepared === p ? "default" : "outline"}
+                    aria-pressed={prepared === p}
+                    onClick={() => {
+                      setPrepared(p)
+                      setVariant("")
+                    }}
+                  >
+                    {p ? t("Prepared item (sauce, dough…)") : t("Menu item")}
+                  </Button>
+                ))}
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <FormRow label={t("Menu item")} required>
+              <FormRow label={prepared ? t("Prepared item") : t("Menu item")} required>
                 <SimpleSelect
-                  aria-label={t("Menu item")}
+                  aria-label={prepared ? t("Prepared item") : t("Menu item")}
                   value={variant}
                   onChange={setVariant}
                   disabled={!!recipe}
-                  options={variantOpts}
+                  options={prepared ? ingredients.filter((i) => i.is_active || i.id === variant).map((i) => ({ value: i.id, label: i.name_en })) : variantOpts}
                   placeholder={t("Select…")}
                 />
               </FormRow>
-              <FormRow label={t("Yield (portions)")} required htmlFor="yield">
+              <FormRow label={prepared ? t("This recipe makes ({0})", { 0: preparedUnit ?? t("stock unit") }) : t("Yield (portions)")} required htmlFor="yield">
                 <Input id="yield" disabled={locked} inputMode="decimal" value={yieldN} onChange={(e) => setYield(e.target.value)} />
               </FormRow>
             </div>
@@ -292,10 +312,10 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
             />
           </Panel>
         </div>
-        <Panel title={t("Cost per portion")} className="lg:sticky lg:top-18">
+        <Panel title={prepared ? t("Cost of one batch") : t("Cost per portion")} className="lg:sticky lg:top-18">
           {cost ? (
             <>
-              <p className="tabular text-3xl font-semibold">{usd(portion)}</p>
+              <p className="tabular text-3xl font-semibold">{usd(cost.batch_cost ? num(cost.batch_cost) : portion)}</p>
               <KV
                 className="mt-3"
                 items={[
@@ -318,7 +338,7 @@ function Editor({ data, reload }: { data: Awaited<ReturnType<typeof loadEditor>>
                 <p className="mt-2 text-xs text-warning">{t("Some ingredients have no cost yet, so this is incomplete.")}</p>
               )}
               <p className="mt-2 text-xs text-muted-foreground">
-                {t("Version")}{" "}{cost.version_no} {t("at current weighted average costs.")}{price === null && " Food cost % shows once a version is in effect."}
+                {t("Version")}{" "}{cost.version_no} {t("at current weighted average costs.")}{price === null && !prepared && " Food cost % shows once a version is in effect."}
               </p>
             </>
           ) : (

@@ -96,7 +96,7 @@ export function WaiterPinModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-zinc-950/40 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pin-modal-title"
@@ -104,7 +104,7 @@ export function WaiterPinModal({
       <div className="bg-white border border-zinc-200 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-200">
           <div className="flex items-center gap-3">
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-800">
+            <span className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-800">
               <KeyRound className="w-4 h-4" />
             </span>
             <div>
@@ -114,7 +114,7 @@ export function WaiterPinModal({
               >
                 {t('Staff Sign-In & Waiter Switch')}
               </h2>
-              <p className="text-xs text-zinc-500 font-mono">
+              <p className="text-xs text-zinc-500">
                 {apiBaseUrl} · {isLiveMode ? t('Live') : t('Demo Mode')}
               </p>
             </div>
@@ -136,7 +136,7 @@ export function WaiterPinModal({
                 <p className="text-xs font-semibold text-zinc-700">
                   {t('Preset Accounts (.demo_credential)')}
                 </p>
-                <span className="font-mono text-[11px] text-zinc-500">
+                <span className="text-[11px] text-zinc-500">
                   {DEMO_SHARED_PASSWORD}
                 </span>
               </div>
@@ -149,7 +149,7 @@ export function WaiterPinModal({
                     <div
                       key={member.id}
                       className={`py-2.5 px-3 flex items-center justify-between gap-2 ${
-                        isCurrent ? 'bg-emerald-50/70' : ''
+                        isCurrent ? 'bg-brand-50/70' : ''
                       }`}
                     >
                       <button
@@ -173,7 +173,7 @@ export function WaiterPinModal({
                             · {tv(member.role)}
                           </span>
                         </p>
-                        <p className="font-mono text-[11px] text-zinc-500 mt-0.5 tabular-nums">
+                        <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
                           {member.pin ? `PIN ${member.pin}` : t('Password only')}
                         </p>
                       </button>
@@ -229,9 +229,9 @@ export function WaiterPinModal({
                   setAuthMode('pin');
                   setError('');
                 }}
-                className={`min-h-[36px] rounded-lg text-xs font-semibold transition-all ${
+                className={`min-h-[36px] rounded-lg text-sm font-semibold transition-all ${
                   authMode === 'pin'
-                    ? 'bg-emerald-900 text-white shadow-xs'
+                    ? 'bg-white text-zinc-950 shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
@@ -243,9 +243,9 @@ export function WaiterPinModal({
                   setAuthMode('password');
                   setError('');
                 }}
-                className={`min-h-[36px] rounded-lg text-xs font-semibold transition-all ${
+                className={`min-h-[36px] rounded-lg text-sm font-semibold transition-all ${
                   authMode === 'password'
-                    ? 'bg-emerald-900 text-white shadow-xs'
+                    ? 'bg-white text-zinc-950 shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
@@ -262,7 +262,7 @@ export function WaiterPinModal({
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="waiter, sysadmin, admin"
-                className="mt-1 w-full min-h-[42px] px-3 py-2 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                className="mt-1 w-full min-h-[42px] px-3 py-2 text-sm border border-zinc-300 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-800"
               />
             </label>
 
@@ -284,7 +284,7 @@ export function WaiterPinModal({
                         key={idx}
                         className={`w-11 h-11 rounded-xl border flex items-center justify-center font-mono text-base font-semibold ${
                           pin.length > idx
-                            ? 'border-emerald-800 bg-emerald-900 text-white'
+                            ? 'border-brand-800 bg-brand-900 text-white'
                             : 'border-zinc-200 bg-zinc-50 text-zinc-400'
                         }`}
                       >
@@ -301,7 +301,7 @@ export function WaiterPinModal({
                       type="button"
                       disabled={busy}
                       onClick={() => handleDigit(digit)}
-                      className="min-h-[46px] rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 active:scale-[0.98] font-mono text-lg font-medium text-zinc-900 transition-all tabular-nums"
+                      className="min-h-[46px] rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 active:scale-[0.98] text-lg font-medium text-zinc-900 transition-all tabular-nums"
                     >
                       {digit}
                     </button>
@@ -321,7 +321,7 @@ export function WaiterPinModal({
                     type="button"
                     disabled={busy}
                     onClick={() => handleDigit('0')}
-                    className="min-h-[46px] rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 active:scale-[0.98] font-mono text-lg font-medium text-zinc-900 transition-all tabular-nums"
+                    className="min-h-[46px] rounded-xl border border-zinc-200 bg-white hover:bg-zinc-100 active:scale-[0.98] text-lg font-medium text-zinc-900 transition-all tabular-nums"
                   >
                     0
                   </button>
@@ -343,7 +343,7 @@ export function WaiterPinModal({
                   type="button"
                   disabled={busy || pin.length !== 4}
                   onClick={() => void submitPin(username, pin)}
-                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   {busy ? <Spinner /> : <Wifi className="w-4 h-4" />}
                   <span>{busy ? t('Signing In...') : t('Connect with PIN')}</span>
@@ -360,14 +360,14 @@ export function WaiterPinModal({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder={t('Enter your RMS-BMC password')}
-                    className="mt-1 w-full min-h-[42px] px-3 py-2 text-sm border border-zinc-200 rounded-xl bg-zinc-50 focus:bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                    className="mt-1 w-full min-h-[42px] px-3 py-2 text-sm border border-zinc-300 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-brand-800"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:bg-emerald-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+                  className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-brand-900 hover:bg-brand-800 disabled:bg-brand-900/40 disabled:text-white/85 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
                 >
                   {busy ? <Spinner /> : <Lock className="w-4 h-4" />}
                   <span>

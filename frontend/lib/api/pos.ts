@@ -459,6 +459,27 @@ export async function transfer(orderId: string, tableId: string) {
   return refreshOrder(orderId)
 }
 
+/** Split: move lines to another order, a free table, or (with neither) a new order at the same table. Returns the order they went to. */
+export async function moveItems(orderId: string, items: { id: string; qty: number }[], to: { orderId?: string; tableId?: string }) {
+  const r = await api<{ source: ApiOrder; target: ApiOrder }>("POST", `/orders/${orderId}/move-items`, {
+    idempotent: newIdempotencyKey(),
+    body: { items: items.map((i) => ({ order_item_id: i.id, quantity: String(i.qty) })), target_order_id: to.orderId ?? null, table_id: to.tableId ?? null },
+  })
+  return afterMove(r)
+}
+
+/** Bring every item of another order into this one; the other order closes. */
+export const mergeOrder = async (orderId: string, fromId: string) =>
+  afterMove(await api<{ source: ApiOrder; target: ApiOrder }>("POST", `/orders/${orderId}/merge`, { body: { from_order_id: fromId } }))
+
+async function afterMove(r: { source: ApiOrder; target: ApiOrder }) {
+  const target = toOrder(r.target)
+  rms.upsertOrder(toOrder(r.source))
+  rms.upsertOrder(target)
+  await loadTables().catch(() => undefined)
+  return target
+}
+
 type ApiBill = Schemas["BillOut"]
 const toSplits = (bills: ApiBill[]): BillSplit[] | undefined =>
   bills.length > 1
@@ -688,6 +709,28 @@ export async function serveAll(orderId: string) {
   await api("POST", `/orders/${orderId}/serve`, { body: {} })
   if (sync.tables) void loadTables().catch(() => undefined)
   await afterKitchen(orderId)
+}
+
+/** Tells the server this kitchen screen is on; when it stops hearing, tickets go to the station's printer (FR-KDS-012). */
+export function useScreenHeartbeat(codes: string[]) {
+  const [connected, setConnected] = React.useState(true)
+  const key = codes.join(",")
+  React.useEffect(() => {
+    let on = true
+    const beat = () =>
+      api("POST", "/kitchen/screens/seen", { body: { station_codes: key.split(",") } }).then(
+        () => on && setConnected(true),
+        // Someone who may only watch the screen isn't a problem with the connection.
+        (e) => on && setConnected(e instanceof ApiError && e.status === 403)
+      )
+    void beat()
+    const timer = setInterval(beat, 5000)
+    return () => {
+      on = false
+      clearInterval(timer)
+    }
+  }, [key])
+  return connected
 }
 
 /** Keep the POS/KDS store in sync with the API for the current branch while the screen is open. */

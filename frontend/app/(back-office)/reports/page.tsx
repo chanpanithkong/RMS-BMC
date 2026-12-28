@@ -98,10 +98,10 @@ export default function ReportsPage() {
           ]}
           rowActions={(j) => [
             {
-              label: t("Download CSV"),
+              label: t("Download"),
               icon: Download,
               hidden: () => !j.download,
-              onClick: () => void download(`/report-jobs/${j.id}/download`, `${j.report_id}.csv`).catch((e) => toast.error(apiMessage(e))),
+              onClick: () => void download(`/report-jobs/${j.id}/download`, `${j.report_id}.${j.params.format ?? "csv"}`).catch((e) => toast.error(apiMessage(e))),
             },
           ]}
         />

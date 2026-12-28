@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
+import { iconButton } from './ui/kit';
 import { useI18n } from '../lib/i18n';
 
 interface FullscreenDoc extends Document {
@@ -115,10 +116,10 @@ export function FullscreenButton() {
       title={t(isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen')}
       aria-label={t(isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen')}
       aria-pressed={isFullscreen}
-      className="min-w-[40px] min-h-[40px] px-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 flex items-center justify-center transition-colors shadow-2xs"
+      className={`${iconButton} !hidden sm:!inline-flex`}
     >
       {isFullscreen ? (
-        <Minimize2 className="w-4 h-4 text-emerald-800" />
+        <Minimize2 className="w-4 h-4 text-brand-800" />
       ) : (
         <Maximize2 className="w-4 h-4" />
       )}

@@ -8,8 +8,9 @@ from sqlalchemy import func, or_, select
 from app.core.dependencies import Ctx, require
 from app.models import Order, OrderDiscount, OrderEvent, RestaurantTable
 from app.schemas.common import Page
-from app.schemas.orders import (CancelIn, DiscountIn, DiscountOut, HoldIn, ItemIn, ItemUpdate, OrderCreate, OrderEventOut, OrderOut, OrderSummary, OrderUpdate, SendOut,
+from app.schemas.orders import (CancelIn, DiscountIn, DiscountOut, HoldIn, ItemIn, ItemUpdate, MergeOrderIn, MoveItemsIn, MoveOut, OrderCreate, OrderEventOut, OrderOut, OrderSummary, OrderUpdate, SendOut,
                                 ServeIn, TransferIn)
+from app.services import order_moves
 from app.services import orders as svc
 from app.services.platform import idempotent
 from app.utils.money import ZERO
@@ -167,6 +168,24 @@ def transfer(order_id: uuid.UUID, body: TransferIn, ctx: Edit):
     order = svc.get_order(ctx, order_id, lock=True)
     svc.transfer(ctx, order, body.table_id)
     return order_out(ctx, order)
+
+
+def _move_out(ctx: Ctx, moved: tuple[Order, Order]) -> dict:
+    source, target = moved
+    return MoveOut.model_validate({"source": order_out(ctx, source), "target": order_out(ctx, target)}).model_dump()
+
+
+@router.post("/{order_id}/move-items", response_model=MoveOut, summary="Split: move items to another order, a free table or a new order at the same table (FR-ORD-011, FR-POS-011)")
+def move_items(order_id: uuid.UUID, body: MoveItemsIn, ctx: Edit, idempotency_key: IdemKey = None, if_match: IfMatch = None):
+    def run():
+        return _move_out(ctx, order_moves.move_items(ctx, order_id, [ln.model_dump() for ln in body.items], body.target_order_id, body.table_id, if_match))
+
+    return idempotent(ctx.db, f"order.move:{order_id}", idempotency_key, body.model_dump(), run)
+
+
+@router.post("/{order_id}/merge", response_model=MoveOut, summary="Bring all items of another open order into this one; the other order closes (FR-ORD-011)")
+def merge(order_id: uuid.UUID, body: MergeOrderIn, ctx: Edit, if_match: IfMatch = None):
+    return _move_out(ctx, order_moves.merge(ctx, order_id, body.from_order_id, if_match))
 
 
 @router.post("/{order_id}/serve", response_model=OrderOut, summary="Mark ready items served (dine-in) or collected")
